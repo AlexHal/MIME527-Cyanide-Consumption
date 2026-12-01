@@ -1,0 +1,113 @@
+"""Summary tables (in the style of Ref04 Tables 6-8) and SGS validation statistics."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .variogram import experimental_variogram
+
+
+def policy_summary(df: pd.DataFrame) -> pd.DataFrame:
+    """One row per (stage, X, Y/X): mean and spread over the realizations.
+
+    Like Ref04 Tables 6-7: the mean throughput and the max/mean/min of the average NaCN
+    across realizations, plus P10/P50/P90 for the stockout and cost KPIs.
+    """
+    g = df.groupby(["stage", "x", "y_over_x"])
+    out = pd.DataFrame({
+        "throughput_tpd_mean": g.throughput_tpd.mean(),
+        "throughput_tpd_p10": g.throughput_tpd.quantile(0.1),
+        "throughput_tpd_p90": g.throughput_tpd.quantile(0.9),
+        "nacn_kgpt_max": g.nacn_kgpt.max(),
+        "nacn_kgpt_mean": g.nacn_kgpt.mean(),
+        "nacn_kgpt_min": g.nacn_kgpt.min(),
+        "nacn_block_kgpt_mean": g.nacn_block_kgpt.mean(),
+        "nacn_cost_musd_per_yr_mean": g.nacn_cost_musd_per_yr.mean(),
+        "ore2_stockout_days_p50": g.ore2_stockout_days.median(),
+        "ore2_stockout_days_p90": g.ore2_stockout_days.quantile(0.9),
+        "p_campaign_ore2_stockout_mean": g.p_campaign_ore2_stockout.mean(),
+        "surge_days_mean": g.surge_days.mean(),
+        "recovery_loss_musd_per_yr_mean": g.recovery_loss_musd_per_yr.mean(),
+        "lost_throughput_musd_per_yr_mean": g.lost_throughput_musd_per_yr.mean(),
+        "excavated_t_mean": g.excavated_t.mean(),
+        "processed_t_mean": g.processed_t.mean(),
+    })
+    return out.reset_index()
+
+
+def savings_table(df: pd.DataFrame, base_yx: float = 0.0, policy_yx: float = 0.75) -> pd.DataFrame:
+    """NaCN cost at Y/X = 0 (never recuperative) against Y/X = 0.75 (Ref04 Table 8)."""
+    rows = []
+    for (stage, x), d in df.groupby(["stage", "x"]):
+        a = d[np.isclose(d.y_over_x, base_yx)].nacn_cost_musd_per_yr
+        b = d[np.isclose(d.y_over_x, policy_yx)].nacn_cost_musd_per_yr
+        ta = d[np.isclose(d.y_over_x, base_yx)].throughput_tpd.mean()
+        tb = d[np.isclose(d.y_over_x, policy_yx)].throughput_tpd.mean()
+        for stat, fa, fb in (("max", a.max(), b.max()), ("mean", a.mean(), b.mean()), ("min", a.min(), b.min())):
+            rows.append({"stage": stage, "x": x, "statistic": stat,
+                         f"cost_yx{base_yx:g}_musd": fa, f"cost_yx{policy_yx:g}_musd": fb,
+                         "change_pct": 100 * (fb - fa) / fa,
+                         "throughput_change_pct": 100 * (tb - ta) / ta})
+    return pd.DataFrame(rows)
+
+
+def ks_statistic(sample: np.ndarray, ref_values: np.ndarray, ref_weights: np.ndarray) -> float:
+    """Kolmogorov-Smirnov distance between a sample's CDF and a weighted reference CDF."""
+    o = np.argsort(ref_values)
+    rv, rc = ref_values[o], np.cumsum(ref_weights[o]) / ref_weights.sum()
+    s = np.sort(sample)
+    grid = np.union1d(rv, np.quantile(s, np.linspace(0, 1, 501)))
+    f_s = np.searchsorted(s, grid, side="right") / len(s)
+    f_r = np.concatenate([[0.0], rc])[np.searchsorted(rv, grid, side="right")]
+    return float(np.max(np.abs(f_s - f_r)))
+
+
+def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
+    """Checks that the realizations honour the data, the histogram and the variogram."""
+    hd = setup.hard
+    nodes, data_scores = setup.sgs_inputs.hard_nodes, setup.sgs_inputs.hard_scores
+    data_values = setup.transform.back(data_scores)
+    honour = float(np.max(np.abs(reals[:, nodes] - data_values[None, :])))
+    ks = [ks_statistic(r, hd.nacn.to_numpy(), setup.decl.weights) for r in reals]
+    scores = setup.transform.forward(reals)
+    rng = np.random.default_rng(0)
+    sub = rng.choice(reals.shape[1], 1500, replace=False)
+    xy = setup.grid.xy[sub]
+    ang = setup.cfg.variogram.major_angle_deg
+    vg = []
+    for r in scores[:n_variogram]:
+        lags, gam, cnt = experimental_variogram(xy, r[sub], ang, lag=15, n_lags=10)
+        vg.append(gam)
+    h = lags
+    model = setup.vario.gamma_from_offsets(h * np.cos(np.deg2rad(ang)), h * np.sin(np.deg2rad(ang)))
+    return {
+        "n_realizations": int(len(reals)),
+        "hard_data_max_abs_error_kgpt": honour,
+        "ks_mean": float(np.mean(ks)),
+        "ks_max": float(np.max(ks)),
+        "declustered_data_mean": float(setup.decl.declustered_mean),
+        "naive_data_mean": float(setup.decl.naive_mean),
+        "realization_mean_avg": float(reals.mean()),
+        "truth_mean": float(setup.truth.nacn.mean()),
+        "normal_score_mean_avg": float(scores.mean()),
+        "normal_score_var_avg": float(scores.var(axis=1).mean()),
+        "sulphide_fraction_avg": float((reals >= setup.cfg.mine.ore_type_threshold).mean()),
+        "sulphide_fraction_truth": float(setup.truth.is_sulphide.mean()),
+        "variogram_lags_m": [round(float(x), 1) for x in h],
+        "variogram_model": [round(float(x), 3) for x in model],
+        "variogram_realizations_mean": [round(float(x), 3) for x in np.nanmean(vg, axis=0)],
+        "declustering_cell_m": float(setup.decl.best_cell_size),
+    }
+
+
+def write_markdown(df: pd.DataFrame, path: Path, floatfmt: str = ".3g") -> None:
+    """Small dependency-free markdown table writer."""
+    cols = list(df.columns)
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    for _, row in df.iterrows():
+        cells = [format(v, floatfmt) if isinstance(v, (float, np.floating)) else str(v) for v in row]
+        lines.append("| " + " | ".join(cells) + " |")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
