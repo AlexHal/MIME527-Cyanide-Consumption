@@ -1,0 +1,3 @@
+[submodule "Mining-Project"]
+	path = Mining-Project
+	url = https://github.com/AlexHal/Mining-Project.git
