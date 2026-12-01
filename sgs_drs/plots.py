@@ -29,10 +29,10 @@ OXIDE, SULPHIDE = SERIES[0], SERIES[1]
 MODE_ORDER = [
     ("time_productive_regular", "Productive, regular", SERIES[0]),
     ("time_productive_surge", "Productive, mine surge", SERIES[2]),
-    ("time_productive_contingency", "Productive, Ore 2 stockout", SERIES[1]),
     ("time_recuperative_regular", "Recuperative, regular", SERIES[6]),
     ("time_recuperative_surge", "Recuperative, mine surge", SERIES[4]),
-    ("time_recuperative_contingency", "Recuperative, Ore 1 stockout", SERIES[3]),
+    ("time_ore2_stockout", "Ore 2 stockout (all-sulphide feed)", SERIES[1]),
+    ("time_ore1_stockout", "Ore 1 stockout (all-oxide feed)", SERIES[3]),
     ("time_shutdown", "Shutdown", NEUTRAL),
 ]
 
@@ -235,7 +235,7 @@ def _band(ax, df, x, y, col, label):
 def plot_kpi_vs_policy(df: pd.DataFrame, stage: int, path: Path) -> Path:
     d = df[df.stage == stage]
     metrics = (("throughput_tpd", "Throughput (t/d)"), ("nacn_kgpt", "NaCN, mode averages (kg/t)"),
-               ("time_productive_contingency", "Time in Ore 2 stockout (share)"),
+               ("time_ore2_stockout", "Time in Ore 2 stockout (share)"),
                ("p_campaign_ore2_stockout", "Campaigns with an Ore 2 stockout (share)"))
     fig, axes = plt.subplots(2, 2, figsize=(10, 6.2), sharex=True)
     for ax, (col, lab) in zip(axes.ravel(), metrics):
@@ -271,7 +271,7 @@ def plot_costs(df: pd.DataFrame, x_level: int, path: Path) -> Path:
     d = df[df.x_level == x_level]
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=False)
     items = (("nacn_cost_musd_per_yr", "NaCN cost"), ("recovery_loss_musd_per_yr", "Metal lost to lower recovery"),
-             ("lost_throughput_musd_per_yr", "Value of lost throughput"))
+             ("lost_throughput_musd_per_yr", "Revenue deferred by lower throughput"))
     for ax, (stage, ds) in zip(axes, d.groupby("stage")):
         g = ds.groupby("y_over_x")[[c for c, _ in items]].mean()
         for i, (c, lab) in enumerate(items):
@@ -316,7 +316,7 @@ def plot_trace(trace: list, stage2_start: float, path: Path) -> Path:
     ax.set_ylabel("Stockpile (kt)")
     ax.legend(loc="upper left", ncol=3)
     ax.set_title("Stockpile levels and operating mode, one realization", loc="left")
-    colors = {"regular": SERIES[0], "surge": SERIES[2], "contingency": SERIES[1]}
+    colors = {"regular": SERIES[0], "surge": SERIES[2], "ore2_stockout": SERIES[1], "ore1_stockout": SERIES[3]}
     for i in range(len(t) - 1):
         s = states[i]
         if s == "shutdown":

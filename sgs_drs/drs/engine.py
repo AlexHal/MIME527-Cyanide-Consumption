@@ -9,9 +9,15 @@ reset values (load a new parcel) and pick a new rate configuration.
 
 Rate configuration = (stage, plant configuration, mode):
   * stage 1 uses configurations A (productive) and B (recuperative); stage 2 uses C and D
-  * modes: regular, contingency (likely stockout happened, single-ore feed),
-    surge (unlikely stockout happened, the mine speeds up to keep the blend), and
-    shutdown (1 day between 29-day campaigns, when the configuration may switch)
+  * modes: regular, contingency (a stockout happened, so the plant runs on a single ore
+    type), surge (the unlikely stockout happened, so the mine speeds up to keep the blend),
+    and shutdown (1 day between 29-day campaigns, when the configuration may switch)
+  * contingency feed: all sulphide (Ore 2 stockout: 1300/1790 t/d at 3.2 kg/t) or all
+    oxide (Ore 1 stockout: 850/1170 t/d at 1.6 kg/t), Ref04 Tables 4-5
+
+Stockpile pad capacity: a surge piles up the ore type that is not short. Once the pad is full
+(``stockpile_capacity_factor`` x X), the mine cannot keep the blend any longer and the plant
+falls back to the single-ore contingency feed of the ore that is still available.
 
 Stockpiles: index 0 = Ore 1 (sulphide, high NaCN), index 1 = Ore 2 (oxide, the critical ore).
 
@@ -110,6 +116,7 @@ class MiningSystemDRS:
         self.trace: list[tuple] = []
         self.finished = False
         self._campaign_stockout = False      # did the current campaign run out of Ore 2?
+        self.cont_feed = ORE1                # ore fed during a contingency
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -123,7 +130,16 @@ class MiningSystemDRS:
 
     @property
     def state_name(self) -> str:
-        return "shutdown" if self.mode == SHUTDOWN else f"{self.op.name}_{self.mode}"
+        if self.mode == SHUTDOWN:
+            return "shutdown"
+        if self.mode == CONTINGENCY:
+            # Named by the ore that ran out: an all-sulphide feed means Ore 2 is out
+            return f"{self.op.name}_{'ore2' if self.cont_feed == ORE1 else 'ore1'}_stockout"
+        return f"{self.op.name}_{self.mode}"
+
+    @property
+    def capacity(self) -> float:
+        return self.cfg.stockpile_capacity_factor * self.stage_cfg.target_stock
 
     @property
     def frac1(self) -> float:
@@ -175,8 +191,12 @@ class MiningSystemDRS:
             f = (op.sulphide_fraction, 1 - op.sulphide_fraction)
             return Rates(op.throughput, f, op.throughput, op.nacn)
         if self.mode == CONTINGENCY:
-            f = (op.contingency_sulphide_fraction, 1 - op.contingency_sulphide_fraction)
-            return Rates(op.contingency_throughput, f, op.contingency_throughput, op.contingency_nacn)
+            # All-sulphide feed uses the productive config's contingency column, all-oxide
+            # feed the recuperative one (Ref04 Tables 4-5). The mine matches the mill.
+            s = self.stage_cfg
+            src = s.productive if self.cont_feed == ORE1 else s.recuperative
+            f = (1.0, 0.0) if self.cont_feed == ORE1 else (0.0, 1.0)
+            return Rates(src.contingency_throughput, f, src.contingency_throughput, src.contingency_nacn)
         # SURGE: the short pile is fed straight from the mine, which speeds up to cover the
         # blend, up to max_surge_factor x the mill rate. If even that is not enough, the mill
         # slows down to keep the blend.
@@ -208,6 +228,9 @@ class MiningSystemDRS:
                 if total_rate < -EPS:
                     gap = self.piles.sum() - self.stage_cfg.target_stock
                     candidates.append((max(gap, 0.0) / -total_rate, "stock_back_to_target"))
+                elif total_rate > EPS:
+                    room = self.capacity - self.piles.sum()
+                    candidates.append((max(room, 0.0) / total_rate, "stock_at_capacity"))
         dt, name = min(candidates, key=lambda c: c[0])
         return max(dt, 0.0), name
 
@@ -217,7 +240,6 @@ class MiningSystemDRS:
         if dt <= 0:
             return
         tot = self.totals[self.stage]
-        op = self.op
         e = self.econ
         f1 = self.frac1
         rate = r.pile_rate(f1)
@@ -251,7 +273,7 @@ class MiningSystemDRS:
         tot.nacn_mode_kg += feed.sum() * r.nacn_mode
         tot.nacn_block_kg += feed @ out_attr[:, NACN]
         if self.mode == CONTINGENCY:
-            ore = ORE1 if op.contingency_sulphide_fraction > 0.5 else ORE2
+            ore = self.cont_feed
             rec_au = e.au_recovery_sulphide_contingency if ore == ORE1 else e.au_recovery_oxide_contingency
             rec_ag = e.ag_recovery_sulphide_contingency if ore == ORE1 else e.ag_recovery_oxide_contingency
         else:
@@ -271,13 +293,15 @@ class MiningSystemDRS:
             self.contingency_timer += dt
 
     # ------------------------------------------------------------------ event logic
-    def _enter(self, mode: str) -> None:
+    def _enter(self, mode: str, feed: int | None = None) -> None:
+        """Switch mode. ``feed`` is the single ore type fed during a contingency."""
         tot = self.totals[self.stage]
-        if mode == CONTINGENCY and self.mode != CONTINGENCY:
-            # Productive config: the oxide (Ore 2) ran out, the critical stockout.
-            # Recuperative config: the sulphide (Ore 1) ran out.
-            tot.add_event("ore1_stockout" if self.recuperative else "ore2_stockout")
-            if not self.recuperative:
+        if mode == CONTINGENCY and (self.mode != CONTINGENCY or feed != self.cont_feed):
+            # All-sulphide feed: the oxide (Ore 2) ran out, the critical stockout.
+            # All-oxide feed: the sulphide (Ore 1) ran out.
+            self.cont_feed = feed
+            tot.add_event("ore2_stockout" if feed == ORE1 else "ore1_stockout")
+            if feed == ORE1:
                 self._campaign_stockout = True
             self.contingency_timer = 0.0
         if mode == SURGE and self.mode != SURGE:
@@ -299,11 +323,14 @@ class MiningSystemDRS:
             self.stage = 2
             self._fill_to(self.stage_cfg.target_stock)
         self.recuperative = self._policy_says_recuperative()
-        s = self.stage_cfg
         self.totals[self.stage].add_event("campaign_recuperative" if self.recuperative else "campaign_productive")
         self.campaign_timer = 0.0
         self._campaign_stockout = False
-        self._enter(SURGE if self.piles.sum() > s.target_stock + 1e-6 else REGULAR)
+        self._resume()
+
+    def _resume(self) -> None:
+        """Back to normal running: surge while the stockpile is above target, else regular."""
+        self._enter(SURGE if self.piles.sum() > self.stage_cfg.target_stock + 1e-6 else REGULAR)
 
     def _handle(self, event: str) -> None:
         if event == "horizon":
@@ -322,21 +349,29 @@ class MiningSystemDRS:
                 self.mode = SHUTDOWN
                 self.campaign_timer = 0.0
         elif event == "contingency_timer":
-            self._enter(REGULAR)                 # re-check; empties re-trigger at once
+            self._resume()                       # re-check; empties re-trigger at once
         elif event == "ore1_empty":
             self.piles[ORE1] = 0.0
-            if self.mode == REGULAR:
-                self._enter(CONTINGENCY if self.recuperative else SURGE)
+            if self.mode != REGULAR:
+                self._enter(REGULAR)             # the other ore is available: try the blend
+            elif self.recuperative:
+                self._enter(CONTINGENCY, ORE2)   # likely stockout: all-oxide feed
             else:
-                self._enter(REGULAR)
+                self._enter(SURGE)               # unlikely stockout: mine surges for sulphide
         elif event == "ore2_empty":
             self.piles[ORE2] = 0.0
-            if self.mode == REGULAR:
-                self._enter(SURGE if self.recuperative else CONTINGENCY)
+            if self.mode != REGULAR:
+                self._enter(REGULAR)             # the other ore is available: try the blend
+            elif self.recuperative:
+                self._enter(SURGE)               # unlikely stockout: mine surges for oxide
             else:
-                self._enter(REGULAR)
+                self._enter(CONTINGENCY, ORE1)   # likely, critical stockout: all-sulphide feed
         elif event == "stock_back_to_target":
             self._enter(REGULAR)
+        elif event == "stock_at_capacity":
+            # The pad is full, so the blend cannot be held: feed only the ore that is not short.
+            short = ORE2 if self.recuperative else ORE1
+            self._enter(CONTINGENCY, ORE1 if short == ORE2 else ORE2)
 
     # ------------------------------------------------------------------ main loop
     def run(self, max_events: int = 1_000_000) -> DRSResult:

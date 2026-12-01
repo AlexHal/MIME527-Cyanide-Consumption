@@ -256,6 +256,10 @@ class DRSConfig:
     # Maximum mining rate during a mine surge, as a multiple of the regular mill rate.
     # Ref04 lets the mine surge "to whatever level"; the cap keeps it physical.
     max_surge_factor: float = 2.0
+    # Stockpile pad capacity as a multiple of the target X. A surge stops when the pad is
+    # full, and the plant falls back to a single-ore contingency feed. This is a design
+    # parameter (pad size) that the study can vary.
+    stockpile_capacity_factor: float = 2.0
 
 
 # --------------------------------------------------------------------------------------

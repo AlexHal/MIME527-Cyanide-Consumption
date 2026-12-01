@@ -17,8 +17,8 @@ from .config import DRSConfig, EconomicsConfig
 from .drs.engine import DRSResult, StageTotals
 
 MODE_GROUPS = (
-    "productive_regular", "productive_contingency", "productive_surge",
-    "recuperative_regular", "recuperative_contingency", "recuperative_surge", "shutdown",
+    "productive_regular", "productive_surge", "recuperative_regular", "recuperative_surge",
+    "ore2_stockout", "ore1_stockout", "shutdown",
 )
 
 
@@ -30,8 +30,11 @@ def _mode_shares(tot: StageTotals, productive_name: str, recuperative_name: str)
             out["time_shutdown"] += d / days
             continue
         cfg_name, mode = key.split("_", 1)
-        group = "productive" if cfg_name == productive_name else "recuperative"
         assert cfg_name in (productive_name, recuperative_name), key
+        if mode.endswith("_stockout"):
+            out[f"time_{mode}"] += d / days            # grouped by the ore that ran out
+            continue
+        group = "productive" if cfg_name == productive_name else "recuperative"
         out[f"time_{group}_{mode}"] += d / days
     return out
 
@@ -78,7 +81,8 @@ def stage_kpis(tot: StageTotals, productive_name: str, recuperative_name: str,
         "p_campaign_ore2_stockout": ev.get("campaigns_with_ore2_stockout", 0) / campaigns if campaigns else 0.0,
     }
     row.update(_mode_shares(tot, productive_name, recuperative_name))
-    row["ore2_stockout_days"] = row["time_productive_contingency"] * days
+    row["ore2_stockout_days"] = row["time_ore2_stockout"] * days
+    row["ore1_stockout_days"] = row["time_ore1_stockout"] * days
     row["surge_days"] = (row["time_productive_surge"] + row["time_recuperative_surge"]) * days
     return row
 

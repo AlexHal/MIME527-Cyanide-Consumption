@@ -68,13 +68,22 @@ def test_y_equal_x_always_recuperative():
         assert t.events.get("campaign_productive", 0) == 0
 
 
-def test_total_stock_held_at_target_except_surges():
-    """Outside mine surges and shutdowns, the total stockpile stays at X."""
-    model, res, cfg = run(0.5)
+@pytest.mark.parametrize("yx", [0.0, 0.5, 1.0])
+def test_stockpile_never_exceeds_pad_capacity(yx):
+    """Surges may lift the total above X, but never above the pad capacity."""
+    model, res, cfg = run(yx)
     for (t0, stage, state, o1, o2) in res.trace:
         x = (cfg.stage1 if stage == 1 else cfg.stage2).target_stock
-        if "surge" not in state:
-            assert o1 + o2 <= x + 1e-6 or state == "shutdown"
+        assert o1 + o2 <= cfg.stockpile_capacity_factor * x + 1e-6
+
+
+def test_regular_mode_holds_total_constant():
+    """In regular mode the mine runs at the mill rate, so the total does not change."""
+    model, res, cfg = run(0.5)
+    tr = res.trace
+    for a, b in zip(tr, tr[1:]):
+        if a[2].endswith("_regular") and a[1] == b[1]:
+            assert a[3] + a[4] == pytest.approx(b[3] + b[4], abs=1e-6)
 
 
 def test_kpis_are_consistent():
@@ -100,7 +109,7 @@ def test_recuperative_reduces_critical_stockouts():
     rows0 = run_kpis(run(0.0)[1], run(0.0)[2], EconomicsConfig())
     rows75 = run_kpis(run(0.75)[1], run(0.75)[2], EconomicsConfig())
     for a, b in zip(rows0, rows75):
-        assert b["time_productive_contingency"] < a["time_productive_contingency"]
+        assert b["time_ore2_stockout"] < a["time_ore2_stockout"]
         assert b["throughput_tpd"] < a["throughput_tpd"]
 
 
