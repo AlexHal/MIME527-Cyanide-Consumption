@@ -71,7 +71,7 @@ Priority: **P0** = required by the rubric, must work by Dec 4. **P1** = needed f
   - comment on, or test, the cost difference compared with a full refactorisation
 - [x] **P0** Draw each node value from N(μ_SK, σ²_SK) with a seeded RNG, then add the node to the conditioning set.
 - [x] **P0** Back-transform each realization to kg/t NaCN.
-- [ ] **P0** Run 100 realizations (range 20–200), with seeds recorded so results are reproducible.
+- [x] **P0** Run 100 realizations (range 20–200), with seeds recorded so results are reproducible.
 - [x] **P1** Check the realizations:
   - hard data are honoured
   - histogram reproduction (χ² or KS against the declustered input; the paper reports χ² = 11.22, p ≈ 0.19)
@@ -135,7 +135,8 @@ Done as a new engine in `sgs_drs/drs/engine.py` (plain Python, no Excel expressi
   - pie or stacked-bar charts of mode time (Fig. 22/23)
   - stockpile levels over time for one realization (existing `out_plot.py`)
 - [x] **P1** Throughput vs. stockout-risk trade-off chart. The brief explicitly requires quantifying this trade-off, and it supports the design decision in the report (stockpile capacity X, trigger Y).
-- [ ] **P1** Sanity check: results should roughly match the paper, with about 14% NaCN savings at Y/X ≈ 75% in Stage 2 and mine surging 3–24% of the time.
+- [x] **P1** Sanity check: results should roughly match the paper, with about 14% NaCN savings at Y/X ≈ 75% in Stage 2 and mine surging 3–24% of the time.
+  - Result: mine surging is 13–21% of the time (inside the paper's range). NaCN cost falls 7–9% at Y/X = 75%, but per-tonne NaCN falls only about 1%. Most of the saving comes from processing about 7% less ore, unlike the paper's 14% at constant throughput. The main benefit in our model is fewer critical stockouts: Stage 2 Ore 2 stockout days drop from 179 to 34, and lost recovery falls from $1.8M to $0.4M per year. Discuss this in the report.
 - [ ] **P2** Convergence check: confidence interval width vs. number of realizations.
 
 ## 9. Code quality and demo (rubric: "Quality and Structure")
