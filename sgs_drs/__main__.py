@@ -1,0 +1,112 @@
+"""Command-line entry point.
+
+    python -m sgs_drs demo                 # 4 realizations, full policy sweep (about 2 minutes)
+    python -m sgs_drs full                 # 100 realizations (cached after the first run)
+    python -m sgs_drs full -n 50           # any number of realizations
+    python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
+
+Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
+SGS realizations are cached in output/ and reused by later runs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import plots, report
+from .config import ProjectConfig
+from .pipeline import build_setup, parcels_for, policy_grid, run_experiment, run_policy, run_sgs
+
+
+def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
+    t0 = time.time()
+    out.mkdir(parents=True, exist_ok=True)
+    fig = out / "figures"
+    print("Building synthetic orebody, hard data, declustering, normal scores, mine plan...")
+    setup = build_setup(cfg)
+    setup.hard.to_csv(out / "hard_data.csv", index=False)
+    plots.plot_hard_data(setup, fig / "01_hard_data.png")
+    plots.plot_declustering(setup, fig / "02_declustering.png")
+    plots.plot_histograms(setup, fig / "03_histograms.png")
+    plots.plot_variograms(setup, fig / "04_variograms.png")
+
+    reals = run_sgs(cfg, n)
+    plots.plot_realizations(setup, reals, fig / "05_realizations.png")
+    plots.plot_histogram_reproduction(setup, reals, fig / "06_histogram_reproduction.png")
+    plots.plot_feed_profile(setup, reals, parcels_for, fig / "07_feed_profile.png")
+    val = report.sgs_validation(setup, reals)
+    (out / "validation.json").write_text(json.dumps(val, indent=2), encoding="utf-8")
+    print(f"SGS validation: hard data error {val['hard_data_max_abs_error_kgpt']:.2e} kg/t, "
+          f"KS mean {val['ks_mean']:.3f}, realization mean {val['realization_mean_avg']:.2f} kg/t")
+
+    df = run_experiment(cfg, n)
+    df.to_csv(out / "kpi_runs.csv", index=False)
+    summ = report.policy_summary(df)
+    summ.to_csv(out / "policy_summary.csv", index=False)
+    report.write_markdown(summ, out / "policy_summary.md")
+    sav = report.savings_table(df)
+    sav.to_csv(out / "nacn_savings.csv", index=False)
+    report.write_markdown(sav, out / "nacn_savings.md")
+    for stage in (1, 2):
+        plots.plot_kpi_vs_policy(df, stage, fig / f"08_stage{stage}_kpis.png")
+    plots.plot_tradeoff(df, 1, fig / "09_tradeoff.png")
+    plots.plot_costs(df, 1, fig / "10_costs.png")
+    plots.plot_mode_shares(df, 1, fig / "11_mode_shares.png")
+
+    policy = next(p for p in policy_grid(cfg) if p["x_level"] == 1 and np.isclose(p["y_over_x"], 0.75))
+    result, _ = run_policy(setup, parcels_for(setup, reals[0].astype(float)), policy, record_trace=True)
+    plots.plot_trace(result.trace, cfg.drs.stage2_start_day, fig / "12_trace.png")
+
+    base = summ[np.isclose(summ.y_over_x, 0.75) & summ.x.isin([cfg.drs.stage1.target_stock, cfg.drs.stage2.target_stock])]
+    print("\nBase targets, Y/X = 75%:")
+    print(base[["stage", "x", "throughput_tpd_mean", "nacn_kgpt_mean", "ore2_stockout_days_p50",
+                "p_campaign_ore2_stockout_mean", "nacn_cost_musd_per_yr_mean"]].round(3).to_string(index=False))
+    print(f"\nDone in {time.time() - t0:.0f} s. Outputs in {out.resolve()}")
+
+
+def run_single(cfg: ProjectConfig, realization: int, yx: float, out: Path) -> None:
+    setup = build_setup(cfg)
+    reals = run_sgs(cfg, realization + 1)
+    policy = {"x_level": 1, "x1": cfg.drs.stage1.target_stock, "x2": cfg.drs.stage2.target_stock, "y_over_x": yx}
+    result, kpis = run_policy(setup, parcels_for(setup, reals[realization].astype(float)), policy, record_trace=True)
+    for k in kpis:
+        print(f"\nStage {k['stage']}:")
+        for key, v in k.items():
+            print(f"  {key:32s} {v:,.4g}" if isinstance(v, (int, float)) else f"  {key:32s} {v}")
+    path = plots.plot_trace(result.trace, cfg.drs.stage2_start_day, out / "trace.png")
+    print(f"\nTrace plot: {path.resolve()}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="python -m sgs_drs", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("demo", help="small run: 4 realizations")
+    f = sub.add_parser("full", help="full run")
+    f.add_argument("-n", "--realizations", type=int, default=None)
+    s = sub.add_parser("single", help="one realization and policy")
+    s.add_argument("--realization", type=int, default=0)
+    s.add_argument("--yx", type=float, default=0.75)
+    for p in (f, sub.choices["demo"], s):
+        p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
+    args = ap.parse_args()
+
+    cfg = ProjectConfig()
+    cfg.experiment.n_workers = args.workers
+    out = Path(cfg.output_dir) / args.cmd
+    if args.cmd == "demo":
+        run_all(cfg, 4, out)
+    elif args.cmd == "full":
+        run_all(cfg, args.realizations or cfg.sgs.n_realizations, out)
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        run_single(cfg, args.realization, args.yx, out)
+
+
+if __name__ == "__main__":
+    main()
