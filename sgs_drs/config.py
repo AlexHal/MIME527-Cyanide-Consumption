@@ -1,0 +1,305 @@
+"""Central configuration for the SGS-DRS project.
+
+Every number used by the pipeline lives here, grouped by subsystem. Baseline values
+come from ``MIME527_SGS-DRS_parameters.xlsx``; the source of each value is noted in
+the comment next to it ("Ref04" = Ordenes et al. 2026, Applied Earth Science).
+
+Units: metres, tonnes, days, kg NaCN per tonne of ore (kg/t), USD.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Tuple
+
+
+# --------------------------------------------------------------------------------------
+# Geometry of the vein long section
+# --------------------------------------------------------------------------------------
+@dataclass
+class GridConfig:
+    """2D long section of the vein: x = along strike, z = depth below the top level.
+
+    The vein is narrow (about 2 m), so it is represented by its plane. Nodes are 4 m apart,
+    which matches the 4 m x 4 m drift cross-section and the paper's 4 m re-block (Ref04).
+    """
+
+    node_spacing: float = 4.0          # m  (Ref04: 4 m re-block)
+    nx: int = 350                      # nodes along strike -> 1400 m
+    nz: int = 144                      # nodes down dip     -> 576 m (36 levels of 16 m)
+    panel_nx: int = 50                 # nodes per panel along strike
+    panel_nz: int = 48                 # nodes per panel down dip -> 2400 nodes / panel
+    level_spacing: float = 16.0        # m  (El Penon NI 43-101: 16 m levels; Ref04 stope height)
+
+    @property
+    def length(self) -> float:
+        return self.nx * self.node_spacing
+
+    @property
+    def depth(self) -> float:
+        return self.nz * self.node_spacing
+
+
+# --------------------------------------------------------------------------------------
+# Synthetic ("true") geology used only to generate fictitious hard data and grades
+# --------------------------------------------------------------------------------------
+@dataclass
+class SyntheticGeologyConfig:
+    """Parameters of the fictitious orebody from which the hard data are sampled.
+
+    The sulphide probability rises with depth below a wavy, fault-offset paleo water table
+    (Ref04 Fig. 3 and 15). NaCN statistics per ore type follow Ref04 Table 2.
+    """
+
+    seed: int = 20261201
+    # Sulphide fraction as a function of depth (linear between top and bottom)
+    sulphide_fraction_top: float = 0.15
+    sulphide_fraction_bottom: float = 0.65
+    # Faults that offset the paleo water table: (x position m, vertical throw m)
+    faults: Tuple[Tuple[float, float], ...] = ((260.0, 45.0), (610.0, -35.0), (980.0, 55.0), (1230.0, -30.0))
+    water_table_wave_amplitude: float = 25.0     # m
+    water_table_wave_length: float = 420.0       # m
+    facies_correlation_range: float = 90.0       # m, range of the latent facies field
+    facies_anisotropy_angle: float = 35.0        # deg, major axis dips 35 deg (Ref04 Table 3)
+    facies_anisotropy_ratio: float = 0.6         # minor / major range
+    # NaCN consumption per ore type (Ref04 Table 2)
+    oxide_nacn_mean: float = 1.61
+    oxide_nacn_sd: float = 0.84
+    oxide_nacn_min: float = 0.064
+    oxide_nacn_max: float = 3.49
+    sulphide_nacn_mean: float = 3.22
+    sulphide_nacn_sd: float = 1.08
+    sulphide_nacn_min: float = 0.63
+    sulphide_nacn_max: float = 5.61
+    nacn_correlation_range: float = 60.0         # m, within-facies correlation
+    nacn_spatial_fraction: float = 0.8           # share of within-facies variance that is spatial
+    # Au / Ag grades (deterministic for all realizations, Ref04)
+    au_log_mean: float = 1.45                    # ln(g/t); median Au about 4.3 g/t
+    au_log_sd: float = 0.55
+    ag_to_au_ratio: float = 22.0                 # Ag g/t per Au g/t (Ref04 Table 1 is about 20-30)
+    grade_correlation_range: float = 70.0        # m
+
+
+# --------------------------------------------------------------------------------------
+# Hard data (fictitious drill and workface samples)
+# --------------------------------------------------------------------------------------
+@dataclass
+class HardDataConfig:
+    """Fictitious sample campaign (xlsx 'Hard data' section).
+
+    Three sample sets mimic how a narrow-vein mine is sampled: a sparse exploration grid,
+    a denser infill grid over the sulphide transition, and workface channel samples along
+    already developed drifts. The infill and drift samples are deliberately clustered in
+    high-NaCN ground, so cell declustering has a real bias to correct (Ref04: naive mean
+    2.53, declustered mean 2.26 kg/t).
+    """
+
+    n_samples: int = 300                       # xlsx: 300 (150-350); Ref04 used 338
+    min_spacing: float = 3.0                   # m (Ref04)
+    exploration_grid: float = 60.0             # m (El Penon NI 43-101)
+    infill_grid: float = 30.0                  # m (El Penon NI 43-101)
+    n_exploration: int = 95
+    n_infill: int = 70
+    # The rest are drift (workface) samples
+    drift_levels: Tuple[int, ...] = (4, 6, 9, 13)  # level indices with sampled drifts
+    preferential_sulphide_weight: float = 3.0  # drift samples are 3x likelier in sulphide ground
+    measurement_noise_sd: float = 0.10         # kg/t, roll-test repeatability
+
+
+# --------------------------------------------------------------------------------------
+# Declustering
+# --------------------------------------------------------------------------------------
+@dataclass
+class DeclusterConfig:
+    """Cell declustering (xlsx 'Declustering'; Deutsch's cell declustering)."""
+
+    min_cell: float = 5.0          # m
+    max_cell: float = 120.0        # m
+    n_cells: int = 24              # number of cell sizes tested
+    n_offsets: int = 9             # grid origin offsets averaged per cell size
+    # Sampling is preferential toward high values, so pick the cell size with the minimum
+    # weighted mean (Esri Geostatistical Analyst / Deutsch).
+    choose: str = "min"
+
+
+# --------------------------------------------------------------------------------------
+# Variogram (normal-score units)
+# --------------------------------------------------------------------------------------
+@dataclass
+class VariogramStructure:
+    """One spherical structure with 2D geometric anisotropy."""
+
+    sill: float
+    range_major: float
+    range_minor: float
+
+
+@dataclass
+class VariogramConfig:
+    """Nugget + two spherical structures (Ref04 Table 3).
+
+    Ref04 gives the major direction as azimuth 0 / dip 35 deg in 3D. In the 2D vein plane
+    this becomes an axis inclined 35 deg from horizontal. Total sill = 1 (normal scores).
+    """
+
+    nugget: float = 0.15                                      # xlsx: 0.15 (0.10-0.30)
+    structures: Tuple[VariogramStructure, ...] = (
+        VariogramStructure(sill=0.31, range_major=25.0, range_minor=60.0),
+        VariogramStructure(sill=0.54, range_major=150.0, range_minor=90.0),
+    )
+    major_angle_deg: float = 35.0  # angle of the major axis below horizontal, in the vein plane
+
+    @property
+    def total_sill(self) -> float:
+        return self.nugget + sum(s.sill for s in self.structures)
+
+
+# --------------------------------------------------------------------------------------
+# Sequential Gaussian Simulation
+# --------------------------------------------------------------------------------------
+@dataclass
+class SGSConfig:
+    """SGS with Simple Kriging and an expanding Cholesky factor, one panel at a time.
+
+    Neighbourhood: each panel is kriged with every node already simulated in that panel,
+    plus hard data within ``search_radius`` of the panel and the nodes of already-simulated
+    neighbouring panels inside a ``border_width`` strip (stops seams between panels).
+    """
+
+    sk_mean: float = 0.0               # SK mean in normal-score space (declustered N(0,1))
+    search_radius: float = 150.0       # m (xlsx; equals the long variogram range)
+    max_hard_data: int = 64            # cap on hard data per panel (xlsx: 48, range 12-64)
+    border_width: float = 12.0         # m strip of neighbouring panel nodes used as data
+    max_border_nodes: int = 160        # cap on border nodes (keeps the matrix near 2600)
+    n_realizations: int = 100          # xlsx: 100 (20-200)
+    master_seed: int = 527
+
+
+# --------------------------------------------------------------------------------------
+# Mine plan
+# --------------------------------------------------------------------------------------
+@dataclass
+class MineConfig:
+    """Bench-and-fill mine plan (Ref04 Fig. 14 and 18; El Penon NI 43-101)."""
+
+    vein_width: float = 2.0            # m  (xlsx: 2.0, range 1.2-3.0)
+    density: float = 2.45              # t/m3 (El Penon NI 43-101)
+    cutoff_aueq: float = 2.8           # g/t AuEq, AuEq = Au + Ag/60 (Ref04)
+    ag_to_aueq_divisor: float = 60.0
+    ore_type_threshold: float = 2.4    # kg/t NaCN: >= threshold is Ore 1 (sulphide) (xlsx)
+    stope_length_nodes: int = 5        # 20 m stope slices along strike
+    access_x: float = 700.0            # m, ramp access at mid-strike
+    parcel_target_tonnes: float = 2000.0
+
+    @property
+    def block_tonnes_per_m2(self) -> float:
+        return self.vein_width * self.density
+
+
+# --------------------------------------------------------------------------------------
+# Discrete Rate Simulation
+# --------------------------------------------------------------------------------------
+@dataclass
+class OperatingConfiguration:
+    """One plant configuration (Ref04 Tables 4 and 5).
+
+    Regular mode: mill at ``throughput`` with ``sulphide_fraction`` of Ore 1 in the feed.
+    Contingency mode: the likely stockout has happened, so the feed is a single ore type
+    at ``contingency_throughput``. Mine surging uses the regular columns.
+    """
+
+    name: str
+    throughput: float                 # t/d
+    sulphide_fraction: float          # share of Ore 1 (sulphide) in the regular feed
+    nacn: float                       # kg/t, regular and mine surging
+    contingency_throughput: float     # t/d
+    contingency_sulphide_fraction: float  # 1.0 = all sulphide, 0.0 = all oxide
+    contingency_nacn: float           # kg/t
+    is_recuperative: bool
+
+
+@dataclass
+class StageConfig:
+    productive: OperatingConfiguration
+    recuperative: OperatingConfiguration
+    target_stock: float               # X, t (total of both stockpiles)
+    critical_ore2: float              # Y, t (oxide level that triggers the recuperative config)
+
+
+def default_stage1() -> StageConfig:
+    return StageConfig(
+        productive=OperatingConfiguration("A", 2000, 0.20, 1.9, 1300, 1.0, 3.2, False),
+        recuperative=OperatingConfiguration("B", 1700, 0.45, 2.3, 850, 0.0, 1.6, True),
+        target_stock=5000.0,
+        critical_ore2=0.75 * 5000.0,
+    )
+
+
+def default_stage2() -> StageConfig:
+    return StageConfig(
+        productive=OperatingConfiguration("C", 2750, 0.40, 2.3, 1790, 1.0, 3.2, False),
+        recuperative=OperatingConfiguration("D", 2340, 0.55, 2.5, 1170, 0.0, 1.6, True),
+        target_stock=8000.0,
+        critical_ore2=0.75 * 8000.0,
+    )
+
+
+@dataclass
+class DRSConfig:
+    stage1: StageConfig = field(default_factory=default_stage1)
+    stage2: StageConfig = field(default_factory=default_stage2)
+    stage2_start_day: float = 780.0        # start of P27 (26 periods of 30 days)
+    horizon_days: float = 1500.0           # 50 periods (Ref04)
+    campaign_days: float = 29.0            # Ref04
+    shutdown_days: float = 1.0             # Ref04
+    contingency_segment_days: float = 1.0  # re-check interval while in contingency
+    # Maximum mining rate during a mine surge, as a multiple of the regular mill rate.
+    # Ref04 lets the mine surge "to whatever level"; the cap keeps it physical.
+    max_surge_factor: float = 2.0
+
+
+# --------------------------------------------------------------------------------------
+# Economics and metallurgy
+# --------------------------------------------------------------------------------------
+@dataclass
+class EconomicsConfig:
+    nacn_price: float = 2500.0          # USD/t NaCN (Ref04 baseline; xlsx range 1800-3000)
+    au_price: float = 2500.0            # USD/oz (assumption)
+    ag_price: float = 30.0              # USD/oz (assumption)
+    grams_per_oz: float = 31.1035
+    # Recoveries from Ref04 Table 1 (oxide days ~ 93% Au / 86% Ag;
+    # pure sulphide days ~ 92% Au / 80% Ag)
+    au_recovery_regular: float = 0.93
+    ag_recovery_regular: float = 0.86
+    au_recovery_sulphide_contingency: float = 0.92
+    ag_recovery_sulphide_contingency: float = 0.80
+    au_recovery_oxide_contingency: float = 0.93
+    ag_recovery_oxide_contingency: float = 0.86
+
+
+# --------------------------------------------------------------------------------------
+# Experiment
+# --------------------------------------------------------------------------------------
+@dataclass
+class ExperimentConfig:
+    """Policy sweep (Ref04: Y/X in {0,10,25,50,75,90,100}%, three X values per stage)."""
+
+    y_over_x: Tuple[float, ...] = (0.0, 0.10, 0.25, 0.50, 0.75, 0.90, 1.0)
+    stage1_targets: Tuple[float, ...] = (4000.0, 5000.0, 6000.0)
+    stage2_targets: Tuple[float, ...] = (6000.0, 8000.0, 10000.0)
+    n_workers: int = 0                  # 0 = use all CPU cores minus one
+
+
+@dataclass
+class ProjectConfig:
+    grid: GridConfig = field(default_factory=GridConfig)
+    geology: SyntheticGeologyConfig = field(default_factory=SyntheticGeologyConfig)
+    hard_data: HardDataConfig = field(default_factory=HardDataConfig)
+    decluster: DeclusterConfig = field(default_factory=DeclusterConfig)
+    variogram: VariogramConfig = field(default_factory=VariogramConfig)
+    sgs: SGSConfig = field(default_factory=SGSConfig)
+    mine: MineConfig = field(default_factory=MineConfig)
+    drs: DRSConfig = field(default_factory=DRSConfig)
+    economics: EconomicsConfig = field(default_factory=EconomicsConfig)
+    experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
+    output_dir: str = "output"
