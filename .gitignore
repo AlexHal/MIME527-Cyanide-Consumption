@@ -4,3 +4,4 @@ __pycache__/
 output/
 *.npz
 output_test/
+output_sgs_log.txt
