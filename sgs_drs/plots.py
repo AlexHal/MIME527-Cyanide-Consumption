@@ -1,0 +1,335 @@
+"""Report figures (matplotlib, PNG).
+
+Colours: categorical hues in a fixed order (blue, orange, aqua, yellow, magenta, green),
+a single-hue blue ramp for magnitudes, and grey for neutral items. Axes and grids stay light
+so the data marks carry the figure.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+
+from .variogram import experimental_variogram  # noqa: E402
+
+SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+NEUTRAL = "#9c9c9c"
+INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+BLUE_RAMP = LinearSegmentedColormap.from_list(
+    "blue_ramp", ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"])
+OXIDE, SULPHIDE = SERIES[0], SERIES[1]
+
+MODE_ORDER = [
+    ("time_productive_regular", "Productive, regular", SERIES[0]),
+    ("time_productive_surge", "Productive, mine surge", SERIES[2]),
+    ("time_productive_contingency", "Productive, Ore 2 stockout", SERIES[1]),
+    ("time_recuperative_regular", "Recuperative, regular", SERIES[6]),
+    ("time_recuperative_surge", "Recuperative, mine surge", SERIES[4]),
+    ("time_recuperative_contingency", "Recuperative, Ore 1 stockout", SERIES[3]),
+    ("time_shutdown", "Shutdown", NEUTRAL),
+]
+
+
+def _style() -> None:
+    plt.rcParams.update({
+        "figure.dpi": 110, "savefig.dpi": 160, "savefig.bbox": "tight",
+        "font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9,
+        "axes.edgecolor": AXIS, "axes.labelcolor": INK2, "axes.titlecolor": INK,
+        "xtick.color": INK2, "ytick.color": INK2, "text.color": INK,
+        "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6,
+        "axes.spines.top": False, "axes.spines.right": False,
+        "lines.linewidth": 1.6, "legend.frameon": False, "legend.fontsize": 8,
+        "axes.prop_cycle": matplotlib.cycler(color=SERIES),
+    })
+
+
+_style()
+
+
+def _save(fig: plt.Figure, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def _long_section(ax, grid, values, title, cmap=BLUE_RAMP, vmin=None, vmax=None, label="NaCN (kg/t)"):
+    c = grid.cfg
+    im = ax.imshow(grid.to_image(values), extent=(0, c.length, c.depth, 0), cmap=cmap,
+                   vmin=vmin, vmax=vmax, aspect="equal", interpolation="nearest")
+    ax.set_title(title, loc="left")
+    ax.set_xlabel("Along strike (m)")
+    ax.set_ylabel("Depth (m)")
+    ax.grid(False)
+    return im
+
+
+# --------------------------------------------------------------------- geostatistics
+def plot_hard_data(setup, path: Path) -> Path:
+    grid, hd = setup.grid, setup.hard
+    c = grid.cfg
+    fig, ax = plt.subplots(figsize=(10, 4.4))
+    for lvl in range(grid.n_levels + 1):
+        ax.axhline(lvl * c.level_spacing, color=GRID, lw=0.5, zorder=0)
+    for px in range(grid.n_panels_x + 1):
+        ax.axvline(px * c.panel_nx * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0)
+    for pz in range(grid.n_panels_z + 1):
+        ax.axhline(pz * c.panel_nz * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0)
+    markers = {"exploration": "o", "infill": "s", "drift": "^"}
+    for camp, m in markers.items():
+        for sul, col, name in ((False, OXIDE, "oxide"), (True, SULPHIDE, "sulphide")):
+            d = hd[(hd.campaign == camp) & (hd.is_sulphide == sul)]
+            ax.scatter(d.x, d.z, s=22, marker=m, color=col, edgecolor="white", linewidth=0.6,
+                       label=f"{camp}, {name} ({len(d)})")
+    ax.set_xlim(0, c.length)
+    ax.set_ylim(c.depth, 0)
+    ax.set_aspect("equal")
+    ax.grid(False)
+    ax.set_xlabel("Along strike (m)")
+    ax.set_ylabel("Depth (m)")
+    ax.set_title(f"Hard data: {len(hd)} NaCN roll tests (dashed lines: SGS panels; light lines: 16 m levels)", loc="left")
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.14))
+    return _save(fig, path)
+
+
+def plot_declustering(setup, path: Path) -> Path:
+    d = setup.decl
+    fig, ax = plt.subplots(figsize=(5.5, 3.4))
+    ax.plot(d.cell_sizes, d.weighted_means, color=SERIES[0], marker="o", ms=4)
+    ax.axhline(d.naive_mean, color=NEUTRAL, ls="--", lw=1)
+    ax.annotate(f"naive mean {d.naive_mean:.2f}", (d.cell_sizes[-1], d.naive_mean), ha="right", va="bottom", color=INK2)
+    ax.scatter([d.best_cell_size], [d.declustered_mean], s=60, color=SERIES[1], zorder=3)
+    ax.annotate(f"chosen {d.best_cell_size:.0f} m: {d.declustered_mean:.2f} kg/t",
+                (d.best_cell_size, d.declustered_mean), xytext=(8, -14), textcoords="offset points", color=INK)
+    ax.set_xlabel("Cell size (m)")
+    ax.set_ylabel("Declustered mean NaCN (kg/t)")
+    ax.set_title("Cell declustering: minimum weighted mean", loc="left")
+    return _save(fig, path)
+
+
+def plot_histograms(setup, path: Path) -> Path:
+    hd, w = setup.hard, setup.decl.weights
+    ns = setup.transform.forward(hd.nacn.to_numpy())
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.2))
+    bins = np.linspace(0, 6, 25)
+    axes[0].hist(hd.nacn, bins=bins, color=NEUTRAL, alpha=0.6, label="raw (equal weights)", rwidth=0.9)
+    axes[0].hist(hd.nacn, bins=bins, weights=w * len(w), histtype="step", color=SERIES[0], lw=1.8, label="declustered")
+    axes[0].axvline(setup.cfg.mine.ore_type_threshold, color=SERIES[1], ls="--", lw=1.2, label="Ore 1/Ore 2 threshold")
+    axes[0].set_xlabel("NaCN consumption (kg/t)")
+    axes[0].set_ylabel("Samples")
+    axes[0].set_title("(a) Hard data", loc="left")
+    axes[0].legend()
+    axes[1].hist(ns, bins=np.linspace(-3.5, 3.5, 25), weights=w * len(w), color=SERIES[0], rwidth=0.9)
+    xs = np.linspace(-3.5, 3.5, 200)
+    axes[1].plot(xs, len(w) * 7 / 24 * np.exp(-xs ** 2 / 2) / np.sqrt(2 * np.pi), color=INK, lw=1.2, label="N(0,1)")
+    axes[1].set_xlabel("Normal score")
+    axes[1].set_title("(b) Declustered normal scores", loc="left")
+    axes[1].legend()
+    return _save(fig, path)
+
+
+def plot_variograms(setup, path: Path) -> Path:
+    hd = setup.hard
+    xy = hd[["x", "z"]].to_numpy()
+    ns = setup.transform.forward(hd.nacn.to_numpy())
+    ang = setup.cfg.variogram.major_angle_deg
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.2), sharey=True)
+    for ax, (name, a) in zip(axes, (("Major", ang), ("Minor", ang + 90))):
+        lags, gam, cnt = experimental_variogram(xy, ns, a, lag=15, n_lags=14)
+        ok = cnt >= 10
+        ax.scatter(lags[ok], gam[ok], s=np.clip(cnt[ok] / 4, 8, 60), color=SERIES[0], label="experimental (marker size = pairs)")
+        h = np.linspace(0, 210, 300)
+        r = np.deg2rad(a)
+        model = setup.vario.gamma_from_offsets(h * np.cos(r), h * np.sin(r))
+        ax.plot(h, model, color=SERIES[1], label="model: nugget + 2 spherical")
+        ax.axhline(1.0, color=NEUTRAL, ls=":", lw=1)
+        ax.set_xlabel("Lag (m)")
+        ax.set_title(f"({'a' if name == 'Major' else 'b'}) {name} direction ({a:.0f}° below strike)", loc="left")
+        ax.set_ylim(0, 1.4)
+    axes[0].set_ylabel("γ(h), normal scores")
+    axes[0].legend(loc="lower right")
+    return _save(fig, path)
+
+
+def plot_realizations(setup, reals: np.ndarray, path: Path) -> Path:
+    grid = setup.grid
+    thr = setup.cfg.mine.ore_type_threshold
+    panels = [(setup.truth.nacn, "Synthetic truth (unknown in practice)")]
+    for i in range(min(3, len(reals))):
+        panels.append((reals[i], f"SGS realization {i}"))
+    panels.append((reals.mean(axis=0), f"E-type mean of {len(reals)} realizations"))
+    fig, axes = plt.subplots(len(panels) + 1, 1, figsize=(9, 2.5 * (len(panels) + 1)))
+    for ax, (vals, title) in zip(axes, panels):
+        im = _long_section(ax, grid, vals, title, vmin=0, vmax=5.6)
+    fig.colorbar(im, ax=axes[:-1], shrink=0.6, label="NaCN (kg/t)")
+    im2 = _long_section(axes[-1], grid, (reals >= thr).mean(axis=0), "Probability of Ore 1 (sulphide, NaCN ≥ 2.4 kg/t)",
+                        vmin=0, vmax=1)
+    fig.colorbar(im2, ax=axes[-1], shrink=0.9, label="P(sulphide)")
+    return _save(fig, path)
+
+
+def plot_histogram_reproduction(setup, reals: np.ndarray, path: Path) -> Path:
+    hd, w = setup.hard, setup.decl.weights
+    o = np.argsort(hd.nacn.to_numpy())
+    fig, ax = plt.subplots(figsize=(5.5, 3.6))
+    for i, r in enumerate(reals[:20]):
+        v = np.sort(r)
+        ax.plot(v, np.linspace(0, 1, len(v)), color=SERIES[0], alpha=0.25, lw=1,
+                label="SGS realizations (first 20)" if i == 0 else None)
+    ax.step(hd.nacn.to_numpy()[o], np.cumsum(w[o]), where="post", color=SERIES[1], lw=2, label="declustered hard data")
+    v = np.sort(setup.truth.nacn)
+    ax.plot(v, np.linspace(0, 1, len(v)), color=INK, ls="--", lw=1.2, label="synthetic truth")
+    ax.set_xlabel("NaCN consumption (kg/t)")
+    ax.set_ylabel("Cumulative probability")
+    ax.set_title("Histogram reproduction (CDF)", loc="left")
+    ax.legend(loc="lower right")
+    return _save(fig, path)
+
+
+def plot_feed_profile(setup, reals: np.ndarray, parcels_fn, path: Path, bin_t: float = 50_000) -> Path:
+    """Sulphide share and mean NaCN of the ore, along the fixed mining sequence."""
+    fracs, nacns = [], []
+    for r in reals:
+        p = parcels_fn(setup, r.astype(float))
+        cum = np.cumsum(p.tonnes)
+        b = (cum // bin_t).astype(int)
+        t = np.bincount(b, weights=p.tonnes)
+        fracs.append(np.bincount(b, weights=p.tonnes * p.frac_ore1) / t)
+        nb = p.nacn[:, 0] * p.frac_ore1 + p.nacn[:, 1] * (1 - p.frac_ore1)
+        nacns.append(np.bincount(b, weights=p.tonnes * nb) / t)
+    n = min(len(f) for f in fracs)
+    F = np.array([f[:n] for f in fracs])
+    N = np.array([f[:n] for f in nacns])
+    x = (np.arange(n) + 0.5) * bin_t / 1e6
+    fig, axes = plt.subplots(2, 1, figsize=(9, 5), sharex=True)
+    for ax, M, lab in ((axes[0], F * 100, "Ore 1 (sulphide) share (%)"), (axes[1], N, "Mean NaCN of ore (kg/t)")):
+        p10, p50, p90 = np.percentile(M, [10, 50, 90], axis=0)
+        ax.fill_between(x, p10, p90, color=SERIES[0], alpha=0.2, lw=0, label="P10-P90")
+        ax.plot(x, p50, color=SERIES[0], label="P50")
+        ax.set_ylabel(lab)
+    for pct, name, col in ((20, "Config A", SERIES[2]), (45, "Config B", SERIES[6]),
+                           (40, "Config C", SERIES[3]), (55, "Config D", SERIES[4])):
+        axes[0].axhline(pct, color=col, ls="--", lw=1)
+        axes[0].annotate(name, (x[-1], pct), xytext=(4, 0), textcoords="offset points", va="center", color=INK2, fontsize=8)
+    axes[0].legend(loc="upper left")
+    axes[0].set_title(f"Ore feed profile along the mining sequence ({len(reals)} realizations, {bin_t / 1000:.0f} kt bins)", loc="left")
+    axes[1].set_xlabel("Cumulative ore mined (Mt)")
+    return _save(fig, path)
+
+
+# --------------------------------------------------------------------- DRS results
+def _band(ax, df, x, y, col, label):
+    g = df.groupby(x)[y]
+    p10, p50, p90 = g.quantile(0.1), g.quantile(0.5), g.quantile(0.9)
+    ax.fill_between(p50.index * 100, p10, p90, color=col, alpha=0.15, lw=0)
+    ax.plot(p50.index * 100, p50, color=col, marker="o", ms=4, label=label)
+
+
+def plot_kpi_vs_policy(df: pd.DataFrame, stage: int, path: Path) -> Path:
+    d = df[df.stage == stage]
+    metrics = (("throughput_tpd", "Throughput (t/d)"), ("nacn_kgpt", "NaCN, mode averages (kg/t)"),
+               ("time_productive_contingency", "Time in Ore 2 stockout (share)"),
+               ("p_campaign_ore2_stockout", "Campaigns with an Ore 2 stockout (share)"))
+    fig, axes = plt.subplots(2, 2, figsize=(10, 6.2), sharex=True)
+    for ax, (col, lab) in zip(axes.ravel(), metrics):
+        for i, (x, dx) in enumerate(d.groupby("x")):
+            _band(ax, dx, "y_over_x", col, SERIES[i], f"X = {x / 1000:.0f} kt")
+        ax.set_ylabel(lab)
+    for ax in axes[1]:
+        ax.set_xlabel("Trigger Y/X (%)")
+    axes[0, 0].legend(title="Target stockpile", loc="lower left")
+    fig.suptitle(f"Stage {stage}: KPIs vs. recuperative trigger (line = P50, band = P10-P90 over realizations)",
+                 x=0.01, ha="left", fontsize=10)
+    return _save(fig, path)
+
+
+def plot_tradeoff(df: pd.DataFrame, x_level: int, path: Path) -> Path:
+    """Throughput against critical-stockout exposure, one point per Y/X."""
+    d = df[df.x_level == x_level]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
+    for ax, (stage, ds) in zip(axes, d.groupby("stage")):
+        g = ds.groupby("y_over_x")[["throughput_tpd", "ore2_stockout_days", "surge_days"]].mean()
+        ax.plot(g.ore2_stockout_days, g.throughput_tpd, color=SERIES[0], marker="o", ms=6)
+        for yx, row in g.iterrows():
+            ax.annotate(f"{yx * 100:.0f}%", (row.ore2_stockout_days, row.throughput_tpd),
+                        xytext=(6, 4), textcoords="offset points", fontsize=8, color=INK2)
+        x = ds.x.iloc[0]
+        ax.set_title(f"({'ab'[stage - 1]}) Stage {stage}, X = {x / 1000:.0f} kt (labels: Y/X)", loc="left")
+        ax.set_xlabel("Days in Ore 2 stockout (mean)")
+        ax.set_ylabel("Throughput (t/d, mean)")
+    return _save(fig, path)
+
+
+def plot_costs(df: pd.DataFrame, x_level: int, path: Path) -> Path:
+    d = df[df.x_level == x_level]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=False)
+    items = (("nacn_cost_musd_per_yr", "NaCN cost"), ("recovery_loss_musd_per_yr", "Metal lost to lower recovery"),
+             ("lost_throughput_musd_per_yr", "Value of lost throughput"))
+    for ax, (stage, ds) in zip(axes, d.groupby("stage")):
+        g = ds.groupby("y_over_x")[[c for c, _ in items]].mean()
+        for i, (c, lab) in enumerate(items):
+            ax.plot(g.index * 100, g[c], color=SERIES[i], marker="o", ms=4, label=lab)
+        ax.set_title(f"({'ab'[stage - 1]}) Stage {stage}, X = {ds.x.iloc[0] / 1000:.0f} kt", loc="left")
+        ax.set_xlabel("Trigger Y/X (%)")
+        ax.set_ylabel("USD M per year (mean)")
+    axes[0].legend(loc="upper left")
+    return _save(fig, path)
+
+
+def plot_mode_shares(df: pd.DataFrame, x_level: int, path: Path) -> Path:
+    d = df[df.x_level == x_level]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+    for ax, (stage, ds) in zip(axes, d.groupby("stage")):
+        g = ds.groupby("y_over_x")[[m for m, _, _ in MODE_ORDER]].mean() * 100
+        labels = [f"{v * 100:.0f}%" for v in g.index]
+        left = np.zeros(len(g))
+        for m, lab, col in MODE_ORDER:
+            ax.barh(labels, g[m], left=left, color=col, edgecolor="white", linewidth=1, label=lab)
+            left += g[m].to_numpy()
+        ax.set_xlim(0, 100)
+        ax.set_xlabel("Share of time (%)")
+        ax.set_title(f"({'ab'[stage - 1]}) Stage {stage}, X = {ds.x.iloc[0] / 1000:.0f} kt", loc="left")
+        ax.grid(axis="y", visible=False)
+    axes[0].set_ylabel("Trigger Y/X")
+    axes[0].legend(ncol=4, loc="upper left", bbox_to_anchor=(0, -0.18))
+    return _save(fig, path)
+
+
+def plot_trace(trace: list, stage2_start: float, path: Path) -> Path:
+    t = np.array([r[0] for r in trace])
+    o1 = np.array([r[3] for r in trace])
+    o2 = np.array([r[4] for r in trace])
+    states = [r[2] for r in trace]
+    fig, (ax, ax2) = plt.subplots(2, 1, figsize=(10, 4.6), sharex=True, gridspec_kw={"height_ratios": [3, 1]})
+    ax.plot(t, o1 / 1000, color=SULPHIDE, lw=1, label="Ore 1 (sulphide)")
+    ax.plot(t, o2 / 1000, color=OXIDE, lw=1, label="Ore 2 (oxide, critical)")
+    ax.plot(t, (o1 + o2) / 1000, color=NEUTRAL, lw=1, label="Total")
+    ax.axvline(stage2_start, color=INK2, ls="--", lw=1)
+    ax.annotate("Stage 2", (stage2_start, ax.get_ylim()[1]), xytext=(4, -12), textcoords="offset points", color=INK2)
+    ax.set_ylabel("Stockpile (kt)")
+    ax.legend(loc="upper left", ncol=3)
+    ax.set_title("Stockpile levels and operating mode, one realization", loc="left")
+    colors = {"regular": SERIES[0], "surge": SERIES[2], "contingency": SERIES[1]}
+    for i in range(len(t) - 1):
+        s = states[i]
+        if s == "shutdown":
+            col, y = NEUTRAL, 0.5
+        else:
+            name, mode = s.split("_", 1)
+            col = colors[mode]
+            y = 1.5 if name in ("B", "D") else 0.5
+        ax2.fill_between([t[i], t[i + 1]], y - 0.4, y + 0.4, color=col, lw=0)
+    ax2.set_yticks([0.5, 1.5], ["Productive\n(A / C)", "Recuperative\n(B / D)"])
+    ax2.set_ylim(0, 2)
+    ax2.grid(False)
+    ax2.set_xlabel("Day")
+    handles = [matplotlib.patches.Patch(color=c, label=m) for m, c in colors.items()]
+    ax2.legend(handles=handles, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.45))
+    return _save(fig, path)
