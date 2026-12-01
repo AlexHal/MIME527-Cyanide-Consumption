@@ -57,6 +57,8 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_tradeoff(df, 1, fig / "09_tradeoff.png")
     plots.plot_costs(df, 1, fig / "10_costs.png")
     plots.plot_mode_shares(df, 1, fig / "11_mode_shares.png")
+    if n >= 5:
+        plots.plot_convergence(df, 1, 0.75, fig / "13_convergence.png")
 
     policy = next(p for p in policy_grid(cfg) if p["x_level"] == 1 and np.isclose(p["y_over_x"], 0.75))
     result, _ = run_policy(setup, parcels_for(setup, reals[0].astype(float)), policy, record_trace=True)

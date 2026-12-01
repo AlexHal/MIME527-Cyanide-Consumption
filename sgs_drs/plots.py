@@ -333,3 +333,27 @@ def plot_trace(trace: list, stage2_start: float, path: Path) -> Path:
     handles = [matplotlib.patches.Patch(color=c, label=m) for m, c in colors.items()]
     ax2.legend(handles=handles, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.45))
     return _save(fig, path)
+
+
+def plot_convergence(df: pd.DataFrame, x_level: int, y_over_x: float, path: Path) -> Path:
+    """Running mean and 95% confidence interval of key KPIs vs. number of realizations."""
+    d = df[(df.x_level == x_level) & np.isclose(df.y_over_x, y_over_x)]
+    metrics = (("throughput_tpd", "Throughput (t/d)"), ("nacn_kgpt", "NaCN (kg/t)"),
+               ("ore2_stockout_days", "Ore 2 stockout days"))
+    fig, axes = plt.subplots(2, 3, figsize=(11, 5), sharex=True)
+    for row, (stage, ds) in enumerate(d.groupby("stage")):
+        ds = ds.sort_values("realization")
+        for ax, (col, lab) in zip(axes[row], metrics):
+            v = ds[col].to_numpy()
+            n = np.arange(1, len(v) + 1)
+            mean = np.cumsum(v) / n
+            sd = np.array([v[:i].std(ddof=1) if i > 1 else np.nan for i in n])
+            half = 1.96 * sd / np.sqrt(n)
+            ax.fill_between(n, mean - half, mean + half, color=SERIES[0], alpha=0.2, lw=0, label="95% CI")
+            ax.plot(n, mean, color=SERIES[0], label="running mean")
+            ax.set_title(f"Stage {stage}: {lab}", loc="left")
+    for ax in axes[1]:
+        ax.set_xlabel("Number of realizations")
+    axes[0, 0].legend()
+    fig.suptitle(f"Convergence of the Monte Carlo estimates (base X, Y/X = {y_over_x:.0%})", x=0.01, ha="left", fontsize=10)
+    return _save(fig, path)
