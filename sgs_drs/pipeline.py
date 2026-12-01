@@ -1,0 +1,190 @@
+"""End-to-end pipeline: geostatistical setup -> SGS realizations -> parcels -> DRS sweep.
+
+The SGS -> DRS link is one-way (Ref04 Fig. 12). Every realization is simulated and saved
+before any DRS run, then each realization's parcel sequence is replayed under every
+(X, Y/X) policy.
+"""
+
+from __future__ import annotations
+
+import copy
+import os
+import time
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .config import ProjectConfig
+from .declustering import DeclusterResult, decluster
+from .drs.engine import MiningSystemDRS
+from .grid import Grid
+from .hard_data import generate_hard_data
+from .kpi import run_kpis
+from .mine_plan import MiningSequence, ParcelTable, build_mining_sequence, build_parcels
+from .normal_score import NormalScoreTransform
+from .sgs import SGSInputs, prepare_inputs, simulate_realization
+from .synthetic_geology import TrueOrebody, build_true_orebody
+from .variogram import VariogramModel
+
+
+@dataclass
+class Setup:
+    """Everything that is fixed across realizations."""
+
+    cfg: ProjectConfig
+    grid: Grid
+    truth: TrueOrebody
+    hard: pd.DataFrame
+    decl: DeclusterResult
+    transform: NormalScoreTransform
+    vario: VariogramModel
+    sgs_inputs: SGSInputs
+    sequence: MiningSequence
+
+
+def build_setup(cfg: ProjectConfig) -> Setup:
+    """Synthetic orebody -> hard data -> declustering -> normal scores -> SGS inputs -> mine plan."""
+    grid = Grid(cfg.grid)
+    truth = build_true_orebody(grid, cfg.geology)
+    hard = generate_hard_data(grid, truth, cfg.hard_data, cfg.geology.seed)
+    xy = hard[["x", "z"]].to_numpy()
+    decl = decluster(xy, hard["nacn"].to_numpy(), cfg.decluster)
+    g = cfg.geology
+    transform = NormalScoreTransform(hard["nacn"].to_numpy(), decl.weights,
+                                     tail_min=min(g.oxide_nacn_min, g.sulphide_nacn_min),
+                                     tail_max=max(g.oxide_nacn_max, g.sulphide_nacn_max))
+    vario = VariogramModel(cfg.variogram)
+    inputs = prepare_inputs(grid, hard["x"].to_numpy(), hard["z"].to_numpy(), hard["nacn"].to_numpy(),
+                            transform, vario, cfg.sgs)
+    sequence = build_mining_sequence(grid, truth.au, truth.ag, cfg.mine)
+    return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence)
+
+
+def _workers(cfg: ProjectConfig, n_tasks: int) -> int:
+    """Number of worker processes. Each worker runs single-threaded BLAS (set through the
+    environment, which spawned workers inherit) so they do not oversubscribe the cores."""
+    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[var] = "1"
+    n = cfg.experiment.n_workers or max(1, (os.cpu_count() or 2) - 1)
+    return max(1, min(n, n_tasks))
+
+
+# ---------------------------------------------------------------------- SGS stage
+_SETUP: Setup | None = None   # per-process cache for worker processes
+
+
+def _init_worker(cfg: ProjectConfig) -> None:
+    global _SETUP
+    _SETUP = build_setup(cfg)
+
+
+def _simulate_one(realization: int) -> tuple[int, np.ndarray]:
+    assert _SETUP is not None
+    return realization, simulate_realization(_SETUP.sgs_inputs, realization).astype(np.float32)
+
+
+def realizations_path(cfg: ProjectConfig) -> Path:
+    return Path(cfg.output_dir) / f"sgs_realizations_seed{cfg.sgs.master_seed}.npz"
+
+
+def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np.ndarray:
+    """Simulate (or load from the cache) ``n_realizations`` realizations, shape (n, n_nodes).
+
+    Realization i always uses the same seed, so the cache can be extended later and a run
+    with fewer realizations reuses the first ones.
+    """
+    path = realizations_path(cfg)
+    have = np.zeros((0, cfg.grid.nx * cfg.grid.nz), np.float32)
+    if path.exists():
+        have = np.load(path)["nacn"]
+    if len(have) >= n_realizations:
+        return have[:n_realizations]
+    todo = list(range(len(have), n_realizations))
+    if verbose:
+        print(f"SGS: simulating {len(todo)} realization(s) "
+              f"({len(have)} cached) on {_workers(cfg, len(todo))} worker(s)...", flush=True)
+    out = np.zeros((len(todo), have.shape[1]), np.float32)
+    t0 = time.time()
+    with ProcessPoolExecutor(_workers(cfg, len(todo)), initializer=_init_worker, initargs=(cfg,)) as ex:
+        for done, (r, values) in enumerate(ex.map(_simulate_one, todo), 1):
+            out[r - len(have)] = values
+            if verbose:
+                print(f"  realization {r:3d} done ({done}/{len(todo)}, {time.time() - t0:6.0f} s)", flush=True)
+    allr = np.concatenate([have, out])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, nacn=allr)
+    return allr
+
+
+# ---------------------------------------------------------------------- DRS stage
+def parcels_for(setup: Setup, nacn: np.ndarray) -> ParcelTable:
+    return build_parcels(setup.sequence, setup.grid, nacn, setup.truth.au, setup.truth.ag,
+                         setup.cfg.mine.ore_type_threshold)
+
+
+def policy_grid(cfg: ProjectConfig) -> list[dict]:
+    """Policies of the sweep. X levels are paired by index (low/base/high in both stages)."""
+    e = cfg.experiment
+    out = []
+    for xi, (x1, x2) in enumerate(zip(e.stage1_targets, e.stage2_targets)):
+        for yx in e.y_over_x:
+            out.append({"x_level": xi, "x1": x1, "x2": x2, "y_over_x": yx})
+    return out
+
+
+def drs_config_for(cfg: ProjectConfig, policy: dict):
+    d = copy.deepcopy(cfg.drs)
+    d.stage1.target_stock, d.stage1.critical_ore2 = policy["x1"], policy["y_over_x"] * policy["x1"]
+    d.stage2.target_stock, d.stage2.critical_ore2 = policy["x2"], policy["y_over_x"] * policy["x2"]
+    return d
+
+
+def run_policy(setup: Setup, parcels: ParcelTable, policy: dict, record_trace: bool = False):
+    d = drs_config_for(setup.cfg, policy)
+    result = MiningSystemDRS(parcels, d, setup.cfg.economics, record_trace).run()
+    return result, run_kpis(result, d, setup.cfg.economics)
+
+
+_REALIZATIONS: np.ndarray | None = None
+
+
+def _init_drs_worker(cfg: ProjectConfig, real_path: str, n: int) -> None:
+    global _SETUP, _REALIZATIONS
+    _SETUP = build_setup(cfg)
+    _REALIZATIONS = np.load(real_path)["nacn"][:n]
+
+
+def _sweep_one(realization: int) -> list[dict]:
+    assert _SETUP is not None and _REALIZATIONS is not None
+    parcels = parcels_for(_SETUP, _REALIZATIONS[realization].astype(float))
+    rows = []
+    for policy in policy_grid(_SETUP.cfg):
+        _, kpis = run_policy(_SETUP, parcels, policy)
+        for k in kpis:
+            k.update(policy, realization=realization, x=policy["x1"] if k["stage"] == 1 else policy["x2"])
+            rows.append(k)
+    return rows
+
+
+def run_experiment(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> pd.DataFrame:
+    """DRS policy sweep over every realization. Returns one row per (realization, policy, stage)."""
+    run_sgs(cfg, n_realizations, verbose)
+    path = realizations_path(cfg)
+    n_pol = len(policy_grid(cfg))
+    if verbose:
+        print(f"DRS: {n_realizations} realization(s) x {n_pol} policies...", flush=True)
+    t0 = time.time()
+    rows: list[dict] = []
+    with ProcessPoolExecutor(_workers(cfg, n_realizations), initializer=_init_drs_worker,
+                             initargs=(cfg, str(path), n_realizations)) as ex:
+        for r_rows in ex.map(_sweep_one, range(n_realizations)):
+            rows.extend(r_rows)
+    if verbose:
+        print(f"  DRS sweep done in {time.time() - t0:.0f} s", flush=True)
+    df = pd.DataFrame(rows)
+    out = Path(cfg.output_dir) / "kpi_runs.csv"
+    df.to_csv(out, index=False)
+    return df
