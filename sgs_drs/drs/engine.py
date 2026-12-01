@@ -31,6 +31,7 @@ from ..mine_plan import ParcelTable
 
 ORE1, ORE2 = 0, 1
 EPS = 1e-9
+MIN_MIX_TONNES = 1.0      # below this a pile is treated as empty for composition tracking
 REGULAR, CONTINGENCY, SURGE, SHUTDOWN = "regular", "contingency", "surge", "shutdown"
 NACN, AU, AG = 0, 1, 2      # columns of the stockpile content arrays
 
@@ -96,6 +97,11 @@ class MiningSystemDRS:
         self.mode = REGULAR
         self.piles = np.zeros(2)                 # tonnes
         self.content = np.zeros((2, 3))          # tonnes x (NaCN, Au, Ag) in each pile
+        # Last composition drawn from each pile; starts at the plan-wide average of each type
+        w = np.column_stack([parcels.tonnes * parcels.frac_ore1, parcels.tonnes * (1 - parcels.frac_ore1)])
+        self.last_attr = np.stack([
+            (w[:, j:j + 1] * np.column_stack([parcels.nacn[:, j], parcels.au[:, j], parcels.ag[:, j]])).sum(0)
+            / max(w[:, j].sum(), 1e-12) for j in (ORE1, ORE2)])
         self.parcel = 0
         self.parcel_left = 0.0
         self.campaign_timer = 0.0
@@ -216,17 +222,23 @@ class MiningSystemDRS:
         f1 = self.frac1
         rate = r.pile_rate(f1)
 
-        # Composition of what leaves each pile (mixed pile, fixed over the step)
+        # Composition of what leaves each pile (perfectly mixed pile, fixed over the step).
+        # A nearly empty pile has no meaningful mix, so it passes on the incoming ore type's
+        # composition, or the last known one if the current parcel has none of that type.
         out_attr = np.zeros((2, 3))
-        in_attr = self._parcel_attributes() if self.parcel < self.p.n else np.zeros((2, 3))
+        in_attr = self._parcel_attributes() if self.parcel < self.p.n else self.last_attr.copy()
+        has_type = np.array([f1 > 0, f1 < 1])
+        in_attr[~has_type] = self.last_attr[~has_type]
         for i in (ORE1, ORE2):
-            out_attr[i] = self.content[i] / self.piles[i] if self.piles[i] > 1e-6 else in_attr[i]
+            out_attr[i] = self.content[i] / self.piles[i] if self.piles[i] > MIN_MIX_TONNES else in_attr[i]
+        self.last_attr = out_attr.copy()
 
         feed = r.mill * np.asarray(r.feed_fraction) * dt           # tonnes from each pile
         mined = r.mine * dt
         self.content += mined * np.array([f1, 1 - f1])[:, None] * in_attr - feed[:, None] * out_attr
         self.content = np.maximum(self.content, 0.0)
         self.piles = np.maximum(self.piles + rate * dt, 0.0)
+        self.content[self.piles <= MIN_MIX_TONNES] = 0.0      # an emptied pile carries nothing over
         self.parcel_left -= mined
 
         # Accumulators
