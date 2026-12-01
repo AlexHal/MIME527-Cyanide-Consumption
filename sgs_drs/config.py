@@ -53,8 +53,8 @@ class SyntheticGeologyConfig:
 
     seed: int = 20261201
     # Sulphide fraction as a function of depth (linear between top and bottom)
-    sulphide_fraction_top: float = 0.15
-    sulphide_fraction_bottom: float = 0.65
+    sulphide_fraction_top: float = 0.30
+    sulphide_fraction_bottom: float = 0.60
     # Faults that offset the paleo water table: (x position m, vertical throw m)
     faults: Tuple[Tuple[float, float], ...] = ((260.0, 45.0), (610.0, -35.0), (980.0, 55.0), (1230.0, -30.0))
     water_table_wave_amplitude: float = 25.0     # m
