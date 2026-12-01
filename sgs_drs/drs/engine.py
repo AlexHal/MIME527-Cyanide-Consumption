@@ -103,6 +103,7 @@ class MiningSystemDRS:
         self.totals = {1: StageTotals(), 2: StageTotals()}
         self.trace: list[tuple] = []
         self.finished = False
+        self._campaign_stockout = False      # did the current campaign run out of Ore 2?
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -263,6 +264,8 @@ class MiningSystemDRS:
             # Productive config: the oxide (Ore 2) ran out, the critical stockout.
             # Recuperative config: the sulphide (Ore 1) ran out.
             tot.add_event("ore1_stockout" if self.recuperative else "ore2_stockout")
+            if not self.recuperative:
+                self._campaign_stockout = True
             self.contingency_timer = 0.0
         if mode == SURGE and self.mode != SURGE:
             tot.add_event("mine_surge")
@@ -286,6 +289,7 @@ class MiningSystemDRS:
         s = self.stage_cfg
         self.totals[self.stage].add_event("campaign_recuperative" if self.recuperative else "campaign_productive")
         self.campaign_timer = 0.0
+        self._campaign_stockout = False
         self._enter(SURGE if self.piles.sum() > s.target_stock + 1e-6 else REGULAR)
 
     def _handle(self, event: str) -> None:
@@ -298,6 +302,10 @@ class MiningSystemDRS:
             if self.mode == SHUTDOWN:
                 self._start_campaign()
             else:
+                tot = self.totals[self.stage]
+                tot.add_event("campaigns_completed")
+                if self._campaign_stockout:
+                    tot.add_event("campaigns_with_ore2_stockout")
                 self.mode = SHUTDOWN
                 self.campaign_timer = 0.0
         elif event == "contingency_timer":
