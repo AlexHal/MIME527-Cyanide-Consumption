@@ -8,6 +8,7 @@ before any DRS run, then each realization's parcel sequence is replayed under ev
 from __future__ import annotations
 
 import copy
+import hashlib
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -59,7 +60,7 @@ def build_setup(cfg: ProjectConfig) -> Setup:
     vario = VariogramModel(cfg.variogram)
     inputs = prepare_inputs(grid, hard["x"].to_numpy(), hard["z"].to_numpy(), hard["nacn"].to_numpy(),
                             transform, vario, cfg.sgs)
-    sequence = build_mining_sequence(grid, truth.au, truth.ag, cfg.mine)
+    sequence = build_mining_sequence(grid, truth, cfg.mine)
     return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence)
 
 
@@ -87,7 +88,14 @@ def _simulate_one(realization: int) -> tuple[int, np.ndarray]:
 
 
 def realizations_path(cfg: ProjectConfig) -> Path:
-    return Path(cfg.output_dir) / f"sgs_realizations_seed{cfg.sgs.master_seed}.npz"
+    """Cache file for the SGS realizations, named with a fingerprint of every setting that
+    changes them (grid, synthetic geology, hard data, declustering, variogram, SGS), so a
+    changed setting never reuses a stale cache."""
+    sgs = copy.deepcopy(cfg.sgs)
+    sgs.n_realizations = 0
+    key = repr((cfg.grid, cfg.geology, cfg.hard_data, cfg.decluster, cfg.variogram, sgs))
+    digest = hashlib.sha1(key.encode()).hexdigest()[:10]
+    return Path(cfg.output_dir) / f"sgs_realizations_{digest}.npz"
 
 
 def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np.ndarray:
@@ -121,8 +129,7 @@ def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np
 
 # ---------------------------------------------------------------------- DRS stage
 def parcels_for(setup: Setup, nacn: np.ndarray) -> ParcelTable:
-    return build_parcels(setup.sequence, setup.grid, nacn, setup.truth.au, setup.truth.ag,
-                         setup.cfg.mine.ore_type_threshold)
+    return build_parcels(setup.sequence, setup.grid, nacn, setup.cfg.mine.ore_type_threshold)
 
 
 def policy_grid(cfg: ProjectConfig) -> list[dict]:
