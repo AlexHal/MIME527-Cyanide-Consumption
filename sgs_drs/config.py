@@ -25,8 +25,8 @@ class GridConfig:
     """
 
     node_spacing: float = 4.0          # m  (Ref04: 4 m re-block)
-    nx: int = 350                      # nodes along strike -> 1400 m
-    nz: int = 144                      # nodes down dip     -> 576 m (36 levels of 16 m)
+    nx: int = 400                      # nodes along strike -> 1600 m
+    nz: int = 192                      # nodes down dip     -> 768 m (48 levels of 16 m)
     panel_nx: int = 50                 # nodes per panel along strike
     panel_nz: int = 48                 # nodes per panel down dip -> 2400 nodes / panel
     level_spacing: float = 16.0        # m  (El Penon NI 43-101: 16 m levels; Ref04 stope height)
@@ -45,23 +45,35 @@ class GridConfig:
 # --------------------------------------------------------------------------------------
 @dataclass
 class SyntheticGeologyConfig:
-    """Parameters of the fictitious orebody from which the hard data are sampled.
+    """Parameters of the fictitious orebody from which the hard data and grades come.
 
-    The sulphide probability rises with depth below a wavy, fault-offset paleo water table
-    (Ref04 Fig. 3 and 15). NaCN statistics per ore type follow Ref04 Table 2.
+    NaCN zoning follows the profile in Ref04 Fig. 3, with three zones separated by a wavy,
+    fault-offset paleo water table:
+      * oxide zone above the water table: mostly low NaCN, a few sulphide relics
+      * supergene band just below it (chalcocite/covellite): strongly cyanicidal
+      * primary sulphide zone deeper: mixed, because chalcopyrite is not cyanicidal but
+        bornite strands and rhodochrosite are (Ref04 Fig. 6 and Discussion)
+    Zone boundaries are sharp (a few metres) and step across faults, so a drift can pass
+    from oxide to sulphide within metres, as described at El Penon.
+    NaCN statistics per ore type follow Ref04 Table 2.
     """
 
     seed: int = 20261201
-    # Sulphide fraction as a function of depth (linear between top and bottom)
-    sulphide_fraction_top: float = 0.30
-    sulphide_fraction_bottom: float = 0.60
-    # Faults that offset the paleo water table: (x position m, vertical throw m)
-    faults: Tuple[Tuple[float, float], ...] = ((260.0, 45.0), (610.0, -35.0), (980.0, 55.0), (1230.0, -30.0))
-    water_table_wave_amplitude: float = 25.0     # m
-    water_table_wave_length: float = 420.0       # m
-    facies_correlation_range: float = 90.0       # m, range of the latent facies field
+    # Paleo water table: mean depth, undulation and fault throws
+    water_table_depth: float = 170.0             # m below the top of the model
+    water_table_wave_amplitude: float = 20.0     # m
+    water_table_wave_length: float = 520.0       # m
+    faults: Tuple[Tuple[float, float], ...] = ((300.0, 45.0), (700.0, -40.0), (1120.0, 50.0), (1420.0, -30.0))
+    supergene_thickness: float = 50.0            # m, band below the water table
+    boundary_width: float = 4.0                  # m, sharpness of zone boundaries
+    # Share of high-NaCN (Ore 1) ground in each zone
+    p_high_oxide_zone: float = 0.10
+    p_high_supergene: float = 0.85
+    p_high_primary: float = 0.48
+    # Latent field that places the high-NaCN patches inside each zone
+    facies_correlation_range: float = 70.0       # m (exponential covariance, practical range)
     facies_anisotropy_angle: float = 35.0        # deg, major axis dips 35 deg (Ref04 Table 3)
-    facies_anisotropy_ratio: float = 0.6         # minor / major range
+    facies_anisotropy_ratio: float = 0.5         # minor / major range
     # NaCN consumption per ore type (Ref04 Table 2)
     oxide_nacn_mean: float = 1.61
     oxide_nacn_sd: float = 0.84
@@ -71,13 +83,25 @@ class SyntheticGeologyConfig:
     sulphide_nacn_sd: float = 1.08
     sulphide_nacn_min: float = 0.63
     sulphide_nacn_max: float = 5.61
-    nacn_correlation_range: float = 60.0         # m, within-facies correlation
-    nacn_spatial_fraction: float = 0.8           # share of within-facies variance that is spatial
-    # Au / Ag grades (deterministic for all realizations, Ref04)
-    au_log_mean: float = 1.45                    # ln(g/t); median Au about 4.3 g/t
-    au_log_sd: float = 0.55
+    nacn_correlation_range: float = 50.0         # m, within-facies correlation
+    nacn_spatial_fraction: float = 0.75          # share of within-facies variance that is spatial
+    # Au / Ag grades (deterministic for all realizations, Ref04). Narrow-vein gold sits in
+    # plunging ore shoots separated by low-grade vein, with a large short-scale component.
+    au_log_mean: float = 0.97                    # ln(g/t); median Au about 2.6 g/t
+    au_log_sd: float = 1.0                       # gives a coefficient of variation near 1.3
+    shoot_range_major: float = 160.0             # m, along the shoot plunge
+    shoot_range_minor: float = 35.0              # m, across the shoot
+    shoot_plunge_deg: float = 60.0               # deg below horizontal, in the vein plane
+    shoot_variance_share: float = 0.65           # share of log-variance in the shoots
+    local_grade_range: float = 15.0              # m, short-scale structure
+    grade_nugget_share: float = 0.15             # share of log-variance that is pure nugget
     ag_to_au_ratio: float = 22.0                 # Ag g/t per Au g/t (Ref04 Table 1 is about 20-30)
-    grade_correlation_range: float = 70.0        # m
+    # Vein true width: pinches and swells around the mean (lognormal, correlated)
+    width_mean: float = 2.0                      # m (xlsx baseline)
+    width_log_sd: float = 0.35
+    width_min: float = 0.5                       # m, the vein can pinch below the mining width
+    width_max: float = 4.0                       # m
+    width_correlation_range: float = 40.0        # m
 
 
 # --------------------------------------------------------------------------------------
@@ -182,18 +206,16 @@ class SGSConfig:
 class MineConfig:
     """Bench-and-fill mine plan (Ref04 Fig. 14 and 18; El Penon NI 43-101)."""
 
-    vein_width: float = 2.0            # m  (xlsx: 2.0, range 1.2-3.0)
     density: float = 2.45              # t/m3 (El Penon NI 43-101)
-    cutoff_aueq: float = 2.8           # g/t AuEq, AuEq = Au + Ag/60 (Ref04)
+    cutoff_aueq: float = 2.8           # g/t AuEq, AuEq = Au + Ag/60 (Ref04), after dilution
+    min_mining_width: float = 1.2      # m (El Penon NI 43-101 minimum shape width); thinner
+                                       # vein is mined at this width, diluting the grade
     ag_to_aueq_divisor: float = 60.0
     ore_type_threshold: float = 2.4    # kg/t NaCN: >= threshold is Ore 1 (sulphide) (xlsx)
     stope_length_nodes: int = 5        # 20 m stope slices along strike
-    access_x: float = 700.0            # m, ramp access at mid-strike
+    access_x: float = 800.0            # m, ramp access at mid-strike
     parcel_target_tonnes: float = 2000.0
 
-    @property
-    def block_tonnes_per_m2(self) -> float:
-        return self.vein_width * self.density
 
 
 # --------------------------------------------------------------------------------------
