@@ -222,23 +222,24 @@ class MiningSystemDRS:
         f1 = self.frac1
         rate = r.pile_rate(f1)
 
-        # Composition of what leaves each pile (perfectly mixed pile, fixed over the step).
-        # A nearly empty pile has no meaningful mix, so it passes on the incoming ore type's
-        # composition, or the last known one if the current parcel has none of that type.
-        out_attr = np.zeros((2, 3))
+        # Pile composition ("mix, then draw"): the ore arriving during the step is blended
+        # with the pile, and the feed leaves at that blend. The pile's NaCN/Au/Ag per tonne
+        # therefore always lies between its inputs, even when more ore passes through a
+        # step than the pile holds. A parcel with none of a type uses the last known value.
         in_attr = self._parcel_attributes() if self.parcel < self.p.n else self.last_attr.copy()
         has_type = np.array([f1 > 0, f1 < 1])
         in_attr[~has_type] = self.last_attr[~has_type]
-        for i in (ORE1, ORE2):
-            out_attr[i] = self.content[i] / self.piles[i] if self.piles[i] > MIN_MIX_TONNES else in_attr[i]
-        self.last_attr = out_attr.copy()
-
         feed = r.mill * np.asarray(r.feed_fraction) * dt           # tonnes from each pile
         mined = r.mine * dt
-        self.content += mined * np.array([f1, 1 - f1])[:, None] * in_attr - feed[:, None] * out_attr
-        self.content = np.maximum(self.content, 0.0)
+        inflow = mined * np.array([f1, 1 - f1])
+        out_attr = np.zeros((2, 3))
+        for i in (ORE1, ORE2):
+            mass = self.piles[i] + inflow[i]
+            out_attr[i] = ((self.content[i] + inflow[i] * in_attr[i]) / mass
+                           if mass > MIN_MIX_TONNES else in_attr[i])
+        self.last_attr = out_attr.copy()
         self.piles = np.maximum(self.piles + rate * dt, 0.0)
-        self.content[self.piles <= MIN_MIX_TONNES] = 0.0      # an emptied pile carries nothing over
+        self.content = out_attr * self.piles[:, None]
         self.parcel_left -= mined
 
         # Accumulators

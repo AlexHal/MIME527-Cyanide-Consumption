@@ -102,3 +102,12 @@ def test_recuperative_reduces_critical_stockouts():
     for a, b in zip(rows0, rows75):
         assert b["time_productive_contingency"] < a["time_productive_contingency"]
         assert b["throughput_tpd"] < a["throughput_tpd"]
+
+
+@pytest.mark.parametrize("yx", [0.0, 0.5, 1.0])
+def test_block_nacn_stays_within_parcel_range(yx):
+    """Mixed-pile tracking must never create NaCN outside the range of the ore mined."""
+    p = make_parcels()
+    _, res, cfg = run(yx, parcels=p)
+    for r in run_kpis(res, cfg, EconomicsConfig()):
+        assert p.nacn.min() <= r["nacn_block_kgpt"] <= p.nacn.max()
