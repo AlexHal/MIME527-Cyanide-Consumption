@@ -67,7 +67,8 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 - **DRS.**
   - One 1,500-day run per realization and policy. Stage 1 (configs A/B, Ref04 Table 4) lasts until day 780; Stage 2 (configs C/D, Table 5) follows.
   - Campaigns last 29 days, followed by a 1-day shutdown. At each shutdown, the recuperative configuration is chosen if Ore 2 ≤ Y.
-  - A mine surge is capped at 2× the mill rate.
+  - A mine surge is capped at 2× the mill rate, and the stockpile pad holds at most 2X. When a surge fills the pad, the blend can't be held, and the plant falls back to a single-ore contingency feed.
+  - Contingency time is reported by the ore that ran out. An Ore 2 stockout means an all-sulphide feed at 3.2 kg/t (the critical event); an Ore 1 stockout means an all-oxide feed at 1.6 kg/t.
 - **NaCN KPI.** The headline value uses the mode averages from Ref04 Tables 4-5. A second value uses the simulated NaCN of the blocks actually fed (with mixed-pile composition).
 - **Cost of a stockout.** Reported as days and events, the share of campaigns with a critical stockout, lost throughput (t and USD), and metal lost to lower contingency recovery (USD).
 

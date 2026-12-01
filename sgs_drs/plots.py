@@ -165,13 +165,16 @@ def plot_realizations(setup, reals: np.ndarray, path: Path) -> Path:
     for i in range(min(3, len(reals))):
         panels.append((reals[i], f"SGS realization {i}"))
     panels.append((reals.mean(axis=0), f"E-type mean of {len(reals)} realizations"))
-    fig, axes = plt.subplots(len(panels) + 1, 1, figsize=(9, 2.5 * (len(panels) + 1)))
+    fig, axes = plt.subplots(len(panels) + 1, 1, figsize=(9, 2.6 * (len(panels) + 1)), sharex=True,
+                             gridspec_kw={"hspace": 0.35})
     for ax, (vals, title) in zip(axes, panels):
         im = _long_section(ax, grid, vals, title, vmin=0, vmax=5.6)
+        ax.set_xlabel("")
     fig.colorbar(im, ax=axes[:-1], shrink=0.6, label="NaCN (kg/t)")
     im2 = _long_section(axes[-1], grid, (reals >= thr).mean(axis=0), "Probability of Ore 1 (sulphide, NaCN ≥ 2.4 kg/t)",
                         vmin=0, vmax=1)
     fig.colorbar(im2, ax=axes[-1], shrink=0.9, label="P(sulphide)")
+    axes[-1].set_xlabel("Along strike (m)")
     return _save(fig, path)
 
 
@@ -330,8 +333,10 @@ def plot_trace(trace: list, stage2_start: float, path: Path) -> Path:
     ax2.set_ylim(0, 2)
     ax2.grid(False)
     ax2.set_xlabel("Day")
-    handles = [matplotlib.patches.Patch(color=c, label=m) for m, c in colors.items()]
-    ax2.legend(handles=handles, ncol=3, loc="upper left", bbox_to_anchor=(0, -0.45))
+    names = {"regular": "regular", "surge": "mine surge", "ore2_stockout": "Ore 2 stockout (all-sulphide feed)",
+             "ore1_stockout": "Ore 1 stockout (all-oxide feed)"}
+    handles = [matplotlib.patches.Patch(color=c, label=names[m]) for m, c in colors.items()]
+    ax2.legend(handles=handles, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.45))
     return _save(fig, path)
 
 
