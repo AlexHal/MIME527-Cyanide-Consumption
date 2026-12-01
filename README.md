@@ -1,1 +1,2 @@
 # MIME527-Cyanide-Consumption
+You are to form a term project group that will focus on blending related to cyanide consumption control within an narrow-vein Au-Ag mine, as described by the attached journal publication.
