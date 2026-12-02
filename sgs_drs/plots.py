@@ -900,3 +900,110 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
     fig.suptitle("How the DRS mines the vein (one realization, Y/X = 75%, base stockpile targets)", x=0.01, ha="left",
                  fontsize=11)
     return _save(fig, path)
+
+
+# --------------------------------------------------------------------- Mining-Project output plots
+def trace_to_series(trace: list) -> tuple[list, list, list, list, list]:
+    """Convert a DRS trace into the series recorded by Mining-Project/DRS_Simulator.py.
+
+    Rate configuration numbers follow the original model: 1 = mode A (productive), 2 = A
+    contingency, 3 = A mine surging, 4 = B (recuperative), 5 = B contingency, 6 = B mine
+    surging, 7 = shutdown. Stage 2 configurations C and D map onto A and B.
+    """
+    times, configs, total, ore1, ore2 = [], [], [], [], []
+    for t, _stage, state, o1, o2 in trace:
+        if state == "shutdown":
+            rc = 7
+        else:
+            name, mode = state.split("_", 1)
+            base = 1 if name in ("A", "C") else 4
+            rc = base + (1 if mode.endswith("stockout") else 2 if mode == "surge" else 0)
+        times.append(t)
+        configs.append(rc)
+        total.append(o1 + o2)
+        ore1.append(o1)
+        ore2.append(o2)
+    return times, configs, total, ore1, ore2
+
+
+# [Mining-Project reuse begin: out_plot.py, plot_modes. Adapted: labels for the productive (A/C)
+#  and recuperative (B/D) configurations, project colours, x-axis tick every 100 days kept]
+def plot_modes(time_series: list, rate_config_series: list):
+    """
+    Plot 1: Modes Plot
+    Stair-step series showing which mode is active over time.
+      Productive   (configs 1,2,3) -> plotted at y=3
+      Recuperative (configs 4,5,6) -> plotted at y=2
+      Shutdown     (config  7    ) -> plotted at y=1
+    """
+    import matplotlib.ticker as ticker
+
+    rc = rate_config_series
+
+    mode_a = [3 * ((r == 1) + (r == 2) + (r == 3)) for r in rc]
+    mode_b = [2 * ((r == 4) + (r == 5) + (r == 6)) for r in rc]
+    shutdown = [1 * (r == 7) for r in rc]
+
+    fig, ax = plt.subplots(figsize=(12, 4))
+
+    ax.step(time_series, mode_a, where="post", label="Productive (A / C)", linewidth=1.5, color=SERIES[0])
+    ax.step(time_series, mode_b, where="post", label="Recuperative (B / D)", linewidth=1.5, color=SERIES[6])
+    ax.step(time_series, shutdown, where="post", label="Shutdown", linewidth=1.5, color=NEUTRAL)
+
+    ax.set_title("Modes Plot", loc="left")
+    ax.set_xlabel("Time (days)")
+    ax.set_ylabel("Mode")
+
+    ax.set_xlim(0, max(time_series) if time_series else 1000)
+    ax.set_ylim(0, 4)
+    ax.xaxis.set_major_locator(ticker.MultipleLocator(100))
+    ax.yaxis.set_major_locator(ticker.MultipleLocator(1))
+    ax.set_yticks([1, 2, 3])
+    ax.set_yticklabels(["Shutdown", "Recuperative", "Productive"])
+
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    return fig
+# [Mining-Project reuse end]
+
+
+# [Mining-Project reuse begin: out_plot.py, plot_ore_levels. Adapted: y-axis scaled to the data
+#  instead of a fixed 0-80 kt, project colours]
+def plot_ore_levels(time_series: list, ore_stock_series: list, ore1_stock_series: list, ore2_stock_series: list):
+    """
+    Plot 2: Ore Level Plot
+    Three series of stockpile levels (in thousands).
+    """
+    import matplotlib.ticker as ticker
+
+    total_k = [v / 1000 for v in ore_stock_series]
+    ore1_k = [v / 1000 for v in ore1_stock_series]
+    ore2_k = [v / 1000 for v in ore2_stock_series]
+
+    fig, ax = plt.subplots(figsize=(12, 4))
+
+    ax.plot(time_series, total_k, label="Total Ore Stockpile", linewidth=1.5, color=NEUTRAL)
+    ax.plot(time_series, ore1_k, label="Ore 1 Stockpile (sulphide)", linewidth=1.5, color=SULPHIDE)
+    ax.plot(time_series, ore2_k, label="Ore 2 Stockpile (oxide, critical)", linewidth=1.5, color=OXIDE)
+
+    ax.set_title("Ore Level Plot", loc="left")
+    ax.set_xlabel("Time (days)")
+    ax.set_ylabel("Level (thousands of tonnes)")
+
+    ax.set_xlim(0, max(time_series) if time_series else 1000)
+    ax.set_ylim(0, max(total_k) * 1.1 if total_k else 80)
+    ax.xaxis.set_major_locator(ticker.MultipleLocator(100))
+
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    return fig
+# [Mining-Project reuse end]
+
+
+def save_mining_project_plots(trace: list, folder: Path) -> None:
+    """The original DRS output plots (modes and ore levels) for one traced run."""
+    times, configs, total, ore1, ore2 = trace_to_series(trace)
+    _save(plot_modes(times, configs), folder / "12b_modes_plot.png")
+    _save(plot_ore_levels(times, total, ore1, ore2), folder / "12c_ore_level_plot.png")

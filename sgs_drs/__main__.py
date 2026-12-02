@@ -84,6 +84,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     policy = next(p for p in policy_grid(cfg) if p["x_level"] == 1 and np.isclose(p["y_over_x"], 0.75))
     result, _ = run_policy(setup, parcels_for(setup, reals[0].astype(float)), policy, record_trace=True)
     plots.plot_trace(result.trace, cfg.drs.stage2_start_day, fig / "12_trace.png")
+    plots.save_mining_project_plots(result.trace, fig)
     plots.plot_mining_progress(setup, reals[0], result.parcel_start, fig / "20_mining_progress.png",
                                stage2_day=cfg.drs.stage2_start_day)
 
