@@ -13,6 +13,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.cm  # noqa: E402
 import matplotlib.colors  # noqa: E402
 import matplotlib.lines  # noqa: E402
 import matplotlib.patches  # noqa: E402
@@ -534,4 +535,124 @@ def plot_sgs_summary(setup, reals: np.ndarray, path: Path) -> Path:
         _vein_outline(ax, setup, lw=0.6)
     _hard_data_dots(axes[3], setup, size=8)
     axes[3].set_xlabel("Along strike (m)")
+    return _save(fig, path)
+
+
+# --------------------------------------------------------------------- 3D views
+def _vein_rows_at(setup, x0: float) -> tuple[np.ndarray, np.ndarray]:
+    """Node rows (depths) where the vein exists at strike position x0, and their node ids."""
+    grid = setup.grid
+    i0 = int(np.clip(x0 / grid.cfg.node_spacing, 0, grid.cfg.nx - 1))
+    nodes = np.arange(grid.cfg.nz) * grid.cfg.nx + i0
+    keep = setup.truth.vein[nodes]
+    return grid.z[nodes][keep], nodes[keep]
+
+
+def plot_drillholes_3d(setup, values: np.ndarray, path: Path, title_values: str = "SGS realization 0") -> Path:
+    """3D view: the vein as a dipping sheet coloured by NaCN, drillholes, sampled drifts.
+
+    Panel (a) is an oblique view; panel (b) looks along strike, where the vein is a line.
+    """
+    from .geometry3d import place_hard_data, vein_y
+
+    grid, cfg = setup.grid, setup.cfg
+    g3 = cfg.geometry3d
+    c = grid.cfg
+    dd = place_hard_data(setup.hard, g3).table
+    step = 5                                              # 20 m facets on the vein sheet
+    img = grid.to_image(values)[::step, ::step]
+    xs = (np.arange(c.nx) + 0.5)[::step] * c.node_spacing
+    zs = (np.arange(c.nz) + 0.5)[::step] * c.node_spacing
+    X, Z = np.meshgrid(xs, zs)
+    Y = vein_y(X, Z, g3)
+    norm = matplotlib.colors.Normalize(0, 5.6)
+    face = VALUE_CMAP(norm(np.nan_to_num(img, nan=0.0)))
+    face[np.isnan(img), 3] = 0.0                          # transparent outside the vein
+    holes = dd[dd.collar_x.notna()]
+    drift = dd[dd.campaign == "drift"]
+
+    fig = plt.figure(figsize=(15, 6.8))
+    fig.subplots_adjust(left=0.0, right=0.9, wspace=0.0, top=0.95, bottom=0.08)
+    views = (("(a) Oblique view from the hanging wall", 24, -58),
+             ("(b) Nearly along strike: the vein is a thin sheet dipping 70°", 8, -12))
+    for k, (title, elev, azim) in enumerate(views):
+        ax = fig.add_subplot(1, 2, k + 1, projection="3d")
+        ax.plot_surface(X, Y, -Z, facecolors=face, rstride=1, cstride=1, linewidth=0, antialiased=False, shade=False)
+        for _, h in holes.iterrows():
+            ax.plot([h.collar_x, h.x], [h.collar_y, h.y], [h.collar_elev, h.elev], color=INK2, lw=0.5, alpha=0.7)
+        ax.scatter(holes.x, holes.y, holes.elev, c=holes.nacn, cmap=VALUE_CMAP, norm=norm, s=14,
+                   edgecolor="white", linewidth=0.4, depthshade=False)
+        ax.scatter(drift.x, drift.y, drift.elev, c=drift.nacn, cmap=VALUE_CMAP, norm=norm, s=10, marker="^",
+                   edgecolor=INK, linewidth=0.3, depthshade=False)
+        for lvl in cfg.hard_data.drift_levels:                # sampled drifts as lines along the vein
+            zl = (lvl + 1) * c.level_spacing - c.node_spacing / 2
+            row = grid.node_at(xs, np.full_like(xs, zl))
+            xl = np.where(setup.truth.vein[row], xs, np.nan)
+            ax.plot(xl, vein_y(xs, zl, g3) + 6, -zl, color=SERIES[1], lw=1.6, zorder=5)   # drawn just off the wall
+        ax.set_xlabel("Along strike x (m)")
+        ax.set_ylabel("Across strike y (m)")
+        ax.set_zlabel("Elevation (m)")
+        ymax = float(np.nanmax(holes.collar_y)) + 20
+        ax.set_ylim(-60, ymax)
+        ax.set_box_aspect((c.length, ymax + 60, c.depth))
+        ax.view_init(elev=elev, azim=azim)
+        ax.set_title(title, loc="left")
+        if k == 1:
+            ax.set_xticks([0, 1000, 2000])
+    sm = matplotlib.cm.ScalarMappable(norm=norm, cmap=VALUE_CMAP)
+    fig.colorbar(sm, ax=fig.axes, shrink=0.5, label=f"NaCN (kg/t); vein coloured by {title_values}")
+    handles = [matplotlib.lines.Line2D([], [], color=INK2, lw=0.8, label=f"drillholes ({len(holes)})"),
+               matplotlib.lines.Line2D([], [], color="none", marker="o", markerfacecolor=NEUTRAL, markeredgecolor="white",
+                                       label="pierce points (sample at the vein)"),
+               matplotlib.lines.Line2D([], [], color=SERIES[1], lw=1.4, label=f"sampled drifts ({len(drift)} channel samples)")]
+    fig.legend(handles=handles, loc="lower left", ncol=3, frameon=False)
+    fig.suptitle("Vein and drillhole data in 3D (the SGS runs in the plane of this sheet)", x=0.01, ha="left", fontsize=11)
+    return _save(fig, path)
+
+
+def plot_cross_section(setup, values: np.ndarray, path: Path, x0: float | None = None, half_width: float = 40.0) -> Path:
+    """Vertical section across strike: the vein as a line, coloured by NaCN, with the drillholes."""
+    from matplotlib.collections import LineCollection
+
+    from .geometry3d import place_hard_data, vein_y
+    from .synthetic_geology import water_table_depth
+
+    grid, cfg = setup.grid, setup.cfg
+    g3 = cfg.geometry3d
+    dd = place_hard_data(setup.hard, g3).table
+    if x0 is None:
+        x0 = float(dd[dd.campaign == "infill"].x.median()) if (dd.campaign == "infill").any() else grid.cfg.length / 2
+    zrows, nodes = _vein_rows_at(setup, x0)
+    yv = vein_y(x0, zrows, g3)
+    pts = np.column_stack([yv, -zrows])
+    segs = np.stack([pts[:-1], pts[1:]], axis=1)
+    norm = matplotlib.colors.Normalize(0, 5.6)
+    fig, ax = plt.subplots(figsize=(7.5, 8.5))
+    lc = LineCollection(segs, cmap=VALUE_CMAP, norm=norm, linewidths=5)
+    lc.set_array(values[nodes][:-1])
+    ax.add_collection(lc)
+    near = dd[(dd.x - x0).abs() <= half_width]
+    holes = near[near.collar_x.notna()]
+    for _, h in holes.iterrows():
+        ax.plot([h.collar_y, h.y], [h.collar_elev, h.elev], color=INK2, lw=0.8)
+    ax.scatter(near.y, near.elev, c=near.nacn, cmap=VALUE_CMAP, norm=norm, s=36, edgecolor=INK, linewidth=0.6, zorder=4,
+               label=f"samples within ±{half_width:.0f} m of the section")
+    lv = np.arange(0, grid.cfg.depth, grid.cfg.level_spacing) + grid.cfg.level_spacing - 2
+    lv = lv[(lv >= zrows.min()) & (lv <= zrows.max())]
+    ax.scatter(vein_y(x0, lv, g3) - 3, -lv, marker="s", s=14, color=AXIS, zorder=3, label="level drifts (4 × 4 m, every 16 m)")
+    wt = float(water_table_depth(np.array([x0]), cfg.geology)[0])
+    ax.axhline(-wt, color=SERIES[0], ls="--", lw=1)
+    ax.annotate("paleo water table", (ax.get_xlim()[0], -wt), xytext=(4, 4), textcoords="offset points", color=SERIES[0])
+    ax.axhline(0, color=INK, lw=1)
+    ax.annotate("surface", (0, 0), xytext=(4, 4), textcoords="offset points", color=INK2)
+    ymax = max(float(np.nanmax(holes.collar_y)) if len(holes) else 0, float(yv.max())) + 30
+    ax.set_xlim(-60, ymax)
+    ax.set_ylim(-grid.cfg.depth - 10, 30)
+    ax.set_aspect("equal")
+    ax.set_xlabel("Across strike y (m)")
+    ax.set_ylabel("Elevation (m)")
+    ax.set_title(f"Cross-section at x = {x0:.0f} m: the vein (thick line, coloured by simulated NaCN) dips "
+                 f"{g3.vein_dip_deg:.0f}°", loc="left", fontsize=9)
+    fig.colorbar(lc, ax=ax, shrink=0.6, label="NaCN (kg/t)")
+    ax.legend(loc="lower left")
     return _save(fig, path)
