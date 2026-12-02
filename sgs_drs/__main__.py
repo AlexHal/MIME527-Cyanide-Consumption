@@ -23,6 +23,20 @@ from .config import ProjectConfig
 from .pipeline import build_setup, parcels_for, policy_grid, run_experiment, run_policy, run_sgs
 
 
+def export_results(out: Path, dest: Path) -> None:
+    """Copy the figures and summary tables of a run into ``dest`` (tracked in git for the report)."""
+    import shutil
+
+    (dest / "figures").mkdir(parents=True, exist_ok=True)
+    for f in sorted((out / "figures").glob("*.png")):
+        shutil.copy2(f, dest / "figures" / f.name)
+    for name in ("policy_summary.csv", "policy_summary.md", "nacn_savings.csv", "nacn_savings.md",
+                 "validation.json", "hard_data.csv", "kpi_runs.csv"):
+        if (out / name).exists():
+            shutil.copy2(out / name, dest / name)
+    print(f"Exported figures and tables to {dest.resolve()}")
+
+
 def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     t0 = time.time()
     out.mkdir(parents=True, exist_ok=True)
@@ -111,7 +125,10 @@ def main() -> None:
     if args.cmd == "demo":
         run_all(cfg, 3, out)
     elif args.cmd == "full":
-        run_all(cfg, args.realizations or cfg.sgs.n_realizations, out)
+        n = args.realizations or cfg.sgs.n_realizations
+        run_all(cfg, n, out)
+        if n == cfg.sgs.n_realizations:
+            export_results(out, Path("results"))
     else:
         out.mkdir(parents=True, exist_ok=True)
         run_single(cfg, args.realization, args.yx, out)
