@@ -16,7 +16,7 @@ python -m pytest tests            # 31 tests
 
 Outputs are written to `output/<command>/`:
 - `figures/`:
-  - geostatistics: hard data map, declustering, histograms, variograms, SGS maps (`05_sgs_maps.png`), truth vs. realizations, histogram reproduction, P10/P50/P90 uncertainty (`16_sgs_uncertainty.png`)
+  - geostatistics: hard data map, declustering, histograms, variograms, SGS maps (`05_sgs_maps.png`), truth vs. realizations, histogram reproduction, P10/P50/P90 uncertainty (`16_sgs_uncertainty.png`), 3D vein and drillholes (`17_drillholes_3d.png`), cross-section across the vein (`18_cross_section.png`)
   - grades and mine plan: grade model (`14_grade_model.png`), grade–tonnage curve, feed profile
   - DRS results: KPIs vs. policy, trade-off, costs, mode shares, stockpile trace, convergence
 - `kpi_runs.csv`: one row per realization × policy × stage
@@ -90,6 +90,7 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 | `sgs.py` | Panel-by-panel SGS: random panel order and random path inside each panel |
 | `mine_plan.py` | Dilution to the 1.2 m minimum mining width and 4 m drifts, the AuEq cutoff, the top-down bench-and-fill sequence (drift first, then stopes retreating to the access), and the parcel builder |
 | `drs/engine.py` | DRS of the mine, the two stockpiles and the plant: regular, contingency, mine-surge and shutdown modes, plus the (X, Y) rule |
+| `geometry3d.py` | Places the 2D long section in 3D (vein dipping 70°, drillhole collars) for the 3D and cross-section figures |
 | `kpi.py` | KPIs per stage |
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
 | `report.py`, `plots.py` | Tables, validation and figures |
