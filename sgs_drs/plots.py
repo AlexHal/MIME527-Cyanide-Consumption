@@ -1043,3 +1043,96 @@ def plot_optimization(results: list, path: Path) -> Path:
                  f"{results[0]['settings'].n_realizations} SGS realizations per evaluation)", x=0.01, ha="left",
                  fontsize=10)
     return _save(fig, path)
+
+
+# --------------------------------------------------------------------- DRS execution graph
+def plot_execution_graph(path: Path) -> Path:
+    """How the DRS engine executes: (a) the call flow by file, (b) the operating-mode transitions."""
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(18, 11.5), gridspec_kw={"width_ratios": [1.1, 1.0], "wspace": 0.04})
+    ax.set_xlim(0, 12)
+    bx.set_xlim(0, 11)
+    for a in (ax, bx):
+        a.set_ylim(0, 14.4)
+        a.axis("off")
+
+    def box(a, x, y, w, h, title, lines, color, fs=8.5):
+        a.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.08,rounding_size=0.18",
+                                   fc=color, ec=INK, lw=1.0, zorder=2))
+        a.text(x, y + h / 2 - 0.25, title, ha="center", va="top", fontsize=fs + 0.8, fontweight="bold", zorder=3)
+        a.text(x, y + h / 2 - 0.68, lines, ha="center", va="top", fontsize=fs, color=INK, zorder=3, linespacing=1.35)
+
+    def arrow(a, p0, p1, text=None, rad=0.0, color=INK, at=(0.0, 0.0), fs=7.8, ha="center"):
+        a.add_patch(FancyArrowPatch(p0, p1, arrowstyle="-|>", mutation_scale=13, lw=1.2, color=color,
+                                    connectionstyle=f"arc3,rad={rad}", zorder=1, shrinkA=2, shrinkB=2))
+        if text:
+            a.text(at[0], at[1], text, ha=ha, va="center", fontsize=fs, color=color, zorder=4,
+                   bbox=dict(fc="white", ec="none", pad=0.8))
+
+    # ---------------- (a) execution flow
+    blue, green, grey = "#d9e8fb", "#d5f3ea", "#eeeeee"
+    ax.set_title("(a) Execution flow of one DRS run (file · function)", loc="left", fontsize=11)
+    box(ax, 4.6, 13.55, 8.2, 1.2, "SGS realization → parcels",
+        "pipeline.py · parcels_for  →  mine_plan.py · build_parcels\none parcel ≈ 2 kt: tonnes, Ore 1 share, NaCN, Au, Ag", grey)
+    box(ax, 4.6, 11.95, 8.2, 1.2, "MiningSystemDRS(parcels, X, Y)",
+        "drs_simulator.py · __init__: piles, timers, mode, stage,\nstage accumulators (state.py · StageTotals)", blue)
+    box(ax, 4.6, 10.15, 8.2, 1.6, "initialize",
+        "initialization.py · initialize / fill_to: fill both piles to X\nfrom the first parcels (parcels.py · load_parcel);\n"
+        "choose A or B (rate_configuration.py · policy_says_recuperative)", blue)
+    ax.add_patch(FancyBboxPatch((0.25, 1.95), 9.3, 7.15, boxstyle="round,pad=0.05,rounding_size=0.3",
+                                fc="none", ec=SERIES[0], lw=1.4, ls="--", zorder=0))
+    ax.text(0.45, 8.85, "drs_simulator.py · run: main loop, one pass per event", fontsize=8.5, color=SERIES[0],
+            fontweight="bold")
+    box(ax, 4.2, 7.75, 7.2, 1.25, "1. compute_rates",
+        "get_rate.py: mill, mine and feed blend of the current mode;\nstate.py · Rates.pile_rate gives each stockpile's rate", green)
+    box(ax, 4.2, 6.0, 7.2, 1.6, "2. next_event",
+        "threshold_characterization.py: list the levels and timers with\ntheir rates and thresholds; characterize_next_threshold\n"
+        "returns the earliest crossing Δt and its event", green)
+    box(ax, 4.2, 4.2, 7.2, 1.25, "3. advance (Δt)",
+        "simulation_advancement.py: piles, parcel, timers and every\naccumulator move by rate × Δt; pile composition updated", green)
+    box(ax, 4.2, 2.65, 7.2, 1.25, "4. handle_event",
+        "assignment_execution.py: load the next parcel (parcels.py), start a\ncampaign, or change mode (rate_configuration.py · enter_mode)", green)
+    arrow(ax, (4.6, 12.95), (4.6, 12.55))
+    arrow(ax, (4.6, 11.35), (4.6, 10.95))
+    arrow(ax, (4.6, 9.35), (4.2, 8.37))
+    arrow(ax, (4.2, 7.13), (4.2, 6.8))
+    arrow(ax, (4.2, 5.2), (4.2, 4.82))
+    arrow(ax, (4.2, 3.58), (4.2, 3.27))
+    arrow(ax, (7.85, 2.65), (7.85, 7.75), "next\nevent", rad=0.45, color=SERIES[0], at=(9.0, 5.2))
+    ax.text(10.0, 6.0, "Events\n\nhorizon\nparcel_depleted\ncampaign_timer\ncontingency_timer\nore1_empty\nore2_empty\n"
+            "stock_back_to_target\nstock_at_capacity", fontsize=7.6, va="center", ha="left", color=INK2,
+            bbox=dict(fc="white", ec=AXIS, pad=4))
+    box(ax, 4.6, 0.75, 8.2, 1.2, "Exit: horizon (1,500 d) or mine plan exhausted",
+        "state.py · DRSResult (stage totals, trace)  →  kpi.py · run_kpis\n→ report.py · risk profiles over 100 realizations", grey)
+    arrow(ax, (4.2, 2.02), (4.6, 1.35), "finished", at=(5.3, 1.68))
+
+    # ---------------- (b) operating modes
+    bx.set_title("(b) Operating modes and the events that switch them", loc="left", fontsize=11)
+    pos = {"shutdown": (5.5, 12.9), "regular": (5.5, 9.0), "ore2": (1.95, 5.1), "surge": (9.0, 5.1), "ore1": (5.5, 1.6)}
+    size = {"shutdown": (4.8, 1.5), "regular": (5.0, 1.5), "ore2": (3.6, 1.75), "surge": (3.7, 1.75), "ore1": (3.6, 1.5)}
+    cols = {"shutdown": grey, "regular": "#d9e8fb", "surge": "#d5f3ea", "ore2": "#fcdccb", "ore1": "#fdebc0"}
+    texts = {
+        "shutdown": ("Shutdown (1 d)", "mill and mine stopped; next configuration:\nOre 2 ≤ Y → B/D, otherwise A/C"),
+        "regular": ("Regular", "mine = mill, so the total pile stays at X;\nfeed blend of A/B (stage 1) or C/D (stage 2)"),
+        "surge": ("Mine surge", "unlikely pile empty: the mine\nspeeds up (≤ 2× mill) to keep\nthe blend; total rises above X"),
+        "ore2": ("Ore 2 stockout", "all-sulphide feed, 3.2 kg/t,\n1,300 / 1,790 t/d\n(the critical event)"),
+        "ore1": ("Ore 1 stockout", "all-oxide feed, 1.6 kg/t,\n850 / 1,170 t/d"),
+    }
+    for k, (x, y) in pos.items():
+        box(bx, x, y, *size[k], texts[k][0], texts[k][1], cols[k], fs=7.8)
+    arrow(bx, (4.6, 9.75), (4.6, 12.15), "campaign timer\n(29 d, from any mode)", at=(3.0, 10.95))
+    arrow(bx, (6.4, 12.15), (6.4, 9.75), "end of shutdown:\napply the (X, Y) rule", at=(8.0, 10.95))
+    arrow(bx, (3.6, 8.25), (2.4, 6.0), "A/C:\nOre 2 empty", rad=0.1, color=SERIES[1], at=(3.75, 7.0))
+    arrow(bx, (1.2, 6.0), (3.0, 8.4), "1-day re-check,\nor Ore 1 empty", rad=-0.4, at=(0.9, 7.6))
+    arrow(bx, (5.2, 8.25), (5.2, 2.35), "B/D:\nOre 1 empty", color=SERIES[3], at=(5.2, 4.6))
+    arrow(bx, (6.0, 2.35), (6.0, 8.25), "1-day re-check,\nor Ore 2 empty", rad=-0.12, at=(6.75, 3.55))
+    arrow(bx, (7.4, 8.25), (8.4, 6.0), "A/C: Ore 1 empty\nB/D: Ore 2 empty", rad=-0.1, color=SERIES[2], at=(7.15, 7.05))
+    arrow(bx, (9.8, 6.0), (7.7, 9.0), "total back to X,\nor other pile empty", rad=0.4, at=(10.0, 7.85))
+    arrow(bx, (8.6, 4.2), (7.3, 1.8), "pad full (2X):\nfeed the ore\nthat is left", rad=-0.25, at=(9.3, 2.65))
+    bx.text(0.2, 0.15, "Every arrow is one event from threshold_characterization.next_event, handled in\n"
+            "assignment_execution.handle_event; the mode switch goes through rate_configuration.enter_mode.",
+            fontsize=7.8, color=INK2)
+
+    fig.suptitle("SGS-DRS engine (sgs_drs/drs/)", x=0.01, ha="left", fontsize=12)
+    return _save(fig, path)

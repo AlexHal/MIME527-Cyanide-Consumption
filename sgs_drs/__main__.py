@@ -49,6 +49,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_declustering(setup, fig / "02_declustering.png")
     plots.plot_histograms(setup, fig / "03_histograms.png")
     plots.plot_variograms(setup, fig / "04_variograms.png")
+    plots.plot_execution_graph(fig / "00_drs_execution_graph.png")
     plots.plot_grade_model(setup, fig / "14_grade_model.png")
     plots.plot_grade_tonnage(setup, fig / "15_grade_tonnage.png")
 
