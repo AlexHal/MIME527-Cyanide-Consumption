@@ -20,7 +20,7 @@ import pandas as pd
 
 from .config import ProjectConfig
 from .declustering import DeclusterResult, decluster
-from .drs.engine import MiningSystemDRS
+from .drs import MiningSystemDRS
 from .grid import Grid
 from .hard_data import generate_hard_data
 from .kpi import run_kpis

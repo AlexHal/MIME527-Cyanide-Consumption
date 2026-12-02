@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from sgs_drs.config import DRSConfig, EconomicsConfig
-from sgs_drs.drs.engine import MiningSystemDRS
+from sgs_drs.drs import MiningSystemDRS
 from sgs_drs.kpi import run_kpis
 from sgs_drs.mine_plan import ParcelTable
 

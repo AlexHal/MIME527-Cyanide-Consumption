@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 from .config import ProjectConfig
-from .drs.engine import MiningSystemDRS
+from .drs import MiningSystemDRS
 from .kpi import run_kpis
 from .mine_plan import ParcelTable
 

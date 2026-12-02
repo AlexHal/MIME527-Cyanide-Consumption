@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from sgs_drs.drs.thresholds import StateVariable, characterize_next_threshold
+from sgs_drs.drs.threshold_characterization import StateVariable, characterize_next_threshold
 from sgs_drs.kpi import safe_div
 from sgs_drs.optimize import expected_improvement, gp_posterior_predictive, normal_cdf
 

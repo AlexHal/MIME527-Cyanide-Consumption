@@ -14,7 +14,7 @@ Value:     recovered Au/Ag revenue, revenue lost to lower contingency recovery, 
 from __future__ import annotations
 
 from .config import DRSConfig, EconomicsConfig
-from .drs.engine import DRSResult, StageTotals
+from .drs import DRSResult, StageTotals
 
 # [Mining-Project reuse begin: output_statistics.py, safe_div (verbatim)]
 # Avoid div by 0
