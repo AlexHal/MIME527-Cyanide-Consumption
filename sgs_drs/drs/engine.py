@@ -34,6 +34,7 @@ import numpy as np
 
 from ..config import DRSConfig, EconomicsConfig, OperatingConfiguration, StageConfig
 from ..mine_plan import ParcelTable
+from .thresholds import StateVariable, characterize_next_threshold
 
 ORE1, ORE2 = 0, 1
 EPS = 1e-9
@@ -213,28 +214,34 @@ class MiningSystemDRS:
 
     # ------------------------------------------------------------------ thresholds
     def _next_event(self, r: Rates) -> tuple[float, str]:
-        """Time until the earliest threshold crossing, and which one it is."""
-        candidates: list[tuple[float, str]] = [(self.cfg.horizon_days - self.t, "horizon")]
-        if r.mine > EPS:
-            candidates.append((self.parcel_left / r.mine, "parcel_depleted"))
+        """Time until the earliest threshold crossing, and which one it is.
+
+        Every level and timer of the current rate configuration is listed with its rate and
+        thresholds, then the reused Mining-Project rule picks the first crossing
+        (``characterize_next_threshold``, see drs/thresholds.py).
+        """
         limit = self.cfg.shutdown_days if self.mode == SHUTDOWN else self.cfg.campaign_days
-        candidates.append((limit - self.campaign_timer, "campaign_timer"))
+        variables = [
+            StateVariable("horizon", self.t, 1.0, upper=self.cfg.horizon_days),
+            StateVariable("parcel_depleted", self.parcel_left, -r.mine, lower=0.0),
+            StateVariable("campaign_timer", self.campaign_timer, 1.0, upper=limit),
+        ]
         if self.mode == CONTINGENCY:
-            candidates.append((self.cfg.contingency_segment_days - self.contingency_timer, "contingency_timer"))
+            variables.append(StateVariable("contingency_timer", self.contingency_timer, 1.0,
+                                           upper=self.cfg.contingency_segment_days))
         if self.mode != SHUTDOWN:
             rate = r.pile_rate(self.frac1)
-            for pile, name in ((ORE1, "ore1_empty"), (ORE2, "ore2_empty")):
-                if rate[pile] < -EPS:
-                    candidates.append((max(self.piles[pile], 0.0) / -rate[pile], name))
+            variables.append(StateVariable("ore1_empty", self.piles[ORE1], rate[ORE1], lower=0.0))
+            variables.append(StateVariable("ore2_empty", self.piles[ORE2], rate[ORE2], lower=0.0))
             if self.mode == SURGE:
-                total_rate = rate.sum()
-                if total_rate < -EPS:
-                    gap = self.piles.sum() - self.stage_cfg.target_stock
-                    candidates.append((max(gap, 0.0) / -total_rate, "stock_back_to_target"))
-                elif total_rate > EPS:
-                    room = self.capacity - self.piles.sum()
-                    candidates.append((max(room, 0.0) / total_rate, "stock_at_capacity"))
-        dt, name = min(candidates, key=lambda c: c[0])
+                # Total stock: falls back to the target X, or rises to the pad capacity
+                total = self.piles.sum()
+                direction_names = {-1: "stock_back_to_target", 1: "stock_at_capacity"}
+                variables.append(StateVariable("total_stock", total, rate.sum(),
+                                               lower=self.stage_cfg.target_stock, upper=self.capacity))
+        dt, name, direction = characterize_next_threshold(variables, eps=EPS)
+        if name == "total_stock":
+            name = direction_names[direction]
         return max(dt, 0.0), name
 
     # ------------------------------------------------------------------ advance levels
