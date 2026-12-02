@@ -16,27 +16,41 @@ from __future__ import annotations
 from .config import DRSConfig, EconomicsConfig
 from .drs.engine import DRSResult, StageTotals
 
+# [Mining-Project reuse begin: output_statistics.py, safe_div (verbatim)]
+# Avoid div by 0
+def safe_div(numerator: float, denominator: float) -> float:
+    if denominator == 0.0:
+        return 0.0
+    return numerator / denominator
+# [Mining-Project reuse end]
+
+
 MODE_GROUPS = (
     "productive_regular", "productive_surge", "recuperative_regular", "recuperative_surge",
     "ore2_stockout", "ore1_stockout", "shutdown",
 )
 
 
+# [Mining-Project reuse begin: output_statistics.py, compute_output_statistics: portion of time
+#  in each mode = mode timer / total time (PortionOfTimeInModeA, ...ModeAContingency,
+#  ...ModeAMineSurging, ..., PortionOfTimeInShutdown). Adapted: modes grouped as productive /
+#  recuperative across stages, contingency named by the ore that ran out]
 def _mode_shares(tot: StageTotals, productive_name: str, recuperative_name: str) -> dict[str, float]:
-    days = max(tot.days, 1e-12)
+    days = tot.days
     out = {f"time_{g}": 0.0 for g in MODE_GROUPS}
     for key, d in tot.mode_days.items():
         if key == "shutdown":
-            out["time_shutdown"] += d / days
+            out["time_shutdown"] += safe_div(d, days)
             continue
         cfg_name, mode = key.split("_", 1)
         assert cfg_name in (productive_name, recuperative_name), key
         if mode.endswith("_stockout"):
-            out[f"time_{mode}"] += d / days            # grouped by the ore that ran out
+            out[f"time_{mode}"] += safe_div(d, days)            # grouped by the ore that ran out
             continue
         group = "productive" if cfg_name == productive_name else "recuperative"
-        out[f"time_{group}_{mode}"] += d / days
+        out[f"time_{group}_{mode}"] += safe_div(d, days)
     return out
+# [Mining-Project reuse end]
 
 
 def stage_kpis(tot: StageTotals, productive_name: str, recuperative_name: str,
@@ -81,6 +95,10 @@ def stage_kpis(tot: StageTotals, productive_name: str, recuperative_name: str,
         "p_campaign_ore2_stockout": ev.get("campaigns_with_ore2_stockout", 0) / campaigns if campaigns else 0.0,
     }
     row.update(_mode_shares(tot, productive_name, recuperative_name))
+    # [Mining-Project reuse begin: output_statistics.py, compute_output_statistics, Throughput =
+    #  ore extracted / total time excluding shutdown. Adapted: per stage, no warm-up period]
+    row["throughput_excl_shutdown_tpd"] = safe_div(tot.ore_mined, tot.days - tot.mode_days.get("shutdown", 0.0))
+    # [Mining-Project reuse end]
     row["ore2_stockout_days"] = row["time_ore2_stockout"] * days
     row["ore1_stockout_days"] = row["time_ore1_stockout"] * days
     row["surge_days"] = (row["time_productive_surge"] + row["time_recuperative_surge"]) * days
