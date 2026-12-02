@@ -5,3 +5,4 @@ output/
 *.npz
 output_test/
 output_sgs_log.txt
+output_full_log.txt
