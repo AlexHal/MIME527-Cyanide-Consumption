@@ -9,7 +9,7 @@ The brief and rubric are in `2026 - Term Project - Description and Rubric.pdf`. 
 ```bash
 pip install -r requirements.txt
 python -m sgs_drs demo            # 4 realizations, full policy sweep, a few minutes on first run
-python -m sgs_drs full            # 100 realizations (SGS is cached in output/ after the first run)
+python -m sgs_drs full            # 100 realizations, about 30 min for the SGS the first time (then cached)
 python -m sgs_drs single --yx 0.75   # one realization and one policy; prints every KPI
 python -m pytest tests            # 25 tests
 ```
@@ -43,8 +43,8 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 | Module | What it does |
 |---|---|
 | `config.py` | All parameters, with sources |
-| `grid.py` | 1400 m × 576 m vein long section, 4 m nodes, 21 panels of 2,400 nodes, 36 levels of 16 m |
-| `synthetic_geology.py` | The fictitious "truth": a faulted, wavy paleo water table with oxide above and sulphide below; NaCN statistics from Ref04 Table 2; fixed Au/Ag grades |
+| `grid.py` | 1600 m × 768 m vein long section, 4 m nodes, 32 panels of 2,400 nodes, 48 levels of 16 m |
+| `synthetic_geology.py` | The fictitious "truth" (see "Synthetic orebody" below) |
 | `hard_data.py` | 300 samples: exploration grid, infill over the worst zone, and drift channel samples that favour sulphide (preferential, so declustering matters) |
 | `declustering.py` | Cell declustering over many cell sizes and origin offsets; picks the minimum weighted mean |
 | `normal_score.py` | Weighted normal-score transform and back transform |
@@ -52,11 +52,27 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 | `kriging.py` | Simple Kriging and the sequentially expanding Cholesky factor (maths in the module docstring) |
 | `random_utils.py` | Durstenfeld Fisher-Yates shuffle and reproducible seeding |
 | `sgs.py` | Panel-by-panel SGS: random panel order and random path inside each panel |
-| `mine_plan.py` | Top-down bench-and-fill sequence (drift first, then stopes retreating to the access) and the parcel builder |
+| `mine_plan.py` | Dilution to the 1.2 m minimum mining width and 4 m drifts, the AuEq cutoff, the top-down bench-and-fill sequence (drift first, then stopes retreating to the access), and the parcel builder |
 | `drs/engine.py` | DRS of the mine, the two stockpiles and the plant: regular, contingency, mine-surge and shutdown modes, plus the (X, Y) rule |
 | `kpi.py` | KPIs per stage |
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
 | `report.py`, `plots.py` | Tables, validation and figures |
+
+## Synthetic orebody
+
+The hard data are fictitious, as the brief allows. They are sampled from a synthetic narrow vein built to resemble El Peñón (see figures 14 and 15):
+
+- **NaCN zoning (Ref04 Fig. 3).** A wavy paleo water table, offset by four faults, separates three zones:
+  - an oxide zone above it, about 10% high-NaCN ground
+  - a 50 m supergene band just below it (cyanicidal chalcocite/covellite), about 82% high-NaCN
+  - a deeper primary sulphide zone, about 49% high-NaCN, because chalcopyrite is not cyanicidal while bornite strands and rhodochrosite are
+
+  Zone boundaries are sharp, and high- and low-NaCN strands alternate over about 12 m (median) along a drift.
+- **Gold.** It sits in ore shoots plunging 60° in the vein plane, plus short-scale structure and a nugget: mean 4.3 g/t, coefficient of variation 1.3. Au and Ag are deterministic, the same in every realization (Ref04).
+- **Vein width.** It pinches and swells (mean 2.0 m, P10–P90 1.2–2.9 m). Stopes are mined at least 1.2 m wide and drifts at 4 m, so thin vein and drifts are diluted with wall rock.
+- **Result.** About 41% of stope blocks and about two thirds of drift blocks fall below the 2.8 g/t AuEq cutoff. The plan yields about 3.6 Mt of ore at about 6 g/t Au and 134 g/t Ag.
+
+The random fields use an exponential covariance (spectral method), so the textures are rough rather than smooth.
 
 ## Key modelling choices
 
