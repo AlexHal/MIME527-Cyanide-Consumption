@@ -13,7 +13,7 @@ Works on Windows, Linux and macOS with Python 3.11 or newer.
 
 ```bash
 pip install -r requirements.txt
-python -m sgs_drs full                # final run: 100 realizations, about 25 min the first time, then cached
+python -m sgs_drs full                # final run: 100 realizations, about 50 min on 13 cores the first time, then cached
 python -m sgs_drs demo                # 3 realizations, about 2 min; use this for the live demo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
 python -m pytest tests                # 31 tests

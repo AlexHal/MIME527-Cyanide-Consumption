@@ -160,6 +160,12 @@ Done as a new engine in `sgs_drs/drs/engine.py` (plain Python, no Excel expressi
 
 ## 11. Report and presentation
 
+Material: `RESULTS.md` has the key tables, findings, comparison with Ref04, limitations, figure captions and a report outline; `README.md` explains the model in plain language; figures and tables are in `results/`.
+
+- [x] Final run with 100 realizations (`python -m sgs_drs full`), results exported to `results/`.
+
 - [ ] Write up the project context: site state, project phase, justification for 2D and a fixed sequence, the technical focus, and how stockout links to a large-scale design decision (stockpile pad capacity, or the plant flexibility to run configs A–D).
 - [ ] Explain why SK is used where the paper used OK, and state assumptions and simplifications: one-way SGS→DRS coupling, deterministic Au/Ag, monthly-averaged modes (with the paper's 5–10% under-estimation caveat).
 - [ ] Prepare a 30–40 minute talk in which every member speaks, plus a live demo. The report is 5–10 pages.
+- [ ] Merge `sgs-drs` into `main` before submitting (Alex).
+- [ ] Live demo: `python -m sgs_drs demo` (about 2 min with the cache) or `python -m sgs_drs single --yx 0.75`.
