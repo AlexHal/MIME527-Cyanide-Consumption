@@ -10,6 +10,11 @@ One realization:
           (SK, mean 0), draw from N(mu, sigma^2), append the node to the factor.
   3. Back-transform the normal scores to kg/t.
 
+Simple Kriging works on residuals from a known mean. With ``SGSConfig.zone_means`` the mean
+is context-supported: each geological zone (oxide, supergene band, primary sulphide, split
+by the interpreted paleo water table) gets its own declustered mean, so the simulated field
+keeps the zoning instead of drifting to one global mean away from the data.
+
 Only nodes inside the vein outline are simulated; nodes outside it stay NaN.
 
 Hard data are moved to the centre of the node that contains them (data falling in the same
@@ -43,14 +48,17 @@ class SGSInputs:
     cfg: SGSConfig
     cov_table: NodeCovarianceTable
     active: np.ndarray              # bool per node: inside the vein (the simulation domain)
+    node_mean: np.ndarray           # SK mean of each node in normal-score units
 
 
 def prepare_inputs(grid: Grid, x: np.ndarray, z: np.ndarray, nacn: np.ndarray,
                    transform: NormalScoreTransform, vario: VariogramModel, cfg: SGSConfig,
-                   active: np.ndarray | None = None) -> SGSInputs:
+                   active: np.ndarray | None = None, node_mean: np.ndarray | None = None) -> SGSInputs:
     """Move the hard data to node centres, averaging data that share a node.
 
     ``active`` marks the nodes inside the vein; only those are simulated (default: all).
+    ``node_mean`` is the SK mean at each node (default: ``cfg.sk_mean`` everywhere). With
+    zone means, ``vario`` should be the residual variogram (see ``zone_sk_means``).
     """
     nodes = grid.node_at(x, z)
     scores = transform.forward(nacn)
@@ -59,7 +67,27 @@ def prepare_inputs(grid: Grid, x: np.ndarray, z: np.ndarray, nacn: np.ndarray,
     table = NodeCovarianceTable(vario, grid.cfg.nx, grid.cfg.nz, grid.cfg.node_spacing)
     if active is None:
         active = np.ones(grid.n_nodes, bool)
-    return SGSInputs(grid, uniq, avg, transform, vario, cfg, table, np.asarray(active, bool))
+    if node_mean is None:
+        node_mean = np.full(grid.n_nodes, cfg.sk_mean)
+    return SGSInputs(grid, uniq, avg, transform, vario, cfg, table, np.asarray(active, bool),
+                     np.asarray(node_mean, float))
+
+
+def zone_sk_means(zone_of_data: np.ndarray, scores: np.ndarray, weights: np.ndarray,
+                  n_zones: int) -> tuple[np.ndarray, float]:
+    """Context-supported SK means: the declustered mean normal score of each geological zone.
+
+    Returns (mean per zone, residual variance). The residual variance is the variance left
+    after removing the zone means; the variogram sill is rescaled to it, because SK then
+    works on residuals y - m(zone).
+    """
+    w = np.asarray(weights, float) / np.sum(weights)
+    means = np.zeros(n_zones)
+    for zone in range(n_zones):
+        sel = zone_of_data == zone
+        means[zone] = np.sum(w[sel] * scores[sel]) / np.sum(w[sel]) if sel.any() else 0.0
+    resid = scores - means[zone_of_data]
+    return means, float(np.sum(w * resid ** 2))
 
 
 def _distance_to_box(xy: np.ndarray, box: tuple[float, float, float, float]) -> np.ndarray:
@@ -105,10 +133,11 @@ def simulate_panel(inp: SGSInputs, panel: int, scores: np.ndarray, is_hard: np.n
     table = inp.cov_table
     sk = ExpandingCholeskySK(grid.xy[all_nodes], inp.vario,
                              covariance_row=lambda m: table.row(ii[m], kk[m], ii[m + 1:], kk[m + 1:]))
+    mean = inp.node_mean
     for node in cond_nodes:
-        sk.add_data(scores[node] - cfg.sk_mean)
+        sk.add_data(scores[node] - mean[node])
     for node in path:
-        scores[node] = cfg.sk_mean + sk.add_simulated(rng)
+        scores[node] = mean[node] + sk.add_simulated(rng)
     return len(all_nodes)
 
 

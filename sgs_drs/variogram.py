@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .config import VariogramConfig
+from .config import VariogramConfig, VariogramStructure
 
 
 def _rotate(dx: np.ndarray, dz: np.ndarray, angle_deg: float) -> tuple[np.ndarray, np.ndarray]:
@@ -33,6 +33,16 @@ def _rotate(dx: np.ndarray, dz: np.ndarray, angle_deg: float) -> tuple[np.ndarra
 def _spherical(r: np.ndarray) -> np.ndarray:
     r = np.minimum(r, 1.0)
     return 1.5 * r - 0.5 * r ** 3
+
+
+def scaled_variogram(cfg: VariogramConfig, factor: float) -> VariogramConfig:
+    """Same shape and ranges, with the nugget and every sill multiplied by ``factor``
+    (used for the residual variogram when SK has zone means)."""
+    return VariogramConfig(
+        nugget=cfg.nugget * factor,
+        structures=tuple(VariogramStructure(st.sill * factor, st.range_major, st.range_minor) for st in cfg.structures),
+        major_angle_deg=cfg.major_angle_deg,
+    )
 
 
 class VariogramModel:

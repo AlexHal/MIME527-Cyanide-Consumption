@@ -26,9 +26,9 @@ from .hard_data import generate_hard_data
 from .kpi import run_kpis
 from .mine_plan import MiningSequence, ParcelTable, build_mining_sequence, build_parcels
 from .normal_score import NormalScoreTransform
-from .sgs import SGSInputs, prepare_inputs, simulate_realization
+from .sgs import SGSInputs, prepare_inputs, simulate_realization, zone_sk_means
 from .synthetic_geology import TrueOrebody, build_true_orebody
-from .variogram import VariogramModel
+from .variogram import VariogramModel, scaled_variogram
 
 
 @dataclass
@@ -58,8 +58,17 @@ def build_setup(cfg: ProjectConfig) -> Setup:
                                      tail_min=min(g.oxide_nacn_min, g.sulphide_nacn_min),
                                      tail_max=max(g.oxide_nacn_max, g.sulphide_nacn_max))
     vario = VariogramModel(cfg.variogram)
+    node_mean, vario_sk = None, vario
+    if cfg.sgs.zone_means:
+        # The zones come from the paleo water table, which is interpreted from drilling and
+        # mapping (Ref04: such features are identified early); here we use the synthetic one.
+        data_zone = truth.zone[grid.node_at(hard["x"].to_numpy(), hard["z"].to_numpy())]
+        scores = transform.forward(hard["nacn"].to_numpy())
+        means, resid_var = zone_sk_means(data_zone, scores, decl.weights, 3)
+        node_mean = means[truth.zone]
+        vario_sk = VariogramModel(scaled_variogram(cfg.variogram, resid_var))
     inputs = prepare_inputs(grid, hard["x"].to_numpy(), hard["z"].to_numpy(), hard["nacn"].to_numpy(),
-                            transform, vario, cfg.sgs, active=truth.vein)
+                            transform, vario_sk, cfg.sgs, active=truth.vein, node_mean=node_mean)
     sequence = build_mining_sequence(grid, truth, cfg.mine)
     return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence)
 

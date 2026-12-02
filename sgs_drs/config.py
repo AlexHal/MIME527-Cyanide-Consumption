@@ -200,7 +200,10 @@ class SGSConfig:
     neighbouring panels inside a ``border_width`` strip (stops seams between panels).
     """
 
-    sk_mean: float = 0.0               # SK mean in normal-score space (declustered N(0,1))
+    sk_mean: float = 0.0               # global SK mean in normal-score space (declustered N(0,1))
+    # Context-supported means: one declustered SK mean per geological zone (oxide, supergene,
+    # primary), with the zone boundaries taken from the interpreted paleo water table.
+    zone_means: bool = True
     search_radius: float = 150.0       # m (xlsx; equals the long variogram range)
     max_hard_data: int = 64            # cap on hard data per panel (xlsx: 48, range 12-64)
     border_width: float = 12.0         # m strip of neighbouring panel nodes used as data
