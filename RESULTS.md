@@ -110,6 +110,8 @@ Mine surging takes 12% of the time in Stage 1 and 23% in Stage 2 at Y/X = 75%. T
 5. **NaCN per tonne barely changes.** Across the useful policies it varies by under 2%. The NaCN cost savings (4–12%) follow the drop in tonnes processed, unlike Ref04's 14% at constant throughput. The benefit of the policy shows up instead in avoided cyanide spikes and lost recovery: metal lost to low contingency recovery falls from USD 1.40M to 0.47M/yr in Stage 1 and from 0.79M to 0.12M/yr in Stage 2.
 6. **Lower throughput defers revenue.** At Y/X = 75% the plant processes about 4–9% less ore per year. That ore is not lost, but its revenue is deferred, which is larger in dollar terms than the cyanide savings. Hence, the case for the recuperative mode rests on avoiding stockout-related operating problems (cyanide spikes, Cu and Mn impurities, lower Ag recovery, Ref04), not on cyanide cost alone.
 
+7. **Optimised trigger.** Bayesian optimisation (reused from Mining-Project; `python -m sgs_drs optimize`, 20 realizations, `results/optimization_samples.csv`) maximises throughput while keeping the share of campaigns with a critical stockout at or below 25%. Stage 2: best Y/X ≈ 43% at 2,315 t/d, with 24% of campaigns affected and about 24 stockout days. Stage 1: no trigger meets 25% without losing most throughput; the optimum (Y/X ≈ 94%, 1,509 t/d) still leaves 28% of campaigns affected. This confirms finding 4 (Figure 22).
+
 **Suggested operating policy and design.** Use a larger stockpile pad (X = 6 kt in Stage 1, 10 kt in Stage 2) with a trigger of Y/X ≈ 25–50%. In Stage 2 this keeps throughput within 1–3% of the maximum while reducing the median critical stockout to 6–16 days. For Stage 1, evaluate a recuperative configuration with more sulphide tolerance before production enters the supergene band.
 
 ---
@@ -166,6 +168,7 @@ Suggested numbering and captions. Files are in `results/figures/`.
 | 18 | `17_drillholes_3d.png` | Vein and drillholes in 3D, coloured by SGS realization 0 |
 | 19 | `18_cross_section.png` | Cross-section across the vein with drillholes and the paleo water table |
 | 20 | `19_sgs_views.png` | One SGS realization seen as a long section, cross-sections and level plans |
+| 22 | `21_optimization.png` | Bayesian optimisation of the recuperative trigger Y/X per stage (GP surrogate and stockout risk) |
 | 21 | `20_mining_progress.png` | How the DRS mines the vein: day each block was mined, progress snapshots, and the order of excavation within a level |
 | – | `05b_truth_vs_realizations.png` | Synthetic truth vs. realizations (optional, appendix) |
 

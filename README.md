@@ -16,7 +16,9 @@ pip install -r requirements.txt
 python -m sgs_drs full                # final run: 100 realizations, about 50 min on 13 cores the first time, then cached
 python -m sgs_drs demo                # 3 realizations, about 2 min; use this for the live demo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
-python -m pytest tests                # 31 tests
+python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 5 min)
+python scripts/count_reuse.py         # how much code is reused from Mining-Project
+python -m pytest tests                # 36 tests
 ```
 
 Outputs go to `output/<command>/`. The SGS realizations are cached in `output/`, so later runs only redo the DRS (about 2 min). The cache file name is a fingerprint of the settings, so changing the geology, data, variogram or SGS settings starts a fresh simulation.
@@ -177,6 +179,8 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 | `10_costs.png` | NaCN cost, metal lost to recovery and revenue deferred, vs. Y/X. |
 | `11_mode_shares.png` | Share of time in each mode, vs. Y/X. |
 | `12_trace.png` | Stockpile levels and operating mode over 1,500 days for one realization. |
+| `12b_modes_plot.png`, `12c_ore_level_plot.png` | The same run in the original Mining-Project output format: stair-step modes plot and ore level plot. |
+| `21_optimization.png` | Bayesian optimisation of Y/X per stage: DRS evaluations, the Gaussian-process surrogate, and the share of campaigns with an Ore 2 stockout against the tolerated 25%. |
 | `20_mining_progress.png` | How the DRS mines the vein in one run. (a) The day each block was mined: levels go from the top down, grey blocks are left in place, and the bottom is not reached in 1,500 days. (b–e) Snapshots at days 180, 540, 900 and 1,260 showing the ore mined so far, coloured Ore 1 / Ore 2. (f) The order inside one level: the drift is driven out from the ramp, then the stopes retreat back toward it. |
 | `13_convergence.png` | Running mean and 95% confidence interval vs. number of realizations. |
 
@@ -217,6 +221,31 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 
 ---
 
+## Code reused from Mining-Project
+
+`Mining-Project/` is the group's earlier stockpile DRS (Python port of the Arena model). Every block of `sgs_drs/` that comes from it is tagged `# [Mining-Project reuse begin: <source>]` … `# [Mining-Project reuse end]`, with the source file and function and what was adapted. `python scripts/count_reuse.py` measures the reuse from those tags.
+
+| Mining-Project source | Reused in | How |
+|---|---|---|
+| `threshold_characterization.py`: `characterize_next_threshold` | [`drs/thresholds.py`](sgs_drs/drs/thresholds.py), called by the engine's `_next_event` | Adapted: same rule (lower threshold if the rate is negative, upper if positive, duration = max(0, (threshold − level)/rate), earliest crossing wins), with numbers instead of Excel expressions. Results identical to the previous engine. |
+| `bayesian_stockout_regression.py`: GP surrogate, expected improvement, `eval_candidate`, `optimize_critical_ore2_level` | [`optimize.py`](sgs_drs/optimize.py), command `python -m sgs_drs optimize` | `normal_pdf`, `normal_cdf`, `rbf_kernel` verbatim; the rest adapted to optimise Y/X per stage on SGS realizations. Two fixes: the kernel matrix used `x_train - y_train`, and expected improvement assumed a unit standard deviation. |
+| `out_plot.py`: `plot_modes`, `plot_ore_levels` | [`plots.py`](sgs_drs/plots.py), figures `12b_modes_plot.png`, `12c_ore_level_plot.png` | Adapted: productive (A/C) and recuperative (B/D) labels, colours, y-axis scaled to the data |
+| `output_statistics.py`: `safe_div`, `compute_output_statistics` | [`kpi.py`](sgs_drs/kpi.py) | `safe_div` verbatim; time share per mode and throughput excluding shutdowns adapted |
+| `DRS_Simulator.py`: `run_simulation` | [`drs/engine.py`](sgs_drs/drs/engine.py) `run` | Adapted: same loop (record, find next threshold, advance, execute event, update configuration) |
+| `MiningSystemDRS_ConfExStrings_v4.xlsx`: level rates, resultant rate configurations, shutdown rule | [`drs/engine.py`](sgs_drs/drs/engine.py) `Rates.pile_rate`, surge rates, `_policy_says_recuperative`, `_handle` | The rate formulas and mode transitions of the Arena/Excel model, rewritten as Python |
+| `config.py` (`Parameters`, `ControlVars`), `run_concurrently.java` | [`config.py`](sgs_drs/config.py) `DRSConfig`, [`pipeline.py`](sgs_drs/pipeline.py) | Same parameters and control variables (mapping in the `DRSConfig` docstring); same parallel-runs idea, as a Python process pool |
+
+**Amount reused** (code lines = non-blank, non-comment lines, docstrings included):
+
+| | Reused | Total | Share |
+|---|---|---|---|
+| `sgs_drs/` lines that come from Mining-Project | 263 | 3,115 | 8.4% |
+| Mining-Project lines that were reused | 330 | 1,103 | 29.9% |
+
+Most of Mining-Project that is not reused is the Excel expression engine (`init_data.py`, `evaluate_expr.py`, `arena_to_python_expr.py`, `drs_env.py`, `assignment_execution.py`, `rate_configuration.py`, `simulation_advancement.py`, `get_rate.py`, `helpers.py`) and the Tkinter UI (`control_optimizer_ui.py`). The group chose a plain-Python DRS so that the expression strings are not evaluated with `eval()` at every event; the logic those files encoded is carried over through the Excel rules above. The SGS side (declustering, normal scores, variogram, Simple Kriging, Cholesky, SGS, mine plan) is new; Mining-Project had no geostatistics.
+
+---
+
 ## Pipeline and modules
 
 ```
@@ -253,6 +282,8 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | `kpi.py` | KPIs per stage |
 | `geometry3d.py` | Places the vein and drillholes in 3D, for figures only |
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
+| `drs/thresholds.py` | Next threshold crossing (reused from Mining-Project) |
+| `optimize.py` | Bayesian optimisation of Y/X (reused from Mining-Project) |
 | `report.py`, `plots.py` | Tables, validation and figures |
 | `__main__.py` | Command line (`demo`, `full`, `single`) |
 
