@@ -39,15 +39,21 @@ class _SpacingGuard:
         return True
 
 
+def _window_sums(img: np.ndarray, wi: int, wk: int) -> np.ndarray:
+    """Sum of ``img`` over every wk x wi window (2D running sum by cumulative sums)."""
+    cs = np.pad(img, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    return cs[wk:, wi:] - cs[:-wk, wi:] - cs[wk:, :-wi] + cs[:-wk, :-wi]
+
+
 def _best_infill_window(grid: Grid, truth: TrueOrebody, width: float, height: float) -> tuple[float, float]:
-    """Top-left corner of the window with the highest mean true NaCN (where infill is drilled)."""
-    img = grid.to_image(truth.nacn)
+    """Top-left corner of the window, fully inside the vein, with the highest mean true NaCN
+    (the problem zone where geometallurgical infill drilling would be done)."""
     dx = grid.cfg.node_spacing
     wi, wk = int(width / dx), int(height / dx)
-    # 2D running mean through cumulative sums
-    cs = np.pad(img, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    sums = cs[wk:, wi:] - cs[:-wk, wi:] - cs[wk:, :-wi] + cs[:-wk, :-wi]
-    k0, i0 = np.unravel_index(np.argmax(sums), sums.shape)
+    vein = grid.to_image(truth.vein).astype(float)
+    sums = _window_sums(grid.to_image(np.where(truth.vein, truth.nacn, 0.0)), wi, wk)
+    inside = _window_sums(vein, wi, wk) >= wi * wk
+    k0, i0 = np.unravel_index(np.argmax(np.where(inside, sums, -np.inf)), sums.shape)
     return i0 * dx, k0 * dx
 
 
@@ -58,16 +64,21 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
     guard = _SpacingGuard(cfg.min_spacing)
     rows: list[tuple[float, float, str]] = []
 
-    # 1. Exploration grid. The spacing is chosen so the campaign uses its share of the
-    #    sample budget (the xlsx 60 m El Penon grid would need about 220 holes on this vein).
-    spacing = np.sqrt(length * depth / cfg.n_exploration)
+    def in_vein(x: float, z: float) -> bool:
+        return bool(truth.vein[grid.node_at(x, z)])
+
+    # 1. Exploration grid over the vein. The spacing is chosen so the campaign uses its share
+    #    of the sample budget (the xlsx 60 m El Penon grid would need about 350 holes on this
+    #    vein). Holes that miss the vein outline give no intercept.
+    vein_area = truth.vein.sum() * grid.cfg.node_spacing ** 2
+    spacing = np.sqrt(vein_area / cfg.n_exploration)
     xs = np.arange(spacing / 2, length, spacing)
     zs = np.arange(spacing / 2, depth, spacing)
     for z in zs:
         for x in xs:
             jx, jz = rng.uniform(-0.3, 0.3, 2) * spacing
             px, pz = np.clip(x + jx, 1, length - 1), np.clip(z + jz, 1, depth - 1)
-            if guard.try_add(px, pz):
+            if in_vein(px, pz) and guard.try_add(px, pz):
                 rows.append((px, pz, "exploration"))
 
     # 2. Infill grid over the worst (highest NaCN) window
@@ -92,7 +103,7 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
         x = rng.uniform(1, length - 1)
         node = grid.node_at(x, z)
         accept_p = 1.0 if truth.is_sulphide[node] else 1.0 / cfg.preferential_sulphide_weight
-        if rng.random() > accept_p:
+        if not truth.vein[node] or rng.random() > accept_p:
             continue
         if guard.try_add(x, z):
             rows.append((x, z, "drift"))
