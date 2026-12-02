@@ -100,7 +100,7 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 
 The hard data are fictitious, as the brief allows. They are sampled from a synthetic narrow vein built to resemble El Peñón (see figures 14 and 15):
 
-- **Vein outline.** In long section the vein is a ragged lens about 1,700 m along strike and 900 m down dip, inside the model rectangle. Only nodes inside the outline are sampled, simulated and mined; drifts end at the vein tips.
+- **Vein outline.** In long section the vein is a ragged lens about 1,700 m along strike and 900 m down dip, inside the model rectangle. The SGS covers the whole rectangle (`SGSConfig.simulate_full_rectangle`), and the maps show the vein outline as a dotted line. Only nodes inside the outline are sampled and mined; drifts end at the vein tips.
 - **NaCN zoning (Ref04 Fig. 3).** A wavy paleo water table at about 340 m depth, offset by four faults, separates three zones:
   - an oxide zone above it, about 10% high-NaCN ground
   - a 50 m supergene band just below it (cyanicidal chalcocite/covellite), about 82% high-NaCN

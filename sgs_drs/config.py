@@ -204,6 +204,9 @@ class SGSConfig:
     # Context-supported means: one declustered SK mean per geological zone (oxide, supergene,
     # primary), with the zone boundaries taken from the interpreted paleo water table.
     zone_means: bool = True
+    # Simulate the whole model rectangle (True) or only the nodes inside the vein outline.
+    # Only vein nodes are ever sampled or mined either way.
+    simulate_full_rectangle: bool = True
     search_radius: float = 150.0       # m (xlsx; equals the long variogram range)
     max_hard_data: int = 64            # cap on hard data per panel (xlsx: 48, range 12-64)
     border_width: float = 12.0         # m strip of neighbouring panel nodes used as data

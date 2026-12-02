@@ -68,7 +68,9 @@ def build_setup(cfg: ProjectConfig) -> Setup:
         node_mean = means[truth.zone]
         vario_sk = VariogramModel(scaled_variogram(cfg.variogram, resid_var))
     inputs = prepare_inputs(grid, hard["x"].to_numpy(), hard["z"].to_numpy(), hard["nacn"].to_numpy(),
-                            transform, vario_sk, cfg.sgs, active=truth.vein, node_mean=node_mean)
+                            transform, vario_sk, cfg.sgs,
+                            active=None if cfg.sgs.simulate_full_rectangle else truth.vein,
+                            node_mean=node_mean)
     sequence = build_mining_sequence(grid, truth, cfg.mine)
     return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence)
 

@@ -81,13 +81,15 @@ def _in_vein(setup, values: np.ndarray) -> np.ndarray:
     return np.where(setup.truth.vein, values, np.nan)
 
 
-def _vein_outline(ax, setup, color=INK, lw=0.8) -> None:
-    """Draw the vein outline on a long-section map."""
+def _vein_outline(ax, setup, color=INK, lw=1.3) -> None:
+    """Draw the vein outline (dotted) on a long-section map."""
     grid = setup.grid
     c = grid.cfg
     xs = (np.arange(c.nx) + 0.5) * c.node_spacing
     zs = (np.arange(c.nz) + 0.5) * c.node_spacing
-    ax.contour(xs, zs, grid.to_image(setup.truth.vein.astype(float)), levels=[0.5], colors=color, linewidths=lw)
+    img = grid.to_image(setup.truth.vein.astype(float))
+    ax.contour(xs, zs, img, levels=[0.5], colors="white", linewidths=max(lw, 1.3) + 1.0)   # halo for contrast
+    ax.contour(xs, zs, img, levels=[0.5], colors=color, linewidths=max(lw, 1.3), linestyles="dotted")
 
 
 def _hard_data_dots(ax, setup, size=10) -> None:
@@ -213,7 +215,7 @@ def plot_sgs_maps(setup, reals: np.ndarray, path: Path) -> Path:
         (reals[0], "Realization 0", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
         (reals[1], "Realization 1", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
         (_nanmean0(reals), f"E-type (mean of {len(reals)})", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
-        (_in_vein(setup, (reals >= thr).mean(axis=0)), f"P(NaCN ≥ {thr} kg/t), i.e. Ore 1", PROB_CMAP, (0, 1),
+        ((reals >= thr).mean(axis=0), f"P(NaCN ≥ {thr} kg/t), i.e. Ore 1", PROB_CMAP, (0, 1),
          "Probability"),
     ]
     fig, axes = plt.subplots(2, 2, figsize=(13, 7.2), gridspec_kw={"hspace": 0.28, "wspace": 0.28})
@@ -222,16 +224,15 @@ def plot_sgs_maps(setup, reals: np.ndarray, path: Path) -> Path:
         _vein_outline(ax, setup, lw=0.6)
         _hard_data_dots(ax, setup)
         _colorbar(fig, ax, im, lab)
-    for ax in axes[0]:
-        ax.set_xlabel("")
-    fig.suptitle("SGS of NaCN consumption on the vein (white dots = hard data)", x=0.01, ha="left", fontsize=11)
+    fig.suptitle("SGS of NaCN consumption (dotted line = vein outline, white dots = hard data)", x=0.01, ha="left",
+                 fontsize=11)
     return _save(fig, path)
 
 
 def plot_realizations(setup, reals: np.ndarray, path: Path) -> Path:
     """Synthetic truth against SGS realizations (only possible because the data are fictitious)."""
     grid = setup.grid
-    panels = [(_in_vein(setup, setup.truth.nacn), "Synthetic truth (unknown in practice)")]
+    panels = [(setup.truth.nacn, "Synthetic truth (unknown in practice)")]
     for i in range(min(3, len(reals))):
         panels.append((reals[i], f"SGS realization {i}"))
     panels.append((_nanmean0(reals), f"E-type mean of {len(reals)} realizations"))
@@ -445,14 +446,14 @@ def plot_grade_model(setup, path: Path) -> Path:
     bm = build_block_model(grid, t, cfg.mine)
     fig, axes = plt.subplots(4, 1, figsize=(11, 13), sharex=True, gridspec_kw={"hspace": 0.3})
 
-    im = axes[0].imshow(grid.to_image(_in_vein(setup, t.au)), extent=(0, c.length, c.depth, 0), cmap=VALUE_CMAP,
+    im = axes[0].imshow(grid.to_image(t.au), extent=(0, c.length, c.depth, 0), cmap=VALUE_CMAP,
                         norm=LogNorm(vmin=0.3, vmax=40), aspect="equal", interpolation="nearest")
     au_v = t.au[t.vein]
     axes[0].set_title(f"(a) Au grade, undiluted (mean {au_v.mean():.1f} g/t, CV {au_v.std() / au_v.mean():.2f}): "
                       f"ore shoots plunge {cfg.geology.shoot_plunge_deg:.0f}°", loc="left")
     fig.colorbar(im, cax=axes[0].inset_axes([1.02, 0.05, 0.02, 0.9]), label="Au (g/t, log scale)")
 
-    im = axes[1].imshow(grid.to_image(_in_vein(setup, t.width)), extent=(0, c.length, c.depth, 0), cmap=VALUE_CMAP,
+    im = axes[1].imshow(grid.to_image(t.width), extent=(0, c.length, c.depth, 0), cmap=VALUE_CMAP,
                         vmin=0, vmax=4, aspect="equal", interpolation="nearest")
     axes[1].set_title(f"(b) True vein width (mean {t.width[t.vein].mean():.2f} m, thinning to the tips; "
                       f"mined at ≥ {cfg.mine.min_mining_width} m)", loc="left")
@@ -477,7 +478,6 @@ def plot_grade_model(setup, path: Path) -> Path:
 
     zone_cols = [SERIES[0], SERIES[1], SERIES[6]]
     zimg = np.where(t.is_sulphide, t.zone + 3, t.zone).astype(float)
-    zimg[~t.vein] = np.nan
     pal = ["#9dc8f7", "#f9c4a6", "#c8bdf5", SERIES[0], SERIES[1], SERIES[6]]
     cmap_z = ListedColormap(pal)
     cmap_z.set_bad(OUTSIDE)
@@ -567,7 +567,7 @@ def plot_drillholes_3d(setup, values: np.ndarray, path: Path, title_values: str 
     c = grid.cfg
     dd = place_hard_data(setup.hard, g3).table
     step = 5                                              # 20 m facets on the vein sheet
-    img = grid.to_image(values)[::step, ::step]
+    img = grid.to_image(np.where(setup.truth.vein, values, np.nan))[::step, ::step]   # the vein sheet only
     xs = (np.arange(c.nx) + 0.5)[::step] * c.node_spacing
     zs = (np.arange(c.nz) + 0.5)[::step] * c.node_spacing
     X, Z = np.meshgrid(xs, zs)
@@ -579,7 +579,7 @@ def plot_drillholes_3d(setup, values: np.ndarray, path: Path, title_values: str 
     drift = dd[dd.campaign == "drift"]
 
     fig = plt.figure(figsize=(15, 6.8))
-    fig.subplots_adjust(left=0.0, right=0.9, wspace=0.0, top=0.95, bottom=0.08)
+    fig.subplots_adjust(left=0.02, right=0.88, wspace=0.12, top=0.95, bottom=0.1)
     views = (("(a) Oblique view from the hanging wall", 24, -58),
              ("(b) Nearly along strike: the vein is a thin sheet dipping 70°", 8, -12))
     for k, (title, elev, azim) in enumerate(views):
@@ -596,9 +596,11 @@ def plot_drillholes_3d(setup, values: np.ndarray, path: Path, title_values: str 
             row = grid.node_at(xs, np.full_like(xs, zl))
             xl = np.where(setup.truth.vein[row], xs, np.nan)
             ax.plot(xl, vein_y(xs, zl, g3) + 6, -zl, color=SERIES[1], lw=1.6, zorder=5)   # drawn just off the wall
-        ax.set_xlabel("Along strike x (m)")
-        ax.set_ylabel("Across strike y (m)")
-        ax.set_zlabel("Elevation (m)")
+        ax.set_xlabel("Along strike x (m)", labelpad=10)
+        ax.set_ylabel("Across strike y (m)", labelpad=10)
+        ax.set_zlabel("Elevation (m)", labelpad=10)
+        if k == 0:   # at this camera angle matplotlib hides the z label, so place it explicitly
+            ax.text2D(1.09, 0.55, "Elevation (m)", transform=ax.transAxes, rotation=90, color=INK2, va="center")
         ymax = float(np.nanmax(holes.collar_y)) + 20
         ax.set_ylim(-60, ymax)
         ax.set_box_aspect((c.length, ymax + 60, c.depth))
@@ -763,7 +765,7 @@ def plot_sgs_views(setup, values: np.ndarray, path: Path, label: str = "SGS real
         yc = float(np.mean(yv)) if len(yv) else 0.0
         ax.set_xlim(0, c.length)
         ax.set_ylim(yc - 25, yc + 25)
-        ax.set_ylabel("y (m)")
+        ax.set_ylabel("Across strike\ny (m)")
         ax.set_title(f"({'def'[j]}) Level plan L{j + 1} at {z0:.0f} m depth: the vein is a line along strike "
                      f"(across-strike scale exaggerated)", loc="left", fontsize=9)
         if j < len(plan_z) - 1:
