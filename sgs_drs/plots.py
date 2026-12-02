@@ -1,7 +1,8 @@
 """Report figures (matplotlib, PNG).
 
 Colours: categorical hues in a fixed order (blue, orange, aqua, yellow, magenta, green),
-a single-hue blue ramp for magnitudes, and grey for neutral items. Axes and grids stay light
+cividis (dark blue to yellow) for simulated values, Oranges for probabilities, and grey for
+neutral items. Maps blank out everything outside the vein outline. Axes and grids stay light
 so the data marks carry the figure.
 """
 
@@ -12,20 +13,19 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.colors  # noqa: E402
 import matplotlib.lines  # noqa: E402
 import matplotlib.patches  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 from .variogram import experimental_variogram  # noqa: E402
 
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 NEUTRAL = "#9c9c9c"
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
-BLUE_RAMP = LinearSegmentedColormap.from_list(
-    "blue_ramp", ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"])
+OUTSIDE = "#f3f3f3"   # background for nodes outside the vein
 OXIDE, SULPHIDE = SERIES[0], SERIES[1]
 
 MODE_ORDER = [
@@ -62,10 +62,38 @@ def _save(fig: plt.Figure, path: Path) -> Path:
     return path
 
 
-def _long_section(ax, grid, values, title, cmap=BLUE_RAMP, vmin=None, vmax=None, label="NaCN (kg/t)"):
+VALUE_CMAP = plt.get_cmap("cividis").copy()       # dark blue -> yellow, perceptually uniform, CVD-safe
+VALUE_CMAP.set_bad(OUTSIDE)
+PROB_CMAP = plt.get_cmap("Oranges").copy()
+PROB_CMAP.set_bad(OUTSIDE)
+
+
+def _in_vein(setup, values: np.ndarray) -> np.ndarray:
+    """Blank (NaN) every node outside the vein outline, so maps show the vein's shape."""
+    return np.where(setup.truth.vein, values, np.nan)
+
+
+def _vein_outline(ax, setup, color=INK, lw=0.8) -> None:
+    """Draw the vein outline on a long-section map."""
+    grid = setup.grid
     c = grid.cfg
+    xs = (np.arange(c.nx) + 0.5) * c.node_spacing
+    zs = (np.arange(c.nz) + 0.5) * c.node_spacing
+    ax.contour(xs, zs, grid.to_image(setup.truth.vein.astype(float)), levels=[0.5], colors=color, linewidths=lw)
+
+
+def _hard_data_dots(ax, setup, size=10) -> None:
+    """Hard data as white dots with a dark rim (readable on any colour)."""
+    hd = setup.hard
+    ax.scatter(hd.x, hd.z, s=size, facecolor="white", edgecolor=INK, linewidth=0.6, zorder=3)
+
+
+def _long_section(ax, grid, values, title, cmap=None, vmin=None, vmax=None, label="NaCN (kg/t)", norm=None):
+    c = grid.cfg
+    cmap = VALUE_CMAP if cmap is None else cmap
     im = ax.imshow(grid.to_image(values), extent=(0, c.length, c.depth, 0), cmap=cmap,
-                   vmin=vmin, vmax=vmax, aspect="equal", interpolation="nearest")
+                   vmin=None if norm else vmin, vmax=None if norm else vmax, norm=norm,
+                   aspect="equal", interpolation="nearest")
     ax.set_title(title, loc="left")
     ax.set_xlabel("Along strike (m)")
     ax.set_ylabel("Depth (m)")
@@ -73,31 +101,40 @@ def _long_section(ax, grid, values, title, cmap=BLUE_RAMP, vmin=None, vmax=None,
     return im
 
 
+def _colorbar(fig, ax, im, label):
+    """Colorbar beside one axis without shrinking it (keeps stacked maps aligned)."""
+    return fig.colorbar(im, cax=ax.inset_axes([1.02, 0.05, 0.02, 0.9]), label=label)
+
+
 # --------------------------------------------------------------------- geostatistics
 def plot_hard_data(setup, path: Path) -> Path:
     grid, hd = setup.grid, setup.hard
     c = grid.cfg
-    fig, ax = plt.subplots(figsize=(10, 4.4))
+    fig, ax = plt.subplots(figsize=(10, 5.6))
+    ax.imshow(grid.to_image(np.where(setup.truth.vein, 1.0, np.nan)), extent=(0, c.length, c.depth, 0),
+              cmap=matplotlib.colors.ListedColormap(["#f3f3f3"]), aspect="equal", interpolation="nearest", zorder=0)
+    _vein_outline(ax, setup)
     for lvl in range(grid.n_levels + 1):
-        ax.axhline(lvl * c.level_spacing, color=GRID, lw=0.5, zorder=0)
+        ax.axhline(lvl * c.level_spacing, color=GRID, lw=0.4, zorder=0.5)
     for px in range(grid.n_panels_x + 1):
-        ax.axvline(px * c.panel_nx * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0)
+        ax.axvline(px * c.panel_nx * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0.5)
     for pz in range(grid.n_panels_z + 1):
-        ax.axhline(pz * c.panel_nz * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0)
+        ax.axhline(pz * c.panel_nz * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0.5)
     markers = {"exploration": "o", "infill": "s", "drift": "^"}
     for camp, m in markers.items():
-        for sul, col, name in ((False, OXIDE, "oxide"), (True, SULPHIDE, "sulphide")):
+        for sul, col, name in ((False, OXIDE, "low NaCN"), (True, SULPHIDE, "high NaCN")):
             d = hd[(hd.campaign == camp) & (hd.is_sulphide == sul)]
             ax.scatter(d.x, d.z, s=22, marker=m, color=col, edgecolor="white", linewidth=0.6,
-                       label=f"{camp}, {name} ({len(d)})")
+                       label=f"{camp}, {name} ({len(d)})", zorder=3)
     ax.set_xlim(0, c.length)
     ax.set_ylim(c.depth, 0)
     ax.set_aspect("equal")
     ax.grid(False)
     ax.set_xlabel("Along strike (m)")
     ax.set_ylabel("Depth (m)")
-    ax.set_title(f"Hard data: {len(hd)} NaCN roll tests (dashed lines: SGS panels; light lines: 16 m levels)", loc="left")
-    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.14))
+    ax.set_title(f"Hard data: {len(hd)} NaCN roll tests on the vein (grey = vein outline; "
+                 f"dashed = SGS panels; light lines = 16 m levels)", loc="left")
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.12))
     return _save(fig, path)
 
 
@@ -160,22 +197,43 @@ def plot_variograms(setup, path: Path) -> Path:
     return _save(fig, path)
 
 
-def plot_realizations(setup, reals: np.ndarray, path: Path) -> Path:
+def plot_sgs_maps(setup, reals: np.ndarray, path: Path) -> Path:
+    """Two realizations, the E-type mean and P(Ore 1), with the hard data on top."""
     grid = setup.grid
     thr = setup.cfg.mine.ore_type_threshold
-    panels = [(setup.truth.nacn, "Synthetic truth (unknown in practice)")]
+    maps = [
+        (reals[0], "Realization 0", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
+        (reals[1], "Realization 1", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
+        (np.nanmean(reals, axis=0), f"E-type (mean of {len(reals)})", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
+        (_in_vein(setup, (reals >= thr).mean(axis=0)), f"P(NaCN ≥ {thr} kg/t), i.e. Ore 1", PROB_CMAP, (0, 1),
+         "Probability"),
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(13, 7.2), gridspec_kw={"hspace": 0.28, "wspace": 0.28})
+    for ax, (vals, title, cmap, (lo, hi), lab) in zip(axes.ravel(), maps):
+        im = _long_section(ax, grid, vals, title, cmap=cmap, vmin=lo, vmax=hi)
+        _vein_outline(ax, setup, lw=0.6)
+        _hard_data_dots(ax, setup)
+        _colorbar(fig, ax, im, lab)
+    for ax in axes[0]:
+        ax.set_xlabel("")
+    fig.suptitle("SGS of NaCN consumption on the vein (white dots = hard data)", x=0.01, ha="left", fontsize=11)
+    return _save(fig, path)
+
+
+def plot_realizations(setup, reals: np.ndarray, path: Path) -> Path:
+    """Synthetic truth against SGS realizations (only possible because the data are fictitious)."""
+    grid = setup.grid
+    panels = [(_in_vein(setup, setup.truth.nacn), "Synthetic truth (unknown in practice)")]
     for i in range(min(3, len(reals))):
         panels.append((reals[i], f"SGS realization {i}"))
-    panels.append((reals.mean(axis=0), f"E-type mean of {len(reals)} realizations"))
-    fig, axes = plt.subplots(len(panels) + 1, 1, figsize=(9, 2.6 * (len(panels) + 1)), sharex=True,
-                             gridspec_kw={"hspace": 0.35})
+    panels.append((np.nanmean(reals, axis=0), f"E-type mean of {len(reals)} realizations"))
+    fig, axes = plt.subplots(len(panels), 1, figsize=(9, 2.9 * len(panels)), sharex=True,
+                             gridspec_kw={"hspace": 0.3})
     for ax, (vals, title) in zip(axes, panels):
         im = _long_section(ax, grid, vals, title, vmin=0, vmax=5.6)
+        _vein_outline(ax, setup, lw=0.6)
+        _colorbar(fig, ax, im, "NaCN (kg/t)")
         ax.set_xlabel("")
-    fig.colorbar(im, ax=axes[:-1], shrink=0.6, label="NaCN (kg/t)")
-    im2 = _long_section(axes[-1], grid, (reals >= thr).mean(axis=0), "Probability of Ore 1 (sulphide, NaCN ≥ 2.4 kg/t)",
-                        vmin=0, vmax=1)
-    fig.colorbar(im2, ax=axes[-1], shrink=0.9, label="P(sulphide)")
     axes[-1].set_xlabel("Along strike (m)")
     return _save(fig, path)
 
@@ -185,11 +243,11 @@ def plot_histogram_reproduction(setup, reals: np.ndarray, path: Path) -> Path:
     o = np.argsort(hd.nacn.to_numpy())
     fig, ax = plt.subplots(figsize=(5.5, 3.6))
     for i, r in enumerate(reals[:20]):
-        v = np.sort(r)
+        v = np.sort(r[~np.isnan(r)])
         ax.plot(v, np.linspace(0, 1, len(v)), color=SERIES[0], alpha=0.25, lw=1,
                 label="SGS realizations (first 20)" if i == 0 else None)
     ax.step(hd.nacn.to_numpy()[o], np.cumsum(w[o]), where="post", color=SERIES[1], lw=2, label="declustered hard data")
-    v = np.sort(setup.truth.nacn)
+    v = np.sort(setup.truth.nacn[setup.truth.vein])
     ax.plot(v, np.linspace(0, 1, len(v)), color=INK, ls="--", lw=1.2, label="synthetic truth")
     ax.set_xlabel("NaCN consumption (kg/t)")
     ax.set_ylabel("Cumulative probability")
@@ -379,35 +437,43 @@ def plot_grade_model(setup, path: Path) -> Path:
     bm = build_block_model(grid, t, cfg.mine)
     fig, axes = plt.subplots(4, 1, figsize=(11, 13), sharex=True, gridspec_kw={"hspace": 0.3})
 
-    im = axes[0].imshow(grid.to_image(t.au), extent=(0, c.length, c.depth, 0), cmap=BLUE_RAMP,
+    im = axes[0].imshow(grid.to_image(_in_vein(setup, t.au)), extent=(0, c.length, c.depth, 0), cmap=VALUE_CMAP,
                         norm=LogNorm(vmin=0.3, vmax=40), aspect="equal", interpolation="nearest")
-    axes[0].set_title(f"(a) Au grade, undiluted (mean {t.au.mean():.1f} g/t, CV {t.au.std() / t.au.mean():.2f}): "
+    au_v = t.au[t.vein]
+    axes[0].set_title(f"(a) Au grade, undiluted (mean {au_v.mean():.1f} g/t, CV {au_v.std() / au_v.mean():.2f}): "
                       f"ore shoots plunge {cfg.geology.shoot_plunge_deg:.0f}°", loc="left")
     fig.colorbar(im, cax=axes[0].inset_axes([1.02, 0.05, 0.02, 0.9]), label="Au (g/t, log scale)")
 
-    im = axes[1].imshow(grid.to_image(t.width), extent=(0, c.length, c.depth, 0), cmap=BLUE_RAMP,
-                        vmin=0.5, vmax=4, aspect="equal", interpolation="nearest")
-    axes[1].set_title(f"(b) True vein width (mean {t.width.mean():.2f} m; mined at ≥ {cfg.mine.min_mining_width} m)", loc="left")
+    im = axes[1].imshow(grid.to_image(_in_vein(setup, t.width)), extent=(0, c.length, c.depth, 0), cmap=VALUE_CMAP,
+                        vmin=0, vmax=4, aspect="equal", interpolation="nearest")
+    axes[1].set_title(f"(b) True vein width (mean {t.width[t.vein].mean():.2f} m, thinning to the tips; "
+                      f"mined at ≥ {cfg.mine.min_mining_width} m)", loc="left")
     fig.colorbar(im, cax=axes[1].inset_axes([1.02, 0.05, 0.02, 0.9]), label="Width (m)")
 
     # (c) what the plan does with each block
     is_drift_row = (grid.k % grid.nodes_per_level) == grid.nodes_per_level - 1
     ore = np.where(is_drift_row, bm.aueq_drift, bm.aueq_stope) >= cfg.mine.cutoff_aueq
-    cls = np.where(is_drift_row, np.where(ore, 2, 3), np.where(ore, 0, 1))
+    cls = np.where(is_drift_row, np.where(ore, 2, 3), np.where(ore, 0, 1)).astype(float)
+    cls[~t.vein] = np.nan
     labels = ["Stope ore (mined)", "Stope below cutoff (left in place)", "Drift ore", "Drift waste (to dump)"]
     cols = [SERIES[0], "#e7e7e7", SERIES[2], SERIES[1]]
-    axes[2].imshow(grid.to_image(cls), extent=(0, c.length, c.depth, 0), cmap=ListedColormap(cols),
+    cmap_c = ListedColormap(cols)
+    cmap_c.set_bad(OUTSIDE)
+    axes[2].imshow(grid.to_image(cls), extent=(0, c.length, c.depth, 0), cmap=cmap_c,
                    vmin=-0.5, vmax=3.5, aspect="equal", interpolation="nearest")
-    share = (cls[~is_drift_row] == 1).mean()
+    share = (cls[~is_drift_row & t.vein] == 1).mean()
     axes[2].set_title(f"(c) Mine plan at {cfg.mine.cutoff_aueq} g/t AuEq (diluted): {share:.0%} of stope blocks below cutoff",
                       loc="left")
     axes[2].legend(handles=[matplotlib.patches.Patch(color=col, label=lab) for col, lab in zip(cols, labels)],
                    loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
 
     zone_cols = [SERIES[0], SERIES[1], SERIES[6]]
-    zimg = np.where(t.is_sulphide, t.zone + 3, t.zone)
+    zimg = np.where(t.is_sulphide, t.zone + 3, t.zone).astype(float)
+    zimg[~t.vein] = np.nan
     pal = ["#9dc8f7", "#f9c4a6", "#c8bdf5", SERIES[0], SERIES[1], SERIES[6]]
-    axes[3].imshow(grid.to_image(zimg), extent=(0, c.length, c.depth, 0), cmap=ListedColormap(pal),
+    cmap_z = ListedColormap(pal)
+    cmap_z.set_bad(OUTSIDE)
+    axes[3].imshow(grid.to_image(zimg), extent=(0, c.length, c.depth, 0), cmap=cmap_z,
                    vmin=-0.5, vmax=5.5, aspect="equal", interpolation="nearest")
     xs = np.linspace(0, c.length, 800)
     axes[3].plot(xs, water_table_depth(xs, cfg.geology), color=INK, lw=1.2)
@@ -417,6 +483,7 @@ def plot_grade_model(setup, path: Path) -> Path:
                    + [matplotlib.lines.Line2D([], [], color=INK, lw=1.2, label="Paleo water table")],
                    loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, title="Dark = high NaCN", title_fontsize=8)
     for ax in axes:
+        _vein_outline(ax, setup, lw=0.6)
         ax.set_ylabel("Depth (m)")
         ax.grid(False)
     axes[-1].set_xlabel("Along strike (m)")
@@ -429,7 +496,7 @@ def plot_grade_tonnage(setup, path: Path) -> Path:
 
     grid, cfg = setup.grid, setup.cfg
     bm = build_block_model(grid, setup.truth, cfg.mine)
-    stope = (grid.k % grid.nodes_per_level) != grid.nodes_per_level - 1
+    stope = ((grid.k % grid.nodes_per_level) != grid.nodes_per_level - 1) & setup.truth.vein
     g, tn = bm.aueq_stope[stope], bm.stope_tonnes[stope]
     cut = np.linspace(0, 10, 101)
     tonnes = np.array([tn[g >= c].sum() for c in cut]) / 1e6
@@ -454,17 +521,17 @@ def plot_grade_tonnage(setup, path: Path) -> Path:
 def plot_sgs_summary(setup, reals: np.ndarray, path: Path) -> Path:
     """Pointwise P10/P50/P90 of simulated NaCN and the P90-P10 spread, with hard data."""
     grid = setup.grid
-    c = grid.cfg
-    p10, p50, p90 = np.percentile(reals, [10, 50, 90], axis=0)
-    fig, axes = plt.subplots(4, 1, figsize=(10, 12), sharex=True, gridspec_kw={"hspace": 0.3})
+    p10, p50, p90 = np.nanpercentile(reals, [10, 50, 90], axis=0)
+    fig, axes = plt.subplots(4, 1, figsize=(10, 13), sharex=True, gridspec_kw={"hspace": 0.3})
     for ax, (v, lab) in zip(axes[:3], ((p10, "P10"), (p50, "P50"), (p90, "P90"))):
         im = _long_section(ax, grid, v, f"{lab} of simulated NaCN over {len(reals)} realizations", vmin=0, vmax=5.6)
+        _colorbar(fig, ax, im, "NaCN (kg/t)")
         ax.set_xlabel("")
-    fig.colorbar(im, ax=axes[:3], shrink=0.6, label="NaCN (kg/t)")
-    im2 = _long_section(axes[3], grid, p90 - p10, "Uncertainty: P90 - P10 (dots = hard data)", vmin=0, vmax=4)
-    hd = setup.hard
-    axes[3].scatter(hd.x, hd.z, s=4, color=INK, lw=0)
-    axes[3].set_xlim(0, c.length)
-    axes[3].set_ylim(c.depth, 0)
-    fig.colorbar(im2, ax=axes[3], shrink=0.9, label="P90 - P10 (kg/t)")
+    im2 = _long_section(axes[3], grid, p90 - p10, "Uncertainty: P90 - P10 (white dots = hard data)",
+                        cmap=PROB_CMAP, vmin=0, vmax=4)
+    _colorbar(fig, axes[3], im2, "P90 - P10 (kg/t)")
+    for ax in axes:
+        _vein_outline(ax, setup, lw=0.6)
+    _hard_data_dots(axes[3], setup, size=8)
+    axes[3].set_xlabel("Along strike (m)")
     return _save(fig, path)

@@ -71,15 +71,18 @@ def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
     nodes, data_scores = setup.sgs_inputs.hard_nodes, setup.sgs_inputs.hard_scores
     data_values = setup.transform.back(data_scores)
     honour = float(np.max(np.abs(reals[:, nodes] - data_values[None, :])))
+    vein = setup.truth.vein                      # only nodes inside the vein are simulated
+    reals = reals[:, vein]
     ks = [ks_statistic(r, hd.nacn.to_numpy(), setup.decl.weights) for r in reals]
     scores = setup.transform.forward(reals)
     rng = np.random.default_rng(0)
-    sub = rng.choice(reals.shape[1], 1500, replace=False)
+    sub_v = rng.choice(reals.shape[1], 1500, replace=False)
+    sub = np.flatnonzero(vein)[sub_v]
     xy = setup.grid.xy[sub]
     ang = setup.cfg.variogram.major_angle_deg
     vg = []
     for r in scores[:n_variogram]:
-        lags, gam, cnt = experimental_variogram(xy, r[sub], ang, lag=15, n_lags=10)
+        lags, gam, cnt = experimental_variogram(xy, r[sub_v], ang, lag=15, n_lags=10)
         vg.append(gam)
     h = lags
     model = setup.vario.gamma_from_offsets(h * np.cos(np.deg2rad(ang)), h * np.sin(np.deg2rad(ang)))
@@ -91,11 +94,11 @@ def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
         "declustered_data_mean": float(setup.decl.declustered_mean),
         "naive_data_mean": float(setup.decl.naive_mean),
         "realization_mean_avg": float(reals.mean()),
-        "truth_mean": float(setup.truth.nacn.mean()),
+        "truth_mean": float(setup.truth.nacn[vein].mean()),
         "normal_score_mean_avg": float(scores.mean()),
         "normal_score_var_avg": float(scores.var(axis=1).mean()),
         "sulphide_fraction_avg": float((reals >= setup.cfg.mine.ore_type_threshold).mean()),
-        "sulphide_fraction_truth": float(setup.truth.is_sulphide.mean()),
+        "sulphide_fraction_truth": float(setup.truth.is_sulphide[vein].mean()),
         "variogram_lags_m": [round(float(x), 1) for x in h],
         "variogram_model": [round(float(x), 3) for x in model],
         "variogram_realizations_mean": [round(float(x), 3) for x in np.nanmean(vg, axis=0)],
