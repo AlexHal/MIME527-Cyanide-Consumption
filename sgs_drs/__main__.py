@@ -4,6 +4,7 @@
     python -m sgs_drs full                 # 100 realizations (cfg.sgs.n_realizations), cached after the first run
     python -m sgs_drs full -n 20           # any other number of realizations
     python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
+    python -m sgs_drs optimize             # Bayesian optimisation of Y/X per stage (20 realizations)
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
 SGS realizations are cached in output/ and reused by later runs.
@@ -108,6 +109,32 @@ def run_single(cfg: ProjectConfig, realization: int, yx: float, out: Path) -> No
     print(f"\nTrace plot: {path.resolve()}")
 
 
+def run_optimize(cfg: ProjectConfig, n_real: int, out: Path) -> None:
+    """Bayesian optimisation of Y/X for each stage at the base stockpile targets."""
+    from .optimize import OptimizerSettings, optimize_trigger, save_results
+
+    out.mkdir(parents=True, exist_ok=True)
+    setup = build_setup(cfg)
+    reals = run_sgs(cfg, n_real)
+    parcels = [parcels_for(setup, r.astype(float)) for r in reals]
+    settings = OptimizerSettings(n_realizations=n_real)
+    results = []
+    for stage in (1, 2):
+        print(f"Optimising Y/X for stage {stage} on {n_real} realizations...")
+        results.append(optimize_trigger(cfg, parcels, stage, settings))
+    save_results(results, out)
+    plots.plot_optimization(results, out / "21_optimization.png")
+    for r in results:
+        b = r["best"]
+        print(f"Stage {r['stage']}: best Y/X = {b['y_over_x']:.1%}, throughput {b['throughput_tpd']:.0f} t/d, "
+              f"P(campaign stockout) {b['p_campaign_ore2_stockout']:.1%}, stockout days {b['ore2_stockout_days']:.1f}")
+    if n_real >= 20:
+        import shutil
+        Path("results/figures").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(out / "21_optimization.png", Path("results/figures/21_optimization.png"))
+        shutil.copy2(out / "optimization_samples.csv", Path("results/optimization_samples.csv"))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m sgs_drs", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -115,10 +142,12 @@ def main() -> None:
     sub.add_parser("demo", help="small run: 3 realizations")
     f = sub.add_parser("full", help="full run")
     f.add_argument("-n", "--realizations", type=int, default=None)
+    o = sub.add_parser("optimize", help="Bayesian optimisation of Y/X per stage (reused from Mining-Project)")
+    o.add_argument("-n", "--realizations", type=int, default=20)
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
-    for p in (f, sub.choices["demo"], s):
+    for p in (f, sub.choices["demo"], s, o):
         p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
     args = ap.parse_args()
 
@@ -127,6 +156,8 @@ def main() -> None:
     out = Path(cfg.output_dir) / args.cmd
     if args.cmd == "demo":
         run_all(cfg, 3, out)
+    elif args.cmd == "optimize":
+        run_optimize(cfg, args.realizations, out)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)

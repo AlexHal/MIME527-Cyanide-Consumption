@@ -1007,3 +1007,39 @@ def save_mining_project_plots(trace: list, folder: Path) -> None:
     times, configs, total, ore1, ore2 = trace_to_series(trace)
     _save(plot_modes(times, configs), folder / "12b_modes_plot.png")
     _save(plot_ore_levels(times, total, ore1, ore2), folder / "12c_ore_level_plot.png")
+
+
+def plot_optimization(results: list, path: Path) -> Path:
+    """Bayesian optimisation of Y/X per stage: samples, GP surrogate and the stockout-risk constraint."""
+    from .optimize import surrogate_curve
+
+    fig, axes = plt.subplots(2, len(results), figsize=(5.5 * len(results), 7), sharex=True,
+                             gridspec_kw={"hspace": 0.25})
+    axes = np.atleast_2d(axes).reshape(2, len(results))
+    for j, r in enumerate(results):
+        s = r["settings"]
+        smp = pd.DataFrame(r["samples"])
+        grid, mean, std = surrogate_curve(r)
+        ax = axes[0, j]
+        ax.fill_between(grid * 100, mean - 2 * std, mean + 2 * std, color=SERIES[0], alpha=0.15, lw=0,
+                        label="GP surrogate ± 2 sd")
+        ax.plot(grid * 100, mean, color=SERIES[0], label="GP surrogate mean")
+        ax.scatter(smp.y_over_x * 100, smp.objective, color=INK, s=18, zorder=3, label="DRS evaluations")
+        b = r["best"]
+        ax.scatter([b["y_over_x"] * 100], [b["objective"]], color=SERIES[1], s=70, zorder=4,
+                   label=f"best: Y/X = {b['y_over_x']:.0%}")
+        ax.set_title(f"({'ab'[j]}) Stage {r['stage']}: objective (lower is better)", loc="left")
+        ax.set_ylabel("-throughput + risk penalty (t/d)")
+        ax.legend(loc="upper right", fontsize=7)
+        ax = axes[1, j]
+        ax.scatter(smp.y_over_x * 100, smp.p_campaign_ore2_stockout, color=INK, s=18, zorder=3)
+        ax.axhline(s.tolerated_stockout_risk, color=SERIES[1], ls="--", lw=1)
+        ax.annotate(f"tolerated risk {s.tolerated_stockout_risk:.0%}", (100, s.tolerated_stockout_risk),
+                    xytext=(-4, 4), textcoords="offset points", ha="right", color=SERIES[1], fontsize=8)
+        ax.set_title(f"({'cd'[j]}) Stage {r['stage']}: campaigns with an Ore 2 stockout", loc="left")
+        ax.set_ylabel("Share of campaigns")
+        ax.set_xlabel("Trigger Y/X (%)")
+    fig.suptitle("Bayesian optimisation of the recuperative trigger (method reused from Mining-Project, "
+                 f"{results[0]['settings'].n_realizations} SGS realizations per evaluation)", x=0.01, ha="left",
+                 fontsize=10)
+    return _save(fig, path)
