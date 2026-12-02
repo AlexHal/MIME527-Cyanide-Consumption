@@ -1,0 +1,45 @@
+"""Tests for the code reused from Mining-Project (threshold rule, statistics, optimiser)."""
+
+import numpy as np
+import pytest
+
+from sgs_drs.drs.thresholds import StateVariable, characterize_next_threshold
+from sgs_drs.kpi import safe_div
+from sgs_drs.optimize import expected_improvement, gp_posterior_predictive, normal_cdf
+
+
+def test_threshold_picks_earliest_crossing_and_direction():
+    variables = [
+        StateVariable("timer", 3.0, 1.0, upper=10.0),          # 7 days to go
+        StateVariable("pile", 500.0, -100.0, lower=0.0),       # 5 days to empty
+        StateVariable("idle", 1.0, 0.0, lower=0.0, upper=5.0),  # zero rate: never crosses
+    ]
+    dt, name, direction = characterize_next_threshold(variables)
+    assert (dt, name, direction) == (pytest.approx(5.0), "pile", -1)
+
+
+def test_threshold_ties_go_to_first_listed():
+    variables = [StateVariable("a", 0.0, 1.0, upper=2.0), StateVariable("b", 0.0, 2.0, upper=4.0)]
+    assert characterize_next_threshold(variables)[1] == "a"
+
+
+def test_safe_div():
+    assert safe_div(1.0, 0.0) == 0.0
+    assert safe_div(6.0, 3.0) == 2.0
+
+
+def test_gp_interpolates_training_points():
+    x = [0.0, 0.3, 0.7, 1.0]
+    y = [5.0, 1.0, 2.0, 4.0]
+    for xi, yi in zip(x, y):
+        mean, std = gp_posterior_predictive(x, y, xi, length_scale=0.2, noise=1e-8)
+        assert mean == pytest.approx(yi, abs=1e-3)
+        assert std < 1e-2
+    _, std_far = gp_posterior_predictive(x, y, 0.5, length_scale=0.05, noise=1e-8)
+    assert std_far > 0.5
+
+
+def test_expected_improvement_is_nonnegative_and_rewards_uncertainty():
+    assert expected_improvement(10.0, 0.0, best_y=5.0) == 0.0
+    assert expected_improvement(5.0, 2.0, best_y=5.0) > expected_improvement(5.0, 0.5, best_y=5.0) > 0
+    assert normal_cdf(0.0) == pytest.approx(0.5)
