@@ -11,15 +11,51 @@ pip install -r requirements.txt
 python -m sgs_drs demo            # 4 realizations, full policy sweep, a few minutes on first run
 python -m sgs_drs full            # 100 realizations, about 30 min for the SGS the first time (then cached)
 python -m sgs_drs single --yx 0.75   # one realization and one policy; prints every KPI
-python -m pytest tests            # 25 tests
+python -m pytest tests            # 31 tests
 ```
 
 Outputs are written to `output/<command>/`:
-- `figures/`: hard data map, declustering, histograms, variograms, realizations, histogram reproduction, feed profile, KPIs vs. policy, trade-off, costs, mode shares, stockpile trace
+- `figures/`:
+  - geostatistics: hard data map, declustering, histograms, variograms, SGS maps (`05_sgs_maps.png`), truth vs. realizations, histogram reproduction, P10/P50/P90 uncertainty (`16_sgs_uncertainty.png`)
+  - grades and mine plan: grade model (`14_grade_model.png`), grade–tonnage curve, feed profile
+  - DRS results: KPIs vs. policy, trade-off, costs, mode shares, stockpile trace, convergence
 - `kpi_runs.csv`: one row per realization × policy × stage
 - `policy_summary.csv` / `.md`: Ref04 Table 6-7 style summary with P10/P50/P90
 - `nacn_savings.csv` / `.md`: Ref04 Table 8 style comparison of Y/X = 0 against Y/X = 75%
 - `validation.json`: checks that realizations honour the hard data, histogram and variogram
+
+## Where each brief requirement is implemented
+
+Line numbers are current as of this README. All paths are inside `sgs_drs/`.
+
+### 1. Two-dimensional SGS integrated into a DRS
+
+| Requirement | Where |
+|---|---|
+| **2D SGS**, panel by panel on the vein long section | [`sgs.py`](sgs_drs/sgs.py): `simulate_realization` ([L115](sgs_drs/sgs.py#L115)) loops over panels; `simulate_panel` ([L72](sgs_drs/sgs.py#L72)) does one panel. Grid and panels: [`grid.py`](sgs_drs/grid.py) |
+| **Integration into the DRS** (SGS → parcels → DRS, one-way as in Ref04 Fig. 12) | [`pipeline.py`](sgs_drs/pipeline.py): `run_sgs` ([L101](sgs_drs/pipeline.py#L101)) simulates and caches; `parcels_for` ([L131](sgs_drs/pipeline.py#L131)) converts a realization into parcels via [`mine_plan.py`](sgs_drs/mine_plan.py) `build_mining_sequence` ([L82](sgs_drs/mine_plan.py#L82)) and `build_parcels` ([L148](sgs_drs/mine_plan.py#L148)); `run_experiment` ([L179](sgs_drs/pipeline.py#L179)) runs the DRS on every realization. The DRS loads parcels in [`drs/engine.py`](sgs_drs/drs/engine.py) `_load_parcel` ([L148](sgs_drs/drs/engine.py#L148)), and the parcel's Ore 1 share sets the stockpile inflow rates in `_rates` ([L186](sgs_drs/drs/engine.py#L186)) |
+| **Fisher-Yates shuffling** | [`random_utils.py`](sgs_drs/random_utils.py) `fisher_yates_shuffle` ([L17](sgs_drs/random_utils.py#L17)), hand-written Durstenfeld version. Used in [`sgs.py`](sgs_drs/sgs.py) for the random path through each panel, the random panel order, and the border-node subset |
+| **Simple Kriging** | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK.next_estimate` ([L128](sgs_drs/kriging.py#L128)): SK mean and variance at the next node; SK equations in the module docstring. The SK mean (0 in normal scores = the declustered mean) and the neighbourhood (150 m search radius, up to 64 hard data, 12 m border strip) are in `SGSConfig` ([config.py L195](sgs_drs/config.py#L195)) and applied in `simulate_panel`. Reference direct solver: `simple_kriging` ([L85](sgs_drs/kriging.py#L85)) |
+| **Spherical variogram with nugget** | [`variogram.py`](sgs_drs/variogram.py) `VariogramModel` ([L38](sgs_drs/variogram.py#L38)) and `_spherical` ([L33](sgs_drs/variogram.py#L33)): nugget + 2 anisotropic spherical structures. Parameters from Ref04 Table 3 in `VariogramConfig` ([config.py L172](sgs_drs/config.py#L172)). Exact covariance lookup for grid nodes: `NodeCovarianceTable` ([L74](sgs_drs/variogram.py#L74)) |
+| **Sequentially expanding Cholesky factors** | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK._append` ([L134](sgs_drs/kriging.py#L134)): appends one row to L per simulated node, never refactorising; derivation in the module docstring. Row-by-row reference: `cholesky_by_row_appending` ([L68](sgs_drs/kriging.py#L68)). Checked in [`tests/test_geostats.py`](tests/test_geostats.py) (`test_expanding_factor_equals_full_cholesky`, `test_expanding_sk_matches_direct_sk`) |
+
+### 2. Fictitious hard data, declustering and variogram
+
+| Requirement | Where |
+|---|---|
+| **Fictitious sample points** from a random number generation scheme | [`synthetic_geology.py`](sgs_drs/synthetic_geology.py) `build_true_orebody` ([L122](sgs_drs/synthetic_geology.py#L122)) builds the seeded synthetic vein; [`hard_data.py`](sgs_drs/hard_data.py) `generate_hard_data` ([L60](sgs_drs/hard_data.py#L60)) samples it with three campaigns (exploration, infill, drift). Seeding: [`random_utils.py`](sgs_drs/random_utils.py) `make_rng` ([L8](sgs_drs/random_utils.py#L8)). Settings: `HardDataConfig` ([config.py L121](sgs_drs/config.py#L121)). Output: `output/<run>/hard_data.csv`, figure `01_hard_data.png` |
+| **Cell-weighted declustering** | [`declustering.py`](sgs_drs/declustering.py) `cell_weights` ([L22](sgs_drs/declustering.py#L22)) and `decluster` ([L50](sgs_drs/declustering.py#L50)): scans cell sizes and origin offsets and picks the minimum weighted mean. The weights feed the normal-score transform in [`normal_score.py`](sgs_drs/normal_score.py) `NormalScoreTransform` ([L18](sgs_drs/normal_score.py#L18)). Settings: `DeclusterConfig` ([config.py L147](sgs_drs/config.py#L147)). Figures `02_declustering.png`, `03_histograms.png` |
+| **Spherical variogram with nugget** (checked against the data) | Model as in section 1. Experimental variograms of the normal-score data: [`variogram.py`](sgs_drs/variogram.py) `experimental_variogram` ([L94](sgs_drs/variogram.py#L94)), figure `04_variograms.png`. Reproduction by the realizations: [`report.py`](sgs_drs/report.py) `sgs_validation`, in `validation.json` |
+
+### 3. Dynamic stockpile variables and the recuperative mode
+
+| Requirement | Where |
+|---|---|
+| **Two ore stockpile levels** as DRS state variables | [`drs/engine.py`](sgs_drs/drs/engine.py) `MiningSystemDRS` ([L90](sgs_drs/drs/engine.py#L90)): `self.piles[0]` is Ore 1 (high NaCN) and `self.piles[1]` is Ore 2 (low NaCN, critical). Rates: `Rates.pile_rate` ([L54](sgs_drs/drs/engine.py#L54)); linear advance between events: `_advance` ([L238](sgs_drs/drs/engine.py#L238)); next threshold crossing: `_next_event` ([L212](sgs_drs/drs/engine.py#L212)) |
+| **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total pile stays at the target X while the Ore 1/Ore 2 split follows the SGS parcels (`_rates`, [L186](sgs_drs/drs/engine.py#L186)). Mine surges and the pad capacity (2X) handle the unlikely stockout (`_handle`, [L335](sgs_drs/drs/engine.py#L335)) |
+| **Control of the feed blend** | Each plant configuration fixes the blend and throughput (Ref04 Tables 4–5): `OperatingConfiguration` and `default_stage1` / `default_stage2` in [`config.py`](sgs_drs/config.py); applied in `_rates` |
+| **Critical ore below a policy threshold triggers the recuperative mode** | `_policy_says_recuperative` ([L311](sgs_drs/drs/engine.py#L311)), called at every shutdown by `_start_campaign` ([L320](sgs_drs/drs/engine.py#L320)): if Ore 2 ≤ Y, the next campaign runs the recuperative config (B or D). Y and X per stage: `StageConfig` ([config.py L254](sgs_drs/config.py#L254)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` ([L135](sgs_drs/pipeline.py#L135)) |
+| **Stockout-related KPIs** | [`kpi.py`](sgs_drs/kpi.py) `stage_kpis` ([L42](sgs_drs/kpi.py#L42)): tonnage excavated and processed, throughput, NaCN, time in each mode, stockout days and events, share of campaigns with a stockout, recovery and throughput losses. Risk profiles across realizations: [`report.py`](sgs_drs/report.py) `policy_summary` |
 
 ## Pipeline
 
@@ -43,7 +79,7 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 | Module | What it does |
 |---|---|
 | `config.py` | All parameters, with sources |
-| `grid.py` | 1600 m × 768 m vein long section, 4 m nodes, 32 panels of 2,400 nodes, 48 levels of 16 m |
+| `grid.py` | 2000 m × 960 m long section, 4 m nodes, 50 panels of 2,400 nodes, 60 levels of 16 m; the vein is a lens inside it |
 | `synthetic_geology.py` | The fictitious "truth" (see "Synthetic orebody" below) |
 | `hard_data.py` | 300 samples: exploration grid, infill over the worst zone, and drift channel samples that favour sulphide (preferential, so declustering matters) |
 | `declustering.py` | Cell declustering over many cell sizes and origin offsets; picks the minimum weighted mean |
@@ -62,15 +98,17 @@ synthetic orebody ─► fictitious hard data (300 samples) ─► cell decluste
 
 The hard data are fictitious, as the brief allows. They are sampled from a synthetic narrow vein built to resemble El Peñón (see figures 14 and 15):
 
-- **NaCN zoning (Ref04 Fig. 3).** A wavy paleo water table, offset by four faults, separates three zones:
+- **Vein outline.** In long section the vein is a ragged lens about 1,700 m along strike and 900 m down dip, inside the model rectangle. Only nodes inside the outline are sampled, simulated and mined; drifts end at the vein tips.
+- **NaCN zoning (Ref04 Fig. 3).** A wavy paleo water table at about 340 m depth, offset by four faults, separates three zones:
   - an oxide zone above it, about 10% high-NaCN ground
   - a 50 m supergene band just below it (cyanicidal chalcocite/covellite), about 82% high-NaCN
   - a deeper primary sulphide zone, about 49% high-NaCN, because chalcopyrite is not cyanicidal while bornite strands and rhodochrosite are
 
   Zone boundaries are sharp, and high- and low-NaCN strands alternate over about 12 m (median) along a drift.
 - **Gold.** It sits in ore shoots plunging 60° in the vein plane, plus short-scale structure and a nugget: mean 4.3 g/t, coefficient of variation 1.3. Au and Ag are deterministic, the same in every realization (Ref04).
-- **Vein width.** It pinches and swells (mean 2.0 m, P10–P90 1.2–2.9 m). Stopes are mined at least 1.2 m wide and drifts at 4 m, so thin vein and drifts are diluted with wall rock.
-- **Result.** About 41% of stope blocks and about two thirds of drift blocks fall below the 2.8 g/t AuEq cutoff. The plan yields about 3.6 Mt of ore at about 6 g/t Au and 134 g/t Ag.
+- **Vein width.** It pinches and swells (mean about 1.8 m) and thins toward the edges of the lens. Stopes are mined at least 1.2 m wide and drifts at 4 m, so thin vein and drifts are diluted with wall rock.
+- **Result.** About 44% of stope blocks and most drift blocks fall below the 2.8 g/t AuEq cutoff. The plan yields about 3.4 Mt of ore, enough for the 1,500-day horizon. Stage 1 feed is about 32% Ore 1 and Stage 2 about 45%.
+- **Samples.** Of the 300 samples, 97 are exploration intercepts (holes that miss the vein give none), 72 are infill holes over the highest-NaCN zone, and 131 are drift channel samples on the levels around the oxide/sulphide transition. The naive mean is 2.28 kg/t and the declustered mean 2.22 kg/t, equal to the true mean.
 
 The random fields use an exponential covariance (spectral method), so the textures are rough rather than smooth.
 
