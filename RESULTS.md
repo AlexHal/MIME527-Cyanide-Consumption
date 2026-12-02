@@ -168,8 +168,8 @@ Suggested numbering and captions. Files are in `results/figures/`.
 | 18 | `17_drillholes_3d.png` | Vein and drillholes in 3D, coloured by SGS realization 0 |
 | 19 | `18_cross_section.png` | Cross-section across the vein with drillholes and the paleo water table |
 | 20 | `19_sgs_views.png` | One SGS realization seen as a long section, cross-sections and level plans |
-| 22 | `21_optimization.png` | Bayesian optimisation of the recuperative trigger Y/X per stage (GP surrogate and stockout risk) |
 | 21 | `20_mining_progress.png` | How the DRS mines the vein: day each block was mined, progress snapshots, and the order of excavation within a level |
+| 22 | `21_optimization.png` | Bayesian optimisation of the recuperative trigger Y/X per stage (GP surrogate and stockout risk) |
 | – | `05b_truth_vs_realizations.png` | Synthetic truth vs. realizations (optional, appendix) |
 
 ## 9. Suggested report outline (5–10 pages)
