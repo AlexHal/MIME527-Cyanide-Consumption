@@ -25,8 +25,10 @@ class GridConfig:
     """
 
     node_spacing: float = 4.0          # m  (Ref04: 4 m re-block)
-    nx: int = 400                      # nodes along strike -> 1600 m
-    nz: int = 192                      # nodes down dip     -> 768 m (48 levels of 16 m)
+    nx: int = 500                      # nodes along strike -> 2000 m model extent
+    nz: int = 240                      # nodes down dip     -> 960 m (60 levels of 16 m)
+    # The vein itself is a lens inside this rectangle (SyntheticGeologyConfig.vein_*);
+    # nodes outside it are not simulated or mined.
     panel_nx: int = 50                 # nodes per panel along strike
     panel_nz: int = 48                 # nodes per panel down dip -> 2400 nodes / panel
     level_spacing: float = 16.0        # m  (El Penon NI 43-101: 16 m levels; Ref04 stope height)
@@ -59,8 +61,16 @@ class SyntheticGeologyConfig:
     """
 
     seed: int = 20261201
+    # Vein outline in the long section: a ragged lens (superellipse) that tapers at its tips
+    vein_center_x: float = 1000.0                # m
+    vein_center_z: float = 490.0                 # m
+    vein_half_length: float = 860.0              # m along strike
+    vein_half_height: float = 450.0              # m down dip
+    vein_shape_exponent: float = 2.5             # 2 = ellipse, larger = boxier
+    vein_outline_roughness: float = 0.07         # relative amplitude of the ragged edge
+    vein_taper_fraction: float = 0.15            # width thins to zero over this last share of the lens
     # Paleo water table: mean depth, undulation and fault throws
-    water_table_depth: float = 170.0             # m below the top of the model
+    water_table_depth: float = 340.0             # m below the top of the model
     water_table_wave_amplitude: float = 20.0     # m
     water_table_wave_length: float = 520.0       # m
     faults: Tuple[Tuple[float, float], ...] = ((300.0, 45.0), (700.0, -40.0), (1120.0, 50.0), (1420.0, -30.0))
@@ -99,7 +109,7 @@ class SyntheticGeologyConfig:
     # Vein true width: pinches and swells around the mean (lognormal, correlated)
     width_mean: float = 2.0                      # m (xlsx baseline)
     width_log_sd: float = 0.35
-    width_min: float = 0.5                       # m, the vein can pinch below the mining width
+    width_min: float = 0.2                       # m, the vein can pinch below the mining width
     width_max: float = 4.0                       # m
     width_correlation_range: float = 40.0        # m
 
@@ -125,7 +135,7 @@ class HardDataConfig:
     n_exploration: int = 95
     n_infill: int = 70
     # The rest are drift (workface) samples
-    drift_levels: Tuple[int, ...] = (4, 6, 9, 13)  # level indices with sampled drifts
+    drift_levels: Tuple[int, ...] = (8, 13, 17, 21)  # developed levels around the transition
     preferential_sulphide_weight: float = 3.0  # drift samples are 3x likelier in sulphide ground
     measurement_noise_sd: float = 0.10         # kg/t, roll-test repeatability
 
@@ -213,7 +223,7 @@ class MineConfig:
     ag_to_aueq_divisor: float = 60.0
     ore_type_threshold: float = 2.4    # kg/t NaCN: >= threshold is Ore 1 (sulphide) (xlsx)
     stope_length_nodes: int = 5        # 20 m stope slices along strike
-    access_x: float = 800.0            # m, ramp access at mid-strike
+    access_x: float = 1000.0           # m, ramp access at mid-strike (vein centre)
     parcel_target_tonnes: float = 2000.0
 
 

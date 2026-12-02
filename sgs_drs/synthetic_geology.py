@@ -11,6 +11,8 @@ NaCN zoning (after Ref04 Fig. 3), three zones split by a wavy, fault-offset pale
 Zone boundaries are sharp and step across faults. Inside each zone a correlated latent
 field decides which patches are high-NaCN, so each zone keeps strands of the other type.
 
+The vein is a ragged lens inside the model rectangle; it tapers toward its edges.
+
 Au sits in plunging ore shoots separated by low-grade vein, with a strong short-scale
 (nugget) component typical of narrow-vein gold. The vein width pinches and swells.
 
@@ -58,6 +60,27 @@ def gaussian_random_field(grid: Grid, rng: np.random.Generator, correlation_rang
     return field.ravel()
 
 
+def vein_outline(grid: Grid, cfg: SyntheticGeologyConfig, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Where the vein exists in the long section, and how far each node is from its edge.
+
+    The outline is a superellipse |dx/a|^p + |dz/b|^p = r(theta)^p whose radius r(theta)
+    is roughened with a random Fourier series, giving a ragged lens like a real vein's
+    long section. Returns (inside mask, relative distance to the edge, 0 at the edge and
+    growing inward).
+    """
+    dx = (grid.x - cfg.vein_center_x) / cfg.vein_half_length
+    dz = (grid.z - cfg.vein_center_z) / cfg.vein_half_height
+    p = cfg.vein_shape_exponent
+    rho = (np.abs(dx) ** p + np.abs(dz) ** p) ** (1.0 / p)
+    theta = np.arctan2(dz, dx)
+    r = np.ones_like(theta)
+    for k in range(2, 13):
+        amp = cfg.vein_outline_roughness * rng.uniform(0.3, 1.0) / np.sqrt(k - 1)
+        r = r + amp * np.cos(k * theta + rng.uniform(0, 2 * np.pi))
+    edge_distance = (r - rho) / r
+    return edge_distance > 0, edge_distance
+
+
 def water_table_depth(x: np.ndarray, cfg: SyntheticGeologyConfig) -> np.ndarray:
     """Depth of the paleo water table at strike position x: wave plus cumulative fault throw."""
     x = np.asarray(x, float)
@@ -86,7 +109,8 @@ class TrueOrebody:
     nacn: np.ndarray          # kg/t
     au: np.ndarray            # g/t, undiluted
     ag: np.ndarray            # g/t, undiluted
-    width: np.ndarray         # m, true vein width
+    width: np.ndarray         # m, true vein width (0 outside the vein)
+    vein: np.ndarray          # bool, node lies inside the vein outline
     zone: np.ndarray          # 0 oxide, 1 supergene, 2 primary
     sulphide_probability: np.ndarray
 
@@ -98,6 +122,7 @@ def _clipped(mean: float, sd: float, lo: float, hi: float, w: np.ndarray) -> np.
 def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig) -> TrueOrebody:
     """Generate the synthetic orebody (same seed gives the same orebody)."""
     rng = make_rng(cfg.seed, 1)
+    vein, edge = vein_outline(grid, cfg, make_rng(cfg.seed, 3))
 
     # --- NaCN facies: zone probability, then a latent field picks the high-NaCN patches
     p_high = high_nacn_probability(grid.x, grid.z, cfg)
@@ -130,6 +155,9 @@ def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig) -> TrueOrebody:
     g_w = gaussian_random_field(grid, rng, cfg.width_correlation_range)
     width = np.clip(cfg.width_mean * np.exp(cfg.width_log_sd * g_w - cfg.width_log_sd ** 2 / 2),
                     cfg.width_min, cfg.width_max)
+    # The vein thins out toward its tips (narrow veins taper rather than stop abruptly)
+    taper = np.clip(edge / cfg.vein_taper_fraction, 0.0, 1.0) ** 0.5
+    width = np.where(vein, np.maximum(width * taper, cfg.width_min), 0.0)
 
-    return TrueOrebody(is_sulphide=is_high, nacn=nacn, au=au, ag=ag, width=width, zone=zone,
+    return TrueOrebody(is_sulphide=is_high, nacn=nacn, au=au, ag=ag, width=width, vein=vein, zone=zone,
                        sulphide_probability=p_high)
