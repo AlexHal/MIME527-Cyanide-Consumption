@@ -177,6 +177,7 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 | `10_costs.png` | NaCN cost, metal lost to recovery and revenue deferred, vs. Y/X. |
 | `11_mode_shares.png` | Share of time in each mode, vs. Y/X. |
 | `12_trace.png` | Stockpile levels and operating mode over 1,500 days for one realization. |
+| `20_mining_progress.png` | How the DRS mines the vein in one run. (a) The day each block was mined: levels go from the top down, grey blocks are left in place, and the bottom is not reached in 1,500 days. (b–e) Snapshots at days 180, 540, 900 and 1,260 showing the ore mined so far, coloured Ore 1 / Ore 2. (f) The order inside one level: the drift is driven out from the ramp, then the stopes retreat back toward it. |
 | `13_convergence.png` | Running mean and 95% confidence interval vs. number of realizations. |
 
 ---

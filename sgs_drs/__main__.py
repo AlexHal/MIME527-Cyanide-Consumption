@@ -84,6 +84,8 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     policy = next(p for p in policy_grid(cfg) if p["x_level"] == 1 and np.isclose(p["y_over_x"], 0.75))
     result, _ = run_policy(setup, parcels_for(setup, reals[0].astype(float)), policy, record_trace=True)
     plots.plot_trace(result.trace, cfg.drs.stage2_start_day, fig / "12_trace.png")
+    plots.plot_mining_progress(setup, reals[0], result.parcel_start, fig / "20_mining_progress.png",
+                               stage2_day=cfg.drs.stage2_start_day)
 
     base = summ[np.isclose(summ.y_over_x, 0.75) & summ.x.isin([cfg.drs.stage1.target_stock, cfg.drs.stage2.target_stock])]
     print("\nBase targets, Y/X = 75%:")

@@ -166,6 +166,7 @@ Suggested numbering and captions. Files are in `results/figures/`.
 | 18 | `17_drillholes_3d.png` | Vein and drillholes in 3D, coloured by SGS realization 0 |
 | 19 | `18_cross_section.png` | Cross-section across the vein with drillholes and the paleo water table |
 | 20 | `19_sgs_views.png` | One SGS realization seen as a long section, cross-sections and level plans |
+| 21 | `20_mining_progress.png` | How the DRS mines the vein: day each block was mined, progress snapshots, and the order of excavation within a level |
 | – | `05b_truth_vs_realizations.png` | Synthetic truth vs. realizations (optional, appendix) |
 
 ## 9. Suggested report outline (5–10 pages)
@@ -173,7 +174,7 @@ Suggested numbering and captions. Files are in `results/figures/`.
 1. **Project context**: a brownfield El Peñón-like narrow-vein mine entering its supergene and primary sulphide zones; a pre-feasibility study of stockpile and plant configuration design. Why 2D and a fixed sequence are justified (narrow vein, bench-and-fill). Negative outcome: Ore 2 stockout, giving cyanide spikes, impurities and lost Ag recovery (Ref04).
 2. **Data**: fictitious samples, declustering, normal scores and variogram (Figures 1–4, sections 1–2).
 3. **SGS**: Simple Kriging with zone means, Fisher-Yates path, expanding Cholesky; validation (Figures 5–6, 17–20, section 2).
-4. **Mine plan and DRS**: sequence, parcels, stockpiles, configurations A–D, (X, Y) policy, contingency and surge (Figures 7, 13, 15–16; README).
+4. **Mine plan and DRS**: sequence, parcels, stockpiles, configurations A–D, (X, Y) policy, contingency and surge (Figures 7, 13, 15–16, 21; README).
 5. **Results**: tables in section 4; Figures 8–12, 14.
 6. **Design decision**: findings and suggested policy (section 5).
 7. **Assumptions, limitations and comparison with Ref04** (sections 6–7).

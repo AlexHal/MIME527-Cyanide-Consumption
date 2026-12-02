@@ -774,3 +774,129 @@ def plot_sgs_views(setup, values: np.ndarray, path: Path, label: str = "SGS real
     fig.suptitle("One SGS realization of NaCN consumption seen from three directions (white dots = hard data)",
                  x=0.01, ha="left", fontsize=11)
     return _save(fig, path)
+
+
+# --------------------------------------------------------------------- how the DRS mines the vein
+def _block_days(setup, parcel_start: np.ndarray) -> np.ndarray:
+    """Day each grid node was excavated in one DRS run (NaN = not mined in the horizon or never)."""
+    seq = setup.sequence
+    ore_pos = np.flatnonzero(seq.is_ore)
+    day_seq = np.full(len(seq.nodes), np.nan)
+    day_seq[ore_pos] = parcel_start[seq.parcel_id[ore_pos]]
+    waste_pos = np.flatnonzero(~seq.is_ore)                     # waste drift: dug with the next ore parcel
+    nxt = np.minimum(np.searchsorted(ore_pos, waste_pos), len(ore_pos) - 1)
+    day_seq[waste_pos] = day_seq[ore_pos[nxt]]
+    days = np.full(setup.grid.n_nodes, np.nan)
+    days[seq.nodes] = day_seq
+    return days
+
+
+def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path: Path,
+                         snapshot_days=(180, 540, 900, 1260), stage2_day: float = 780.0) -> Path:
+    """How the DRS mines the vein: day mined, progress snapshots, and the order within a level."""
+    from matplotlib.colors import ListedColormap
+
+    grid, cfg = setup.grid, setup.cfg
+    c = grid.cfg
+    seq, vein = setup.sequence, setup.truth.vein
+    days = _block_days(setup, parcel_start)
+    in_plan = np.zeros(grid.n_nodes, bool)
+    in_plan[seq.nodes] = True
+    left_in_place = vein & ~in_plan
+    is_ore_node = np.zeros(grid.n_nodes, bool)
+    is_ore_node[seq.nodes[seq.is_ore]] = True
+    node_tonnes = np.zeros(grid.n_nodes)
+    node_tonnes[seq.nodes] = seq.tonnes
+    ore1 = nacn >= cfg.mine.ore_type_threshold
+    extent = (0, c.length, c.depth, 0)
+    xs = (np.arange(c.nx) + 0.5) * c.node_spacing
+    zs = (np.arange(c.nz) + 0.5) * c.node_spacing
+    grey = ListedColormap(["#d4d4d4"])
+    white = ListedColormap(["#ffffff"])
+    time_cmap = plt.get_cmap("viridis").copy()
+    time_cmap.set_bad((0, 0, 0, 0))
+
+    fig = plt.figure(figsize=(13, 17))
+    gs = fig.add_gridspec(4, 2, height_ratios=[1.15, 0.85, 0.85, 0.7], hspace=0.3, wspace=0.12, top=0.95)
+
+    # (a) day each block was mined
+    ax = fig.add_subplot(gs[0, :])
+    ax.imshow(grid.to_image(np.where(vein, 1.0, np.nan)), extent=extent, cmap=white, interpolation="nearest")
+    ax.imshow(grid.to_image(np.where(left_in_place, 1.0, np.nan)), extent=extent, cmap=grey, interpolation="nearest")
+    im = ax.imshow(grid.to_image(days), extent=extent, cmap=time_cmap, vmin=0, vmax=cfg.drs.horizon_days,
+                   interpolation="nearest")
+    _vein_outline(ax, setup)
+    # Depth reached by the end of Stage 1: the deepest block already mined on day 780
+    z_stage = float(np.nanmax(np.where(np.nan_to_num(days, nan=1e9) <= stage2_day, grid.z, np.nan)))
+    ax.axhline(z_stage, color="white", lw=2.6)
+    ax.axhline(z_stage, color=SERIES[1], lw=1.4)
+    ax.annotate("end of Stage 1 (day 780)", (c.length, z_stage), xytext=(-4, -4), textcoords="offset points",
+                ha="right", va="top", color=SERIES[1], fontsize=8, fontweight="bold",
+                bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
+    ax.axvline(cfg.mine.access_x, color=INK, lw=1, ls="--")
+    ax.annotate("ramp access", (cfg.mine.access_x, 0), xytext=(4, -12), textcoords="offset points", color=INK,
+                fontsize=8)
+    ax.set_title("(a) Day each block was mined in one DRS run. Light grey = below cutoff, left in place; "
+                 "white = not reached in 1,500 days.\nLevels are mined from the top down; the orange line marks "
+                 "how deep mining had reached when Stage 2 began.", loc="left", fontsize=9)
+    ax.set_xlabel("Along strike (m)")
+    ax.set_ylabel("Depth (m)")
+    ax.grid(False)
+    _colorbar(fig, ax, im, "Day mined")
+
+    # (b-e) snapshots: what has come out of the mine so far
+    cmap_s = ListedColormap(["#eeeeee", SERIES[0], SERIES[1], "#7a7a7a"])
+    cmap_s.set_bad(OUTSIDE)
+    for n, d in enumerate(snapshot_days):
+        ax = fig.add_subplot(gs[1 + n // 2, n % 2])
+        mined = np.nan_to_num(days, nan=1e9) <= d
+        cat = np.where(mined, np.where(is_ore_node, np.where(ore1, 2, 1), 3), 0).astype(float)
+        cat[~vein] = np.nan
+        ax.imshow(grid.to_image(cat), extent=extent, cmap=cmap_s, vmin=-0.5, vmax=3.5, interpolation="nearest")
+        _vein_outline(ax, setup, lw=1.0)
+        t_ore = node_tonnes[mined & is_ore_node].sum() / 1e6
+        stage = 1 if d < stage2_day else 2
+        ax.set_title(f"({'bcde'[n]}) Day {d} (Stage {stage}): {t_ore:.2f} Mt of ore mined so far", loc="left",
+                     fontsize=9)
+        ax.set_xlabel("Along strike (m)")
+        ax.set_ylabel("Depth (m)")
+        ax.grid(False)
+    handles = [matplotlib.patches.Patch(color=col, label=lab) for col, lab in
+               ((SERIES[0], "Ore 2 mined (low NaCN, critical)"), (SERIES[1], "Ore 1 mined (high NaCN)"),
+                ("#7a7a7a", "drift waste mined"), ("#eeeeee", "not mined yet, or left in place"))]
+    fig.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 0.695), frameon=False, fontsize=8)
+
+    # (f) order of excavation inside one level, near the ramp
+    ax = fig.add_subplot(gs[3, :])
+    npl = grid.nodes_per_level
+    lv = int(np.argmax([vein[grid.level == k].sum() for k in range(grid.n_levels)]))
+    rank = np.full(grid.n_nodes, np.nan)
+    pos = np.flatnonzero(grid.level[seq.nodes] == lv)
+    rank[seq.nodes[pos]] = np.arange(len(pos))
+    k0 = lv * npl
+    ext = (0, c.length, (k0 + npl) * c.node_spacing, k0 * c.node_spacing)
+    ax.imshow(grid.to_image(np.where(left_in_place, 1.0, np.nan))[k0:k0 + npl], extent=ext, cmap=grey,
+              aspect="auto", interpolation="nearest")
+    im = ax.imshow(grid.to_image(rank)[k0:k0 + npl], extent=ext, cmap=time_cmap, aspect="auto",
+                   interpolation="nearest")
+    ax.set_xlim(cfg.mine.access_x - 500, cfg.mine.access_x + 500)
+    ax.axvline(cfg.mine.access_x, color=INK, lw=1, ls="--")
+    z_drift = (k0 + npl - 0.5) * c.node_spacing
+    z_top = k0 * c.node_spacing + 2.5
+    for sgn in (-1, 1):
+        ax.annotate("", xy=(cfg.mine.access_x + sgn * 420, z_drift), xytext=(cfg.mine.access_x + sgn * 20, z_drift),
+                    arrowprops=dict(arrowstyle="->", color="white", lw=1.8))
+        ax.annotate("", xy=(cfg.mine.access_x + sgn * 60, z_top), xytext=(cfg.mine.access_x + sgn * 460, z_top),
+                    arrowprops=dict(arrowstyle="->", color=INK, lw=1.8))
+    ax.set_title(f"(f) Order of excavation inside level {lv} ({lv * c.level_spacing:.0f}-"
+                 f"{(lv + 1) * c.level_spacing:.0f} m deep), zoomed on the ramp. Step 1 (white arrows): the drift, "
+                 "the bottom row, is driven from the ramp\nout to both ends. Step 2 (black arrows): the stopes above "
+                 "are blasted in 20 m slices retreating back to the ramp. Dark = first, yellow = last; "
+                 "grey = left in place.", loc="left", fontsize=9)
+    ax.set_xlabel("Along strike (m)")
+    ax.set_ylabel("Depth (m)")
+    ax.grid(False)
+    _colorbar(fig, ax, im, "Order within level")
+    fig.suptitle("How the DRS mines the vein (one realization, Y/X = 75%, base stockpile targets)", x=0.01, ha="left",
+                 fontsize=11)
+    return _save(fig, path)
