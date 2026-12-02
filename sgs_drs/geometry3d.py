@@ -4,7 +4,7 @@ The simulation itself is 2D: Ref04 represents a narrow vein by its plane, so the
 the long section (x along strike, z depth). In 3D the vein is a thin sheet dipping
 ``vein_dip_deg`` toward +y with gentle undulations:
 
-    y_vein(x, z) = z / tan(dip) + A sin(2 pi x / lambda) + 0.5 A sin(2 pi z / (1.3 lambda))
+    y_vein(x, z) = z / tan(dip) + A * (sum of a few incommensurate sine waves in x and z)
 
 Each hard datum is a point on that sheet:
   * exploration intercepts come from holes drilled from surface on the hanging-wall side,
@@ -28,10 +28,12 @@ from .config import Geometry3DConfig
 def vein_y(x: np.ndarray, z: np.ndarray, cfg: Geometry3DConfig) -> np.ndarray:
     """Horizontal across-strike position of the vein at strike x and depth z."""
     x, z = np.asarray(x, float), np.asarray(z, float)
-    lam = cfg.undulation_wavelength
-    return (z / np.tan(np.deg2rad(cfg.vein_dip_deg))
-            + cfg.undulation_amplitude * np.sin(2 * np.pi * x / lam)
-            + 0.5 * cfg.undulation_amplitude * np.sin(2 * np.pi * z / (1.3 * lam)))
+    lam, amp = cfg.undulation_wavelength, cfg.undulation_amplitude
+    # Several incommensurate waves give an irregular, natural-looking undulation
+    wave = (0.55 * np.sin(2 * np.pi * x / lam + 0.3) + 0.3 * np.sin(2 * np.pi * x / (0.41 * lam) + 1.7)
+            + 0.15 * np.sin(2 * np.pi * x / (0.17 * lam) + 4.1)
+            + 0.5 * np.sin(2 * np.pi * z / (1.3 * lam)) + 0.25 * np.sin(2 * np.pi * (x + z) / (0.63 * lam)))
+    return z / np.tan(np.deg2rad(cfg.vein_dip_deg)) + amp * wave
 
 
 @dataclass

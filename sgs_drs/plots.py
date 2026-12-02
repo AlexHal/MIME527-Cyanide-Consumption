@@ -663,3 +663,112 @@ def plot_cross_section(setup, values: np.ndarray, path: Path, x0: float | None =
     fig.colorbar(lc, ax=ax, shrink=0.6, label="NaCN (kg/t)")
     ax.legend(loc="lower left")
     return _save(fig, path)
+
+
+def plot_sgs_views(setup, values: np.ndarray, path: Path, label: str = "SGS realization 0") -> Path:
+    """One SGS realization seen from three directions, to show it lives on a vein.
+
+    Top: long section (looking at the vein face, where the SGS is computed), with the
+    Ref04 Table 3 variogram directions. Middle: two vertical cross-sections across strike,
+    where the vein is a line dipping 70 deg. Bottom: horizontal level plans, where the vein
+    is a line along strike.
+    """
+    from matplotlib.collections import LineCollection
+
+    from .geometry3d import place_hard_data, vein_y
+
+    grid, cfg = setup.grid, setup.cfg
+    c, g3, vc = grid.cfg, cfg.geometry3d, cfg.variogram
+    norm = matplotlib.colors.Normalize(0, 5.6)
+    dd = place_hard_data(setup.hard, g3).table
+    vein = setup.truth.vein
+    xs_all = (np.arange(c.nx) + 0.5) * c.node_spacing
+    vx = xs_all[grid.to_image(vein).any(axis=0)]
+    sec_x = [float(np.percentile(vx, 30)), float(np.percentile(vx, 75))]
+    plan_z = [150.0, 420.0, 700.0]
+
+    fig = plt.figure(figsize=(13, 14))
+    gs = fig.add_gridspec(3, 2, height_ratios=[1.0, 1.25, 1.0], hspace=0.25, wspace=0.1, top=0.92)
+
+    # (a) long section with the variogram ellipse directions and the section / plan lines
+    ax = fig.add_subplot(gs[0, :])
+    im = _long_section(ax, grid, values, f"(a) Long section, looking at the vein face: {label} (this is where SGS runs)",
+                       vmin=0, vmax=5.6)
+    _vein_outline(ax, setup, lw=0.6)
+    _colorbar(fig, ax, im, "NaCN (kg/t)")
+    for i, x0 in enumerate(sec_x):
+        ax.axvline(x0, color="white", lw=1.6)
+        ax.axvline(x0, color=INK, lw=0.8, ls="--")
+        ax.annotate("AB"[i], (x0, c.depth), xytext=(4, 4), textcoords="offset points", color=INK, fontweight="bold")
+    for j, z0 in enumerate(plan_z):
+        ax.axhline(z0, color="white", lw=1.6)
+        ax.axhline(z0, color=SERIES[1], lw=0.8, ls="--")
+        ax.annotate(f"L{j + 1}", (0, z0), xytext=(4, -12), textcoords="offset points", color=SERIES[1],
+                    fontweight="bold")
+    # Ref04 Table 3 ranges drawn as two ellipses in the empty corner (long structure solid)
+    cx0, cz0 = c.length - 160.0, 105.0
+    a = np.deg2rad(vc.major_angle_deg)
+    t = np.linspace(0, 2 * np.pi, 200)
+    for st, ls in zip(vc.structures, (":", "-")):
+        ex = st.range_major * np.cos(t) * np.cos(a) - st.range_minor * np.sin(t) * np.sin(a)
+        ez = st.range_major * np.cos(t) * np.sin(a) + st.range_minor * np.sin(t) * np.cos(a)
+        ax.plot(cx0 + ex, cz0 + ez, color=INK, lw=1.2, ls=ls)
+    ax.set_title(f"(a) Long section, looking at the vein face: {label} (this is where SGS runs).\n"
+                 f"Top-right ellipses = Ref04 Table 3 ranges: {vc.structures[1].range_major:.0f} x "
+                 f"{vc.structures[1].range_minor:.0f} m (dotted {vc.structures[0].range_major:.0f} x "
+                 f"{vc.structures[0].range_minor:.0f} m), major axis dipping {vc.major_angle_deg:.0f}°",
+                 loc="left", fontsize=9)
+
+    # (b, c) cross-sections across strike: the vein is a dipping line
+    for i, x0 in enumerate(sec_x):
+        ax = fig.add_subplot(gs[1, i])
+        zrows, nodes = _vein_rows_at(setup, x0)
+        yv = vein_y(x0, zrows, g3)
+        pts = np.column_stack([yv, -zrows])
+        lc = LineCollection(np.stack([pts[:-1], pts[1:]], axis=1), cmap=VALUE_CMAP, norm=norm, linewidths=6)
+        lc.set_array(values[nodes][:-1])
+        ax.add_collection(lc)
+        near = dd[(dd.x - x0).abs() <= 40]
+        for _, h in near[near.collar_x.notna()].iterrows():
+            ax.plot([h.collar_y, h.y], [h.collar_elev, h.elev], color=AXIS, lw=0.7, zorder=1)
+        ax.scatter(near.y, near.elev, s=22, facecolor="white", edgecolor=INK, lw=0.6, zorder=4)
+        for j, z0 in enumerate(plan_z):
+            ax.axhline(-z0, color=SERIES[1], lw=0.8, ls="--")
+            ax.annotate(f"L{j + 1}", (330, -z0), xytext=(0, 3), textcoords="offset points",
+                        color=SERIES[1], fontsize=8)
+        ax.axhline(0, color=INK, lw=1)
+        ax.set_xlim(-60, 360)
+        ax.set_ylim(-c.depth - 10, 20)
+        ax.set_aspect("equal")
+        ax.set_title(f"({'bc'[i]}) Cross-section {'AB'[i]} at x = {x0:.0f} m: vein dips {g3.vein_dip_deg:.0f}°",
+                     loc="left")
+        ax.set_xlabel("Across strike y (m)")
+        ax.set_ylabel("Elevation (m)")
+
+    # (d) level plans: the vein is a line along strike (y exaggerated to show the undulations)
+    sub = gs[2, :].subgridspec(len(plan_z), 1, hspace=0.55)
+    for j, z0 in enumerate(plan_z):
+        ax = fig.add_subplot(sub[j])
+        k = int(z0 / c.node_spacing)
+        nodes = k * c.nx + np.arange(c.nx)
+        keep = vein[nodes]
+        xv, nv = xs_all[keep], nodes[keep]
+        yv = vein_y(xv, z0, g3)
+        pts = np.column_stack([xv, yv])
+        lc = LineCollection(np.stack([pts[:-1], pts[1:]], axis=1), cmap=VALUE_CMAP, norm=norm, linewidths=6)
+        lc.set_array(values[nv][:-1])
+        ax.add_collection(lc)
+        lvl = dd[(dd.elev + z0).abs() <= 8]
+        ax.scatter(lvl.x, lvl.y, s=18, facecolor="white", edgecolor=INK, lw=0.6, zorder=4)
+        yc = float(np.mean(yv)) if len(yv) else 0.0
+        ax.set_xlim(0, c.length)
+        ax.set_ylim(yc - 25, yc + 25)
+        ax.set_ylabel("y (m)")
+        ax.set_title(f"({'def'[j]}) Level plan L{j + 1} at {z0:.0f} m depth: the vein is a line along strike "
+                     f"(across-strike scale exaggerated)", loc="left", fontsize=9)
+        if j < len(plan_z) - 1:
+            ax.set_xticklabels([])
+    ax.set_xlabel("Along strike x (m)")
+    fig.suptitle("One SGS realization of NaCN consumption seen from three directions (white dots = hard data)",
+                 x=0.01, ha="left", fontsize=11)
+    return _save(fig, path)

@@ -1,8 +1,8 @@
 """Command-line entry point.
 
-    python -m sgs_drs demo                 # 4 realizations, full policy sweep (about 2 minutes)
-    python -m sgs_drs full                 # 100 realizations (cached after the first run)
-    python -m sgs_drs full -n 50           # any number of realizations
+    python -m sgs_drs demo                 # 3 realizations, full policy sweep (about 2 minutes)
+    python -m sgs_drs full                 # cfg.sgs.n_realizations (3 during development)
+    python -m sgs_drs full -n 100          # final run: 100 realizations (cached after the first run)
     python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
@@ -43,6 +43,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_sgs_summary(setup, reals, fig / "16_sgs_uncertainty.png")
     plots.plot_drillholes_3d(setup, reals[0], fig / "17_drillholes_3d.png")
     plots.plot_cross_section(setup, reals[0], fig / "18_cross_section.png")
+    plots.plot_sgs_views(setup, reals[0], fig / "19_sgs_views.png")
     plots.plot_histogram_reproduction(setup, reals, fig / "06_histogram_reproduction.png")
     plots.plot_feed_profile(setup, reals, parcels_for, fig / "07_feed_profile.png")
     val = report.sgs_validation(setup, reals)
@@ -94,7 +95,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m sgs_drs", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("demo", help="small run: 4 realizations")
+    sub.add_parser("demo", help="small run: 3 realizations")
     f = sub.add_parser("full", help="full run")
     f.add_argument("-n", "--realizations", type=int, default=None)
     s = sub.add_parser("single", help="one realization and policy")
@@ -108,7 +109,7 @@ def main() -> None:
     cfg.experiment.n_workers = args.workers
     out = Path(cfg.output_dir) / args.cmd
     if args.cmd == "demo":
-        run_all(cfg, 4, out)
+        run_all(cfg, 3, out)
     elif args.cmd == "full":
         run_all(cfg, args.realizations or cfg.sgs.n_realizations, out)
     else:

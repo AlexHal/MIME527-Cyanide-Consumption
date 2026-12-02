@@ -208,7 +208,7 @@ class SGSConfig:
     max_hard_data: int = 64            # cap on hard data per panel (xlsx: 48, range 12-64)
     border_width: float = 12.0         # m strip of neighbouring panel nodes used as data
     max_border_nodes: int = 160        # cap on border nodes (keeps the matrix near 2600)
-    n_realizations: int = 100          # xlsx: 100 (20-200)
+    n_realizations: int = 3            # development setting; final runs use 100 (xlsx: 100, range 20-200)
     master_seed: int = 527
 
 
@@ -343,7 +343,7 @@ class Geometry3DConfig:
 
     vein_dip_deg: float = 70.0              # dip of the vein toward +y
     undulation_amplitude: float = 8.0       # m, waviness of the vein surface
-    undulation_wavelength: float = 220.0    # m
+    undulation_wavelength: float = 380.0    # m, longest undulation
     surface_hole_dip_deg: float = 60.0      # exploration holes drilled from surface
     station_offset: float = 90.0            # m, hanging-wall drill drive for the infill fans
     station_above_window: float = 40.0      # m, drill drive depth above the infill window top
