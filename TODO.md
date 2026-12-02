@@ -136,8 +136,8 @@ Done as a new engine in `sgs_drs/drs/engine.py` (plain Python, no Excel expressi
   - stockpile levels over time for one realization (existing `out_plot.py`)
 - [x] **P1** Throughput vs. stockout-risk trade-off chart. The brief explicitly requires quantifying this trade-off, and it supports the design decision in the report (stockpile capacity X, trigger Y).
 - [x] **P1** Sanity check: results should roughly match the paper, with about 14% NaCN savings at Y/X ≈ 75% in Stage 2 and mine surging 3–24% of the time.
-  - Result: mine surging is 13–21% of the time (inside the paper's range). NaCN cost falls 7–9% at Y/X = 75%, but per-tonne NaCN falls only about 1%. Most of the saving comes from processing about 7% less ore, unlike the paper's 14% at constant throughput. The main benefit in our model is fewer critical stockouts: Stage 2 Ore 2 stockout days drop from 179 to 34, and lost recovery falls from $1.8M to $0.4M per year. Discuss this in the report.
-- [ ] **P2** Convergence check: confidence interval width vs. number of realizations.
+  - Final numbers are in `RESULTS.md` (100 realizations).
+- [x] **P2** Convergence check: confidence interval width vs. number of realizations (`13_convergence.png`).
 
 ## 9. Code quality and demo (rubric: "Quality and Structure")
 
@@ -149,7 +149,16 @@ Done as a new engine in `sgs_drs/drs/engine.py` (plain Python, no Excel expressi
 - [x] **P1** Clean up: `.gitignore` added. `Mining-Project/` stays as an untouched reference submodule and is not part of the deliverable.
 - [x] **P2** Basic `pytest` suite (see §5).
 
-## 10. Report and presentation (after Dec 4, listed for completeness)
+## 10. Changes made after the first build
+
+- [x] Synthetic orebody made to look like a narrow vein: a lens-shaped outline, three NaCN zones (oxide, supergene, primary) split by a faulted paleo water table, Au ore shoots, and a vein width that pinches and swells, with dilution.
+- [x] SK with context-supported means (one declustered mean per zone), keeping the Ref04 Table 3 variogram unchanged.
+- [x] SGS over the full model rectangle, with the vein outline drawn dotted; sampling and mining stay inside the vein.
+- [x] Stockpile pad capped at 2X; contingency reported by the ore that ran out. Mine surges kept as in Ref04.
+- [x] 3D drillhole view, cross-section, and an SGS figure seen from three directions.
+- [x] README explains the model in plain language and maps each brief requirement to its code.
+
+## 11. Report and presentation
 
 - [ ] Write up the project context: site state, project phase, justification for 2D and a fixed sequence, the technical focus, and how stockout links to a large-scale design decision (stockpile pad capacity, or the plant flexibility to run configs A–D).
 - [ ] Explain why SK is used where the paper used OK, and state assumptions and simplifications: one-way SGS→DRS coupling, deterministic Au/Ag, monthly-averaged modes (with the paper's 5–10% under-estimation caveat).
