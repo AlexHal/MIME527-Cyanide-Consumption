@@ -178,6 +178,7 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 | `09_tradeoff.png` | Throughput against days of Ore 2 stockout, one point per Y/X: the trade-off the brief asks for. |
 | `10_costs.png` | NaCN cost, metal lost to recovery and revenue deferred, vs. Y/X. |
 | `11_mode_shares.png` | Share of time in each mode, vs. Y/X. |
+| `00_drs_execution_graph.png` | How the DRS engine runs: call flow by file, and the operating modes with the events that switch them. |
 | `12_trace.png` | Stockpile levels and operating mode over 1,500 days for one realization. |
 | `12b_modes_plot.png`, `12c_ore_level_plot.png` | The same run in the original Mining-Project output format: stair-step modes plot and ore level plot. |
 | `21_optimization.png` | Bayesian optimisation of Y/X per stage: DRS evaluations, the Gaussian-process surrogate, and the share of campaigns with an Ore 2 stockout against the tolerated 25%. |
@@ -195,7 +196,7 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 | Requirement | Where |
 |---|---|
 | **2D SGS**, panel by panel on the vein long section | [`sgs.py`](sgs_drs/sgs.py): `simulate_realization` ([L144](sgs_drs/sgs.py#L144)) loops over panels; `simulate_panel` ([L100](sgs_drs/sgs.py#L100)) does one panel. Grid and panels: [`grid.py`](sgs_drs/grid.py) |
-| **Integration into the DRS** (SGS → parcels → DRS, one-way as in Ref04 Fig. 12) | [`pipeline.py`](sgs_drs/pipeline.py): `run_sgs` ([L112](sgs_drs/pipeline.py#L112)) simulates and caches; `parcels_for` ([L142](sgs_drs/pipeline.py#L142)) turns a realization into parcels via [`mine_plan.py`](sgs_drs/mine_plan.py) `build_mining_sequence` ([L82](sgs_drs/mine_plan.py#L82)) and `build_parcels` ([L148](sgs_drs/mine_plan.py#L148)); `run_experiment` ([L190](sgs_drs/pipeline.py#L190)) runs the DRS on every realization. The DRS loads parcels in [`drs/engine.py`](sgs_drs/drs/engine.py) `_load_parcel` ([L148](sgs_drs/drs/engine.py#L148)), and the parcel's Ore 1 share sets the stockpile inflow rates in `_rates` ([L186](sgs_drs/drs/engine.py#L186)) |
+| **Integration into the DRS** (SGS → parcels → DRS, one-way as in Ref04 Fig. 12) | [`pipeline.py`](sgs_drs/pipeline.py): `run_sgs` ([L112](sgs_drs/pipeline.py#L112)) simulates and caches; `parcels_for` ([L145](sgs_drs/pipeline.py#L145)) turns a realization into parcels via [`mine_plan.py`](sgs_drs/mine_plan.py) `build_mining_sequence` ([L82](sgs_drs/mine_plan.py#L82)) and `build_parcels` ([L148](sgs_drs/mine_plan.py#L148)); `run_experiment` runs the DRS on every realization. The DRS loads each parcel in [`drs/parcels.py`](sgs_drs/drs/parcels.py#L20) `load_parcel`, and the parcel's Ore 1 share sets the stockpile inflow rates in [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) `compute_rates` |
 | **Fisher-Yates shuffling** | [`random_utils.py`](sgs_drs/random_utils.py) `fisher_yates_shuffle` ([L17](sgs_drs/random_utils.py#L17)), a hand-written Durstenfeld version. Used in [`sgs.py`](sgs_drs/sgs.py) for the random path through each panel, the random panel order and the border-node subset |
 | **Simple Kriging** with context-supported means and neighbourhood parameters | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK.next_estimate` ([L128](sgs_drs/kriging.py#L128)): SK mean and variance at the next node; equations in the module docstring. Zone means: [`sgs.py`](sgs_drs/sgs.py) `zone_sk_means` ([L76](sgs_drs/sgs.py#L76)), applied in [`pipeline.py`](sgs_drs/pipeline.py) `build_setup` ([L49](sgs_drs/pipeline.py#L49)). Neighbourhood (150 m search radius, up to 64 hard data, 12 m border strip): `SGSConfig` ([config.py L195](sgs_drs/config.py#L195)), applied in `simulate_panel`. Reference direct solver: `simple_kriging` ([L85](sgs_drs/kriging.py#L85)) |
 | **Spherical variogram with nugget** | [`variogram.py`](sgs_drs/variogram.py) `VariogramModel` ([L48](sgs_drs/variogram.py#L48)) and `_spherical` ([L33](sgs_drs/variogram.py#L33)): nugget plus 2 anisotropic spherical structures. Parameters from Ref04 Table 3 in `VariogramConfig` ([config.py L172](sgs_drs/config.py#L172)). Residual variogram for zone means: `scaled_variogram` ([L38](sgs_drs/variogram.py#L38)). Exact covariance lookup for grid nodes: `NodeCovarianceTable` ([L84](sgs_drs/variogram.py#L84)) |
@@ -213,11 +214,59 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 
 | Requirement | Where |
 |---|---|
-| **Two ore stockpile levels** as DRS state variables | [`drs/engine.py`](sgs_drs/drs/engine.py) `MiningSystemDRS` ([L90](sgs_drs/drs/engine.py#L90)): `self.piles[0]` is Ore 1 and `self.piles[1]` is Ore 2 (critical). Rates: `Rates.pile_rate` ([L54](sgs_drs/drs/engine.py#L54)); linear advance between events: `_advance` ([L238](sgs_drs/drs/engine.py#L238)); next threshold crossing: `_next_event` ([L212](sgs_drs/drs/engine.py#L212)) |
-| **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total stays at X while the Ore 1/Ore 2 split follows the SGS parcels (`_rates`, [L186](sgs_drs/drs/engine.py#L186)). Mine surges and the 2X pad capacity handle the unlikely stockout (`_handle`, [L335](sgs_drs/drs/engine.py#L335)) |
+| **Two ore stockpile levels** as DRS state variables | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L53) `MiningSystemDRS`: `self.piles[0]` is Ore 1 and `self.piles[1]` is Ore 2 (critical). Rates: [`drs/state.py`](sgs_drs/drs/state.py#L36) `Rates.pile_rate`; linear advance between events: [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance`; next threshold crossing: [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L67) `next_event` |
+| **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total stays at X while the Ore 1/Ore 2 split follows the SGS parcels ([`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18)). Mine surges and the 2X pad capacity handle the unlikely stockout ([`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L47) `handle_event`) |
 | **Control of the feed blend** | Each configuration fixes the blend and throughput (Ref04 Tables 4–5): `OperatingConfiguration`, `default_stage1` and `default_stage2` in [`config.py`](sgs_drs/config.py); applied in `_rates` |
-| **Critical ore below a policy threshold triggers the recuperative mode** | `_policy_says_recuperative` ([L311](sgs_drs/drs/engine.py#L311)), called at every shutdown by `_start_campaign` ([L320](sgs_drs/drs/engine.py#L320)): if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L260](sgs_drs/config.py#L260)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` ([L146](sgs_drs/pipeline.py#L146)) |
+| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L42) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L27) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L260](sgs_drs/config.py#L260)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
 | **Stockout-related KPIs** | [`kpi.py`](sgs_drs/kpi.py) `stage_kpis` ([L42](sgs_drs/kpi.py#L42)). Risk profiles across realizations: [`report.py`](sgs_drs/report.py) `policy_summary` ([L13](sgs_drs/report.py#L13)) |
+
+---
+
+## The DRS engine (`sgs_drs/drs/`)
+
+The engine is split like Mining-Project, one file per job:
+
+| File | Job | Mining-Project parallel |
+|---|---|---|
+| [`drs_simulator.py`](sgs_drs/drs/drs_simulator.py) | `MiningSystemDRS`: holds the state and runs the main loop | `DRS_Simulator.py` |
+| [`state.py`](sgs_drs/drs/state.py) | constants, `Rates`, `StageTotals`, `DRSResult` | `init_data.py` |
+| [`initialization.py`](sgs_drs/drs/initialization.py) | fill the piles to X, choose the first configuration | `initialization.py` |
+| [`parcels.py`](sgs_drs/drs/parcels.py) | load the next SGS parcel | assignment sequences 4–6 |
+| [`get_rate.py`](sgs_drs/drs/get_rate.py) | mill, mine and feed rates of the current mode | `get_rate.py` |
+| [`threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py) | earliest threshold crossing | `threshold_characterization.py` |
+| [`simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py) | move every level by rate × Δt | `simulation_advancement.py` |
+| [`assignment_execution.py`](sgs_drs/drs/assignment_execution.py) | action for each event, start of a campaign | `assignment_execution.py` |
+| [`rate_configuration.py`](sgs_drs/drs/rate_configuration.py) | mode switches and the (X, Y) rule | `rate_configuration.py` |
+
+**Execution graph.** `results/figures/00_drs_execution_graph.png` shows (a) the call flow of one run and (b) the operating modes and the events that switch them. The same flow as a diagram:
+
+```mermaid
+flowchart TD
+    P["SGS realization → parcels<br/>pipeline.parcels_for · mine_plan.build_parcels"] --> S["MiningSystemDRS(parcels, X, Y)<br/>drs_simulator.py"]
+    S --> I["initialize: fill piles to X, choose A or B<br/>initialization.py · rate_configuration.py"]
+    I --> R
+    subgraph LOOP ["main loop: drs_simulator.run, one pass per event"]
+        R["1. compute_rates<br/>get_rate.py"] --> N["2. next_event: earliest threshold crossing<br/>threshold_characterization.py"]
+        N --> A["3. advance by Δt<br/>simulation_advancement.py"]
+        A --> H["4. handle_event<br/>assignment_execution.py · parcels.py · rate_configuration.py"]
+        H -->|next event| R
+    end
+    H -->|horizon or plan exhausted| O["DRSResult → kpi.run_kpis → risk profiles"]
+```
+
+```mermaid
+stateDiagram-v2
+    Regular --> Shutdown: campaign timer (29 d, from any mode)
+    Shutdown --> Regular: end of shutdown, apply (X, Y) rule
+    Regular --> Ore2Stockout: A/C, Ore 2 empty
+    Regular --> Ore1Stockout: B/D, Ore 1 empty
+    Regular --> MineSurge: A/C Ore 1 empty, or B/D Ore 2 empty
+    MineSurge --> Regular: total back to X, or other pile empty
+    MineSurge --> Ore2Stockout: pad full (2X), sulphide left
+    MineSurge --> Ore1Stockout: pad full (2X), oxide left
+    Ore2Stockout --> Regular: 1-day re-check, or Ore 1 empty
+    Ore1Stockout --> Regular: 1-day re-check, or Ore 2 empty
+```
 
 ---
 
@@ -227,12 +276,12 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 
 | Mining-Project source | Reused in | How |
 |---|---|---|
-| `threshold_characterization.py`: `characterize_next_threshold` | [`drs/thresholds.py`](sgs_drs/drs/thresholds.py), called by the engine's `_next_event` | Adapted: same rule (lower threshold if the rate is negative, upper if positive, duration = max(0, (threshold − level)/rate), earliest crossing wins), with numbers instead of Excel expressions. Results identical to the previous engine. |
+| `threshold_characterization.py`: `characterize_next_threshold` | [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L42), called by `next_event` | Adapted: same rule (lower threshold if the rate is negative, upper if positive, duration = max(0, (threshold − level)/rate), earliest crossing wins), with numbers instead of Excel expressions. Results identical to the previous engine. |
 | `bayesian_stockout_regression.py`: GP surrogate, expected improvement, `eval_candidate`, `optimize_critical_ore2_level` | [`optimize.py`](sgs_drs/optimize.py), command `python -m sgs_drs optimize` | `normal_pdf`, `normal_cdf`, `rbf_kernel` verbatim; the rest adapted to optimise Y/X per stage on SGS realizations. Two fixes: the kernel matrix used `x_train - y_train`, and expected improvement assumed a unit standard deviation. |
 | `out_plot.py`: `plot_modes`, `plot_ore_levels` | [`plots.py`](sgs_drs/plots.py), figures `12b_modes_plot.png`, `12c_ore_level_plot.png` | Adapted: productive (A/C) and recuperative (B/D) labels, colours, y-axis scaled to the data |
 | `output_statistics.py`: `safe_div`, `compute_output_statistics` | [`kpi.py`](sgs_drs/kpi.py) | `safe_div` verbatim; time share per mode and throughput excluding shutdowns adapted |
-| `DRS_Simulator.py`: `run_simulation` | [`drs/engine.py`](sgs_drs/drs/engine.py) `run` | Adapted: same loop (record, find next threshold, advance, execute event, update configuration) |
-| `MiningSystemDRS_ConfExStrings_v4.xlsx`: level rates, resultant rate configurations, shutdown rule | [`drs/engine.py`](sgs_drs/drs/engine.py) `Rates.pile_rate`, surge rates, `_policy_says_recuperative`, `_handle` | The rate formulas and mode transitions of the Arena/Excel model, rewritten as Python |
+| `DRS_Simulator.py`: `run_simulation` | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L124) `run` | Adapted: same loop (record, find next threshold, advance, execute event, update configuration) |
+| `MiningSystemDRS_ConfExStrings_v4.xlsx`: level rates, resultant rate configurations, shutdown rule | [`drs/state.py`](sgs_drs/drs/state.py#L36) `Rates.pile_rate`, [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) surge rates, [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py), [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py) | The rate formulas and mode transitions of the Arena/Excel model, rewritten as Python |
 | `config.py` (`Parameters`, `ControlVars`), `run_concurrently.java` | [`config.py`](sgs_drs/config.py) `DRSConfig`, [`pipeline.py`](sgs_drs/pipeline.py) | Same parameters and control variables (mapping in the `DRSConfig` docstring); same parallel-runs idea, as a Python process pool |
 
 **Amount reused** (code lines = non-blank, non-comment lines, docstrings included):
@@ -248,13 +297,13 @@ Most of Mining-Project that is not reused is the Excel expression engine (`init_
 
 | Mining-Project file (job) | Parallel in `sgs_drs/` |
 |---|---|
-| `rate_configuration.py`, `update_rate_config`: after a threshold crossing, look up the resultant rate configuration number (1–7) in the Excel matrices and switch to it | [`drs/engine.py`](sgs_drs/drs/engine.py) `_handle` (L368) decides the new mode for each event and `_enter` (L316) switches to it. At shutdowns, `_start_campaign` (L345), `_policy_says_recuperative` (L336) and `_resume` (L356) do the same. The configuration number becomes a (configuration, mode) pair such as `A_regular` or `B_surge` (`state_name`, L140). `trace_to_series` in [`plots.py`](sgs_drs/plots.py) (L906) maps it back to the original numbers 1–7. |
-| `simulation_advancement.py`, `advance_simulation`: check the terminating condition, advance TNOW, update every level and timer by rate × Δt, find the assignment address | `_advance` (L258) moves every level, timer and accumulator by rate × Δt. Termination is the `horizon` event or running out of parcels (`_load_parcel`, L156). The assignment address becomes the event name returned by `_next_event` (L226). |
-| `assignment_execution.py`, `assign_execute`: run the Excel assignment sequences (L/T/N/C commands, external-code hooks) | `_handle` (L368) runs the equivalent actions directly. "Begin new campaign or shutdown" is `_start_campaign`; "begin contingency segment" resets the contingency timer in `_enter`; "load geological attributes for a new parcel" is `_load_parcel`, which reads the SGS parcel instead of drawing a random one. The external-code hooks are no longer needed. |
-| `get_rate.py` and `helpers.get_matrix_expr`: look up the rate expression for a level in the current configuration column | `_rates` (L195) returns the mill, mine and feed rates of the current mode, and `Rates.pile_rate` (L59) turns them into stockpile rates. The `op` and `stage_cfg` properties (L131–L135) select the "column". |
-| `init_data.py`: expression dataclass, level/timer labels, dimensions, DRS state, Excel loader | Parameters: `OperatingConfiguration`, `StageConfig`, `DRSConfig` in [`config.py`](sgs_drs/config.py) (L241–L286). State: the attributes set in `MiningSystemDRS.__init__` (L100), such as `piles`, `parcel_left`, `campaign_timer`, `contingency_timer`, `mode`, `recuperative`. Accumulated timers: `StageTotals` (L67). No Excel loader. |
-| `initialization.py`, `initialization_state`: set initial levels from the Excel values | `run` and `_fill_to` (L170): the stockpiles start at the target X, filled from the first parcels |
-| `evaluate_expr.py`, `arena_to_python_expr.py`, `drs_env.py`: translate Arena syntax and `eval()` the expression strings in a variable namespace | No equivalent needed: the expressions are ordinary Python code in `_rates`, `_handle` and `Rates.pile_rate`. |
+| `rate_configuration.py`, `update_rate_config`: after a threshold crossing, look up the resultant rate configuration number (1–7) in the Excel matrices and switch to it | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py): `enter_mode` (L21) switches the mode, `policy_says_recuperative` (L42) applies the (X, Y) rule and `resume` (L52) returns to normal running. The event that triggers each change is decided in [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L47) `handle_event`. The configuration number becomes a (configuration, mode) pair such as `A_regular` or `B_surge` ([`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L101) `state_name`); `trace_to_series` in [`plots.py`](sgs_drs/plots.py#L906) maps it back to 1–7. |
+| `simulation_advancement.py`, `advance_simulation`: check the terminating condition, advance TNOW, update every level and timer by rate × Δt, find the assignment address | [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance` moves every level, timer and accumulator by rate × Δt. Termination is the `horizon` event or running out of parcels ([`drs/parcels.py`](sgs_drs/drs/parcels.py#L20)). The assignment address becomes the event name returned by [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L67) `next_event`. |
+| `assignment_execution.py`, `assign_execute`: run the Excel assignment sequences (L/T/N/C commands, external-code hooks) | [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py): `handle_event` (L47) runs the action for each event; `start_campaign` (L27) is "begin new campaign or shutdown"; the contingency timer reset is in `rate_configuration.enter_mode`; "load geological attributes" is [`drs/parcels.py`](sgs_drs/drs/parcels.py#L20) `load_parcel`, which reads the SGS parcel instead of drawing a random one. |
+| `get_rate.py` and `helpers.get_matrix_expr`: look up the rate expression for a level in the current configuration column | [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) `compute_rates` returns the mill, mine and feed rates of the current mode; [`drs/state.py`](sgs_drs/drs/state.py#L36) `Rates.pile_rate` turns them into stockpile rates; the `op` and `stage_cfg` properties of [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L92) select the "column". |
+| `init_data.py`: expression dataclass, level/timer labels, dimensions, DRS state, Excel loader | [`drs/state.py`](sgs_drs/drs/state.py) (constants, `Rates`, `StageTotals`, `DRSResult`) and the state attributes set in [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L60) `MiningSystemDRS.__init__` (`piles`, `parcel_left`, `campaign_timer`, `contingency_timer`, `mode`, `recuperative`). Parameters: `OperatingConfiguration`, `StageConfig`, `DRSConfig` in [`config.py`](sgs_drs/config.py#L241). No Excel loader. |
+| `initialization.py`, `initialization_state`: set initial levels from the Excel values | [`drs/initialization.py`](sgs_drs/drs/initialization.py#L39) `initialize` and `fill_to` (L22): the stockpiles start at the target X, filled from the first parcels |
+| `evaluate_expr.py`, `arena_to_python_expr.py`, `drs_env.py`: translate Arena syntax and `eval()` the expression strings in a variable namespace | No equivalent needed: the expressions are ordinary Python code in [`drs/get_rate.py`](sgs_drs/drs/get_rate.py), [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py) and `Rates.pile_rate`. |
 | Parcel generation in the Excel model (`parameterVector_GeostatisticalModelParameters`: random parcel mass and facies) | Replaced by the SGS: [`mine_plan.py`](sgs_drs/mine_plan.py) `build_parcels` (L148) and [`pipeline.py`](sgs_drs/pipeline.py) `parcels_for` (L145) |
 | `control_optimizer_ui.py`: Tkinter window to set control variables, run one test or run the optimiser | Command line in [`__main__.py`](sgs_drs/__main__.py): `single` (one run with a chosen Y/X, L99), `optimize` (L112), `full` / `demo` (L41) |
 
@@ -292,11 +341,10 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | `random_utils.py` | Fisher-Yates shuffle and reproducible seeding |
 | `sgs.py` | Panel-by-panel SGS with zone means |
 | `mine_plan.py` | Dilution, cutoff, bench-and-fill sequence and parcels |
-| `drs/engine.py` | DRS of the mine, the two stockpiles and the plant |
+| `drs/` | The DRS engine, one file per job (see "The DRS engine" below) |
 | `kpi.py` | KPIs per stage |
 | `geometry3d.py` | Places the vein and drillholes in 3D, for figures only |
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
-| `drs/thresholds.py` | Next threshold crossing (reused from Mining-Project) |
 | `optimize.py` | Bayesian optimisation of Y/X (reused from Mining-Project) |
 | `report.py`, `plots.py` | Tables, validation and figures |
 | `__main__.py` | Command line (`demo`, `full`, `single`) |

@@ -90,7 +90,7 @@ Priority: **P0** = required by the rubric, must work by Dec 4. **P1** = needed f
 
 ## 7. DRS changes (`Mining-Project` engine)
 
-Done as a new engine in `sgs_drs/drs/engine.py` (plain Python, no Excel expressions). Each item below maps onto it, and the old-engine-specific items (expression hooks, the `output_statistics.py` bug, `eval` speed) no longer apply.
+Done as a new engine in `sgs_drs/drs/` (split into one file per job, mirroring Mining-Project) (plain Python, no Excel expressions). Each item below maps onto it, and the old-engine-specific items (expression hooks, the `output_statistics.py` bug, `eval` speed) no longer apply.
 
 - [x] **P0** **Replace random parcel generation.** Assignment sequences 4, 5 and 6 currently draw facies from `parameterVector_GeostatisticalModelParameters`. Use the empty `external_code_1/2` hooks in `assignment_execution.py` to load the next SGS parcel instead, setting `MassOfCurrentParcel` and `PercentageOfOre2InCurrentParcel`.
 - [x] **P0** **Recalibrate `config.py` to Tables 4 and 5.** Ore1 = sulphide, Ore2 = oxide.
