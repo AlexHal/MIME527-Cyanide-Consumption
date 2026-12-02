@@ -1,0 +1,51 @@
+{
+  "n_realizations": 100,
+  "hard_data_max_abs_error_kgpt": 2.1005448758160128e-07,
+  "ks_mean": 0.031150449795254113,
+  "ks_max": 0.06714680967760495,
+  "declustered_data_mean": 2.215006954522138,
+  "naive_data_mean": 2.277869994736472,
+  "realization_mean_avg": 2.274956703186035,
+  "truth_mean": 2.2234368475179753,
+  "normal_score_mean_avg": 0.05648730364774108,
+  "normal_score_var_avg": 0.9500412791285995,
+  "sulphide_fraction_avg": 0.38961512170113033,
+  "sulphide_fraction_truth": 0.3763213788725861,
+  "variogram_lags_m": [
+    11.1,
+    23.7,
+    37.9,
+    52.6,
+    67.8,
+    82.7,
+    97.9,
+    112.6,
+    127.3,
+    142.4
+  ],
+  "variogram_model": [
+    0.403,
+    0.586,
+    0.66,
+    0.733,
+    0.801,
+    0.861,
+    0.914,
+    0.954,
+    0.982,
+    0.998
+  ],
+  "variogram_realizations_mean": [
+    0.421,
+    0.573,
+    0.604,
+    0.691,
+    0.768,
+    0.851,
+    0.891,
+    0.902,
+    0.928,
+    0.938
+  ],
+  "declustering_cell_m": 70.0
+}
