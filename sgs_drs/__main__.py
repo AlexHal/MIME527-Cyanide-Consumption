@@ -1,8 +1,8 @@
 """Command-line entry point.
 
     python -m sgs_drs demo                 # 3 realizations, full policy sweep (about 2 minutes)
-    python -m sgs_drs full                 # cfg.sgs.n_realizations (3 during development)
-    python -m sgs_drs full -n 100          # final run: 100 realizations (cached after the first run)
+    python -m sgs_drs full                 # 100 realizations (cfg.sgs.n_realizations), cached after the first run
+    python -m sgs_drs full -n 20           # any other number of realizations
     python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
