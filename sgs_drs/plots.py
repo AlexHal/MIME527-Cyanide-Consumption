@@ -12,6 +12,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.lines  # noqa: E402
+import matplotlib.patches  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -361,4 +363,108 @@ def plot_convergence(df: pd.DataFrame, x_level: int, y_over_x: float, path: Path
         ax.set_xlabel("Number of realizations")
     axes[0, 0].legend()
     fig.suptitle(f"Convergence of the Monte Carlo estimates (base X, Y/X = {y_over_x:.0%})", x=0.01, ha="left", fontsize=10)
+    return _save(fig, path)
+
+
+# --------------------------------------------------------------------- grade model
+def plot_grade_model(setup, path: Path) -> Path:
+    """Deterministic grade model: Au, vein width, mined/left-in-place, and NaCN zones."""
+    from matplotlib.colors import ListedColormap, LogNorm
+
+    from .mine_plan import build_block_model
+    from .synthetic_geology import water_table_depth
+
+    grid, t, cfg = setup.grid, setup.truth, setup.cfg
+    c = grid.cfg
+    bm = build_block_model(grid, t, cfg.mine)
+    fig, axes = plt.subplots(4, 1, figsize=(11, 13), sharex=True, gridspec_kw={"hspace": 0.3})
+
+    im = axes[0].imshow(grid.to_image(t.au), extent=(0, c.length, c.depth, 0), cmap=BLUE_RAMP,
+                        norm=LogNorm(vmin=0.3, vmax=40), aspect="equal", interpolation="nearest")
+    axes[0].set_title(f"(a) Au grade, undiluted (mean {t.au.mean():.1f} g/t, CV {t.au.std() / t.au.mean():.2f}): "
+                      f"ore shoots plunge {cfg.geology.shoot_plunge_deg:.0f}°", loc="left")
+    fig.colorbar(im, cax=axes[0].inset_axes([1.02, 0.05, 0.02, 0.9]), label="Au (g/t, log scale)")
+
+    im = axes[1].imshow(grid.to_image(t.width), extent=(0, c.length, c.depth, 0), cmap=BLUE_RAMP,
+                        vmin=0.5, vmax=4, aspect="equal", interpolation="nearest")
+    axes[1].set_title(f"(b) True vein width (mean {t.width.mean():.2f} m; mined at ≥ {cfg.mine.min_mining_width} m)", loc="left")
+    fig.colorbar(im, cax=axes[1].inset_axes([1.02, 0.05, 0.02, 0.9]), label="Width (m)")
+
+    # (c) what the plan does with each block
+    is_drift_row = (grid.k % grid.nodes_per_level) == grid.nodes_per_level - 1
+    ore = np.where(is_drift_row, bm.aueq_drift, bm.aueq_stope) >= cfg.mine.cutoff_aueq
+    cls = np.where(is_drift_row, np.where(ore, 2, 3), np.where(ore, 0, 1))
+    labels = ["Stope ore (mined)", "Stope below cutoff (left in place)", "Drift ore", "Drift waste (to dump)"]
+    cols = [SERIES[0], "#e7e7e7", SERIES[2], SERIES[1]]
+    axes[2].imshow(grid.to_image(cls), extent=(0, c.length, c.depth, 0), cmap=ListedColormap(cols),
+                   vmin=-0.5, vmax=3.5, aspect="equal", interpolation="nearest")
+    share = (cls[~is_drift_row] == 1).mean()
+    axes[2].set_title(f"(c) Mine plan at {cfg.mine.cutoff_aueq} g/t AuEq (diluted): {share:.0%} of stope blocks below cutoff",
+                      loc="left")
+    axes[2].legend(handles=[matplotlib.patches.Patch(color=col, label=lab) for col, lab in zip(cols, labels)],
+                   loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
+
+    zone_cols = [SERIES[0], SERIES[1], SERIES[6]]
+    zimg = np.where(t.is_sulphide, t.zone + 3, t.zone)
+    pal = ["#9dc8f7", "#f9c4a6", "#c8bdf5", SERIES[0], SERIES[1], SERIES[6]]
+    axes[3].imshow(grid.to_image(zimg), extent=(0, c.length, c.depth, 0), cmap=ListedColormap(pal),
+                   vmin=-0.5, vmax=5.5, aspect="equal", interpolation="nearest")
+    xs = np.linspace(0, c.length, 800)
+    axes[3].plot(xs, water_table_depth(xs, cfg.geology), color=INK, lw=1.2)
+    axes[3].set_title("(d) NaCN zones (light shade = low NaCN, dark shade = high NaCN ≥ 2.4 kg/t)", loc="left")
+    zl = ["Oxide zone", "Supergene band", "Primary sulphide zone"]
+    axes[3].legend(handles=[matplotlib.patches.Patch(color=col, label=lab) for col, lab in zip(zone_cols, zl)]
+                   + [matplotlib.lines.Line2D([], [], color=INK, lw=1.2, label="Paleo water table")],
+                   loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, title="Dark = high NaCN", title_fontsize=8)
+    for ax in axes:
+        ax.set_ylabel("Depth (m)")
+        ax.grid(False)
+    axes[-1].set_xlabel("Along strike (m)")
+    return _save(fig, path)
+
+
+def plot_grade_tonnage(setup, path: Path) -> Path:
+    """Grade-tonnage curve of the stope blocks (diluted AuEq)."""
+    from .mine_plan import build_block_model
+
+    grid, cfg = setup.grid, setup.cfg
+    bm = build_block_model(grid, setup.truth, cfg.mine)
+    stope = (grid.k % grid.nodes_per_level) != grid.nodes_per_level - 1
+    g, tn = bm.aueq_stope[stope], bm.stope_tonnes[stope]
+    cut = np.linspace(0, 10, 101)
+    tonnes = np.array([tn[g >= c].sum() for c in cut]) / 1e6
+    grade = np.array([np.average(g[g >= c], weights=tn[g >= c]) if (g >= c).any() else np.nan for c in cut])
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+    axes[0].plot(cut, tonnes, color=SERIES[0])
+    axes[0].set_ylabel("Stope tonnes above cutoff (Mt)")
+    axes[1].plot(cut, grade, color=SERIES[1])
+    axes[1].set_ylabel("Mean AuEq above cutoff (g/t)")
+    c0 = cfg.mine.cutoff_aueq
+    i0 = int(np.argmin(np.abs(cut - c0)))
+    for ax, v, fmt in ((axes[0], tonnes[i0], "{:.2f} Mt"), (axes[1], grade[i0], "{:.1f} g/t")):
+        ax.axvline(c0, color=NEUTRAL, ls="--", lw=1)
+        ax.scatter([c0], [v], color=INK, s=20, zorder=3)
+        ax.annotate(f"cutoff {c0} g/t: " + fmt.format(v), (c0, v), xytext=(8, 6), textcoords="offset points")
+        ax.set_xlabel("AuEq cutoff (g/t, diluted)")
+    fig.suptitle("Grade-tonnage curve, stope blocks (deterministic grades, same for every realization)",
+                 x=0.01, ha="left", fontsize=10)
+    return _save(fig, path)
+
+
+def plot_sgs_summary(setup, reals: np.ndarray, path: Path) -> Path:
+    """Pointwise P10/P50/P90 of simulated NaCN and the P90-P10 spread, with hard data."""
+    grid = setup.grid
+    c = grid.cfg
+    p10, p50, p90 = np.percentile(reals, [10, 50, 90], axis=0)
+    fig, axes = plt.subplots(4, 1, figsize=(10, 12), sharex=True, gridspec_kw={"hspace": 0.3})
+    for ax, (v, lab) in zip(axes[:3], ((p10, "P10"), (p50, "P50"), (p90, "P90"))):
+        im = _long_section(ax, grid, v, f"{lab} of simulated NaCN over {len(reals)} realizations", vmin=0, vmax=5.6)
+        ax.set_xlabel("")
+    fig.colorbar(im, ax=axes[:3], shrink=0.6, label="NaCN (kg/t)")
+    im2 = _long_section(axes[3], grid, p90 - p10, "Uncertainty: P90 - P10 (dots = hard data)", vmin=0, vmax=4)
+    hd = setup.hard
+    axes[3].scatter(hd.x, hd.z, s=4, color=INK, lw=0)
+    axes[3].set_xlim(0, c.length)
+    axes[3].set_ylim(c.depth, 0)
+    fig.colorbar(im2, ax=axes[3], shrink=0.9, label="P90 - P10 (kg/t)")
     return _save(fig, path)

@@ -34,9 +34,12 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_declustering(setup, fig / "02_declustering.png")
     plots.plot_histograms(setup, fig / "03_histograms.png")
     plots.plot_variograms(setup, fig / "04_variograms.png")
+    plots.plot_grade_model(setup, fig / "14_grade_model.png")
+    plots.plot_grade_tonnage(setup, fig / "15_grade_tonnage.png")
 
     reals = run_sgs(cfg, n)
     plots.plot_realizations(setup, reals, fig / "05_realizations.png")
+    plots.plot_sgs_summary(setup, reals, fig / "16_sgs_uncertainty.png")
     plots.plot_histogram_reproduction(setup, reals, fig / "06_histogram_reproduction.png")
     plots.plot_feed_profile(setup, reals, parcels_for, fig / "07_feed_profile.png")
     val = report.sgs_validation(setup, reals)
