@@ -326,6 +326,26 @@ class ExperimentConfig:
     n_workers: int = 0                  # 0 = use all CPU cores minus one
 
 
+# --------------------------------------------------------------------------------------
+# 3D placement of the vein and the drillholes (for 3D views only)
+# --------------------------------------------------------------------------------------
+@dataclass
+class Geometry3DConfig:
+    """Puts the 2D long section back into 3D for visualisation.
+
+    The SGS works in the vein plane (Ref04's 2D simplification). In 3D the vein is a thin
+    sheet dipping 70 deg, with gentle undulations, and the hard data are drillhole pierce
+    points and drift channel samples on that sheet. None of this changes the simulation.
+    """
+
+    vein_dip_deg: float = 70.0              # dip of the vein toward +y
+    undulation_amplitude: float = 8.0       # m, waviness of the vein surface
+    undulation_wavelength: float = 220.0    # m
+    surface_hole_dip_deg: float = 60.0      # exploration holes drilled from surface
+    station_offset: float = 90.0            # m, hanging-wall drill drive for the infill fans
+    station_above_window: float = 40.0      # m, drill drive depth above the infill window top
+
+
 @dataclass
 class ProjectConfig:
     grid: GridConfig = field(default_factory=GridConfig)
@@ -338,4 +358,5 @@ class ProjectConfig:
     drs: DRSConfig = field(default_factory=DRSConfig)
     economics: EconomicsConfig = field(default_factory=EconomicsConfig)
     experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
+    geometry3d: Geometry3DConfig = field(default_factory=Geometry3DConfig)
     output_dir: str = "output"
