@@ -59,7 +59,7 @@ def build_setup(cfg: ProjectConfig) -> Setup:
                                      tail_max=max(g.oxide_nacn_max, g.sulphide_nacn_max))
     vario = VariogramModel(cfg.variogram)
     inputs = prepare_inputs(grid, hard["x"].to_numpy(), hard["z"].to_numpy(), hard["nacn"].to_numpy(),
-                            transform, vario, cfg.sgs)
+                            transform, vario, cfg.sgs, active=truth.vein)
     sequence = build_mining_sequence(grid, truth, cfg.mine)
     return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence)
 

@@ -8,6 +8,8 @@ Mining sequence (Ref04 Fig. 14 and 18b), the same for every realization:
     from the two ends of the level back toward the access. Within a slice the benches are
     taken from the bottom up.
 
+Only blocks inside the vein outline are mined; drifts follow the vein and end at its tips.
+
 Tonnage and dilution (narrow vein):
   * A stope block is mined at max(true vein width, minimum mining width 1.2 m). Where the
     vein pinches below 1.2 m, barren wall rock is added and the grade drops in proportion.
@@ -107,7 +109,8 @@ def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig) -> Mi
     is_drift = np.asarray(drift_flag)
     aueq = np.where(is_drift, bm.aueq_drift[nodes], bm.aueq_stope[nodes])
     ore = aueq >= cfg.cutoff_aueq
-    keep = ore | is_drift          # sub-cutoff stope blocks stay in place
+    keep = (ore | is_drift) & truth.vein[nodes]   # sub-cutoff stope blocks stay in place;
+                                                  # drifts follow the vein and stop at its ends
     nodes, is_drift, ore = nodes[keep], is_drift[keep], ore[keep]
     tonnes = np.where(is_drift, bm.drift_tonnes[nodes], bm.stope_tonnes[nodes])
     au = np.where(is_drift, bm.au_drift[nodes], bm.au_stope[nodes])

@@ -10,6 +10,8 @@ One realization:
           (SK, mean 0), draw from N(mu, sigma^2), append the node to the factor.
   3. Back-transform the normal scores to kg/t.
 
+Only nodes inside the vein outline are simulated; nodes outside it stay NaN.
+
 Hard data are moved to the centre of the node that contains them (data falling in the same
 node are averaged). Those nodes keep the data value and are not simulated, so every
 realization honours the hard data exactly.
@@ -40,17 +42,24 @@ class SGSInputs:
     vario: VariogramModel
     cfg: SGSConfig
     cov_table: NodeCovarianceTable
+    active: np.ndarray              # bool per node: inside the vein (the simulation domain)
 
 
 def prepare_inputs(grid: Grid, x: np.ndarray, z: np.ndarray, nacn: np.ndarray,
-                   transform: NormalScoreTransform, vario: VariogramModel, cfg: SGSConfig) -> SGSInputs:
-    """Move the hard data to node centres, averaging data that share a node."""
+                   transform: NormalScoreTransform, vario: VariogramModel, cfg: SGSConfig,
+                   active: np.ndarray | None = None) -> SGSInputs:
+    """Move the hard data to node centres, averaging data that share a node.
+
+    ``active`` marks the nodes inside the vein; only those are simulated (default: all).
+    """
     nodes = grid.node_at(x, z)
     scores = transform.forward(nacn)
     uniq, inv = np.unique(nodes, return_inverse=True)
     avg = np.bincount(inv, weights=scores) / np.bincount(inv)
     table = NodeCovarianceTable(vario, grid.cfg.nx, grid.cfg.nz, grid.cfg.node_spacing)
-    return SGSInputs(grid, uniq, avg, transform, vario, cfg, table)
+    if active is None:
+        active = np.ones(grid.n_nodes, bool)
+    return SGSInputs(grid, uniq, avg, transform, vario, cfg, table, np.asarray(active, bool))
 
 
 def _distance_to_box(xy: np.ndarray, box: tuple[float, float, float, float]) -> np.ndarray:
@@ -85,7 +94,9 @@ def simulate_panel(inp: SGSInputs, panel: int, scores: np.ndarray, is_hard: np.n
 
     # (b) random path through the panel's unsampled nodes
     targets = grid.panel_nodes(panel)
-    targets = targets[~is_hard[targets]]
+    targets = targets[~is_hard[targets] & inp.active[targets]]
+    if len(targets) == 0:
+        return 0                     # panel lies entirely outside the vein
     path = fisher_yates_shuffle(targets, rng)
 
     # (c) expanding-Cholesky SK along the path (residuals from the SK mean)
