@@ -69,6 +69,13 @@ PROB_CMAP = plt.get_cmap("Oranges").copy()
 PROB_CMAP.set_bad(OUTSIDE)
 
 
+def _nanmean0(a: np.ndarray) -> np.ndarray:
+    """Mean over realizations; NaN (outside the vein) without a warning."""
+    with np.errstate(all="ignore"), __import__("warnings").catch_warnings():
+        __import__("warnings").simplefilter("ignore", category=RuntimeWarning)
+        return np.nanmean(a, axis=0)
+
+
 def _in_vein(setup, values: np.ndarray) -> np.ndarray:
     """Blank (NaN) every node outside the vein outline, so maps show the vein's shape."""
     return np.where(setup.truth.vein, values, np.nan)
@@ -205,7 +212,7 @@ def plot_sgs_maps(setup, reals: np.ndarray, path: Path) -> Path:
     maps = [
         (reals[0], "Realization 0", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
         (reals[1], "Realization 1", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
-        (np.nanmean(reals, axis=0), f"E-type (mean of {len(reals)})", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
+        (_nanmean0(reals), f"E-type (mean of {len(reals)})", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
         (_in_vein(setup, (reals >= thr).mean(axis=0)), f"P(NaCN ≥ {thr} kg/t), i.e. Ore 1", PROB_CMAP, (0, 1),
          "Probability"),
     ]
@@ -227,7 +234,7 @@ def plot_realizations(setup, reals: np.ndarray, path: Path) -> Path:
     panels = [(_in_vein(setup, setup.truth.nacn), "Synthetic truth (unknown in practice)")]
     for i in range(min(3, len(reals))):
         panels.append((reals[i], f"SGS realization {i}"))
-    panels.append((np.nanmean(reals, axis=0), f"E-type mean of {len(reals)} realizations"))
+    panels.append((_nanmean0(reals), f"E-type mean of {len(reals)} realizations"))
     fig, axes = plt.subplots(len(panels), 1, figsize=(9, 2.9 * len(panels)), sharex=True,
                              gridspec_kw={"hspace": 0.3})
     for ax, (vals, title) in zip(axes, panels):
