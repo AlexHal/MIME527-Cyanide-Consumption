@@ -77,7 +77,10 @@ def build_setup(cfg: ProjectConfig) -> Setup:
 
 def _workers(cfg: ProjectConfig, n_tasks: int) -> int:
     """Number of worker processes. Each worker runs single-threaded BLAS (set through the
-    environment, which spawned workers inherit) so they do not oversubscribe the cores."""
+    environment, which spawned workers inherit) so they do not oversubscribe the cores.
+
+    Same idea as Mining-Project/run_concurrently.java (independent DRS runs on a pool of
+    worker threads), done here with Python's ProcessPoolExecutor instead of a Java launcher."""
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ[var] = "1"
     n = cfg.experiment.n_workers or max(1, (os.cpu_count() or 2) - 1)

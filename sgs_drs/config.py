@@ -284,6 +284,17 @@ def default_stage2() -> StageConfig:
 
 @dataclass
 class DRSConfig:
+    """DRS settings.
+
+    Follows the Parameters / ControlVars dataclasses of Mining-Project/config.py:
+      parameter_DurationOfProductionCampaigns -> campaign_days (34 there, 29 here per Ref04)
+      parameter_DurationOfShutdowns           -> shutdown_days
+      controlVariable_DurationOfContingencySegments -> contingency_segment_days
+      controlVariable_TargetOreStockLevel     -> StageConfig.target_stock (X)
+      controlVariable_CriticalOre2Level       -> StageConfig.critical_ore2 (Y)
+      parameter_Mode{A,B}Ore{1,2}MillingRate  -> OperatingConfiguration throughput x blend
+    """
+
     stage1: StageConfig = field(default_factory=default_stage1)
     stage2: StageConfig = field(default_factory=default_stage2)
     stage2_start_day: float = 780.0        # start of P27 (26 periods of 30 days)
