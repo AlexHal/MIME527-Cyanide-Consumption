@@ -8,15 +8,16 @@ The brief and rubric are in `2026 - Term Project - Description and Rubric.pdf`. 
 
 ```bash
 pip install -r requirements.txt
-python -m sgs_drs demo            # 4 realizations, full policy sweep, a few minutes on first run
-python -m sgs_drs full            # 100 realizations, about 30 min for the SGS the first time (then cached)
+python -m sgs_drs demo            # 3 realizations, full policy sweep, a few minutes on first run
+python -m sgs_drs full            # 3 realizations during development (SGSConfig.n_realizations)
+python -m sgs_drs full -n 100     # final run: 100 realizations, about 30 min the first time (then cached)
 python -m sgs_drs single --yx 0.75   # one realization and one policy; prints every KPI
 python -m pytest tests            # 31 tests
 ```
 
 Outputs are written to `output/<command>/`:
 - `figures/`:
-  - geostatistics: hard data map, declustering, histograms, variograms, SGS maps (`05_sgs_maps.png`), truth vs. realizations, histogram reproduction, P10/P50/P90 uncertainty (`16_sgs_uncertainty.png`), 3D vein and drillholes (`17_drillholes_3d.png`), cross-section across the vein (`18_cross_section.png`)
+  - geostatistics: hard data map, declustering, histograms, variograms, SGS maps (`05_sgs_maps.png`), truth vs. realizations, histogram reproduction, P10/P50/P90 uncertainty (`16_sgs_uncertainty.png`), 3D vein and drillholes (`17_drillholes_3d.png`), cross-section across the vein (`18_cross_section.png`), one realization seen from three directions: long section, cross-sections and level plans (`19_sgs_views.png`)
   - grades and mine plan: grade model (`14_grade_model.png`), grade–tonnage curve, feed profile
   - DRS results: KPIs vs. policy, trade-off, costs, mode shares, stockpile trace, convergence
 - `kpi_runs.csv`: one row per realization × policy × stage
@@ -115,7 +116,8 @@ The random fields use an exponential covariance (spectral method), so the textur
 
 ## Key modelling choices
 
-- **Simple Kriging (SK) in normal-score space with mean 0.** That is the mean of the declustered distribution, as the brief requires. Ref04 used Ordinary Kriging. SK assumes a stationary mean, so it smooths out the depth trend in sulphide content wherever data are sparse. This should be discussed in the report.
+- **Simple Kriging (SK) with context-supported means.** SK needs a known mean. Each geological zone gets its own declustered normal-score mean: the oxide zone, the supergene band and the primary sulphide zone, separated by the interpreted paleo water table. SK then works on residuals from that mean, with the variogram sill rescaled to the residual variance. With one global mean (Ref04 used Ordinary Kriging instead), the faulted supergene band faded away from the data. With zone means it shows as a band in every realization. Set `SGSConfig.zone_means = False` for a single global mean of 0.
+- **Variogram.** Exactly Ref04 Table 3. Its two directions (azimuth 0°/dip 35° and azimuth 0°/dip 125°) lie in one vertical north–south plane, which for a north-striking vein is the long section, so the model uses a major axis 35° below strike and a minor axis at 125°. The ranges are only mildly anisotropic (150 × 90 m), so the texture inside each zone is roundish; the vein's shape shows in the 3D, cross-section and level-plan views.
 - **Expanding Cholesky.** Each panel has one Cholesky factor L of its covariance matrix. When a node is simulated, it joins the conditioning data by appending one row to L, namely the vector y = L⁻¹k that was already computed for kriging. The factor is never recomputed. The SK mean is yᵀv and the variance is C(0) − yᵀy. A panel costs O(P³/6), with P ≈ 2,600 (2,400 nodes plus up to 64 hard data plus up to 160 border nodes from neighbouring panels).
 - **Neighbourhood.** Hard data within a 150 m search radius of the panel (at most 64), plus already-simulated nodes in a 12 m border strip of neighbouring panels, so panels join without seams.
 - **Ore types.** A block is Ore 1 (sulphide, high NaCN) if its simulated NaCN is at least 2.4 kg/t, otherwise Ore 2 (oxide, the critical ore).
