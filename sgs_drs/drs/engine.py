@@ -85,6 +85,7 @@ class DRSResult:
     end_time: float
     parcels_used: int
     trace: list[tuple] | None
+    parcel_start: np.ndarray | None = None   # day each parcel started to be mined (NaN = never)
 
 
 class MiningSystemDRS:
@@ -116,6 +117,7 @@ class MiningSystemDRS:
         self.trace: list[tuple] = []
         self.finished = False
         self._campaign_stockout = False      # did the current campaign run out of Ore 2?
+        self.parcel_start = np.full(parcels.n, np.nan)
         self.cont_feed = ORE1                # ore fed during a contingency
 
     # ------------------------------------------------------------------ helpers
@@ -156,6 +158,7 @@ class MiningSystemDRS:
             self.finished = True
             return False
         self.parcel_left = float(self.p.tonnes[self.parcel])
+        self.parcel_start[self.parcel] = self.t
         return True
 
     def _fill_to(self, target: float) -> None:
@@ -393,4 +396,4 @@ class MiningSystemDRS:
             self.trace.append((self.t, self.stage, self.state_name, *self.piles))
         if n >= max_events:
             raise RuntimeError("DRS did not finish: possible zero-time event loop.")
-        return DRSResult(self.totals, self.t, self.parcel, self.trace if self.record else None)
+        return DRSResult(self.totals, self.t, self.parcel, self.trace if self.record else None, self.parcel_start)
