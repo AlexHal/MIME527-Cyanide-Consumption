@@ -52,10 +52,15 @@ class Rates:
     mine: float = 0.0                         # tonnes of ore excavated per day
     nacn_mode: float = 0.0                    # kg/t, from Tables 4-5
 
+    # [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx, confExString_LevelRate,
+    #  Ore1Stock / Ore2Stock rows: pile rate = mining rate x parcel share of that ore - milling
+    #  rate of that ore, e.g. "(ModeAOre1+ModeAOre2)*(1-PercentageOfOre2InCurrentParcel/100)
+    #  - parameter_ModeAOre1MillingRate". Adapted: one vector formula for both piles]
     def pile_rate(self, frac_ore1: float) -> np.ndarray:
         inflow = self.mine * np.array([frac_ore1, 1.0 - frac_ore1])
         outflow = self.mill * np.asarray(self.feed_fraction)
         return inflow - outflow
+    # [Mining-Project reuse end]
 
 
 @dataclass
@@ -204,6 +209,10 @@ class MiningSystemDRS:
         # SURGE: the short pile is fed straight from the mine, which speeds up to cover the
         # blend, up to max_surge_factor x the mill rate. If even that is not enough, the mill
         # slows down to keep the blend.
+        # [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx, confExString_LevelRate,
+        #  ModeAMineSurging / ModeBMineSurging columns: mine rate = mill rate x blend share / parcel
+        #  share, e.g. "parameter_ModeAOre1MillingRate*100/(100-PercentageOfOre2InCurrentParcel)".
+        #  Adapted: written in Python, with a surge cap added]
         f = (op.sulphide_fraction, 1 - op.sulphide_fraction)
         short = ORE2 if self.recuperative else ORE1
         p_short = self.frac1 if short == ORE1 else 1 - self.frac1
@@ -211,6 +220,7 @@ class MiningSystemDRS:
         mine = mine_max if p_short <= EPS else min(op.throughput * f[short] / p_short, mine_max)
         mill = min(op.throughput, mine * p_short / f[short]) if f[short] > 0 else op.throughput
         return Rates(mill, f, mine, op.nacn)
+        # [Mining-Project reuse end]
 
     # ------------------------------------------------------------------ thresholds
     def _next_event(self, r: Rates) -> tuple[float, str]:
@@ -318,6 +328,11 @@ class MiningSystemDRS:
             tot.add_event("mine_surge")
         self.mode = mode
 
+    # [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx,
+    #  confExString_UpperTimerResultantRateConfiguration, Shutdown column: at the end of a
+    #  shutdown choose ModeA/ModeB from (Ore2Stock_Level > controlVariable_CriticalOre2Level)
+    #  and the mine-surging variant when OreStock_Level > controlVariable_TargetOreStockLevel.
+    #  Adapted: per-stage X and Y, and Y = 0 means never recuperative]
     def _policy_says_recuperative(self) -> bool:
         """(X, Y) rule: use the recuperative configuration when Ore 2 is at or below Y.
 
@@ -341,7 +356,15 @@ class MiningSystemDRS:
     def _resume(self) -> None:
         """Back to normal running: surge while the stockpile is above target, else regular."""
         self._enter(SURGE if self.piles.sum() > self.stage_cfg.target_stock + 1e-6 else REGULAR)
+    # [Mining-Project reuse end]
 
+    # [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx,
+    #  confExString_Lower/UpperLevelResultantRateConfiguration and the timer equivalents:
+    #  Ore2 empty in ModeA -> ModeAContingency, Ore1 empty in ModeA -> ModeAMineSurging,
+    #  Ore1 empty in ModeB -> ModeBContingency, Ore2 empty in ModeB -> ModeBMineSurging,
+    #  OreStock back to target in surging -> regular, campaign timer -> Shutdown, contingency
+    #  segment timer -> back to the mode. Adapted: written as Python event handlers, plus the
+    #  pad-capacity event]
     def _handle(self, event: str) -> None:
         if event == "horizon":
             self.finished = True
@@ -382,8 +405,14 @@ class MiningSystemDRS:
             # The pad is full, so the blend cannot be held: feed only the ore that is not short.
             short = ORE2 if self.recuperative else ORE1
             self._enter(CONTINGENCY, ORE1 if short == ORE2 else ORE2)
+    # [Mining-Project reuse end]
 
     # ------------------------------------------------------------------ main loop
+    # [Mining-Project reuse begin: DRS_Simulator.py, run_simulation: record the initial state,
+    #  then loop {find next threshold, advance levels, execute the event, update the rate
+    #  configuration} until the terminating condition, recording the series as it goes.
+    #  Adapted: the record() series become self.trace; initial levels come from X instead of
+    #  fixed Excel values]
     def run(self, max_events: int = 1_000_000) -> DRSResult:
         self._started = False
         self._fill_to(self.cfg.stage1.target_stock)
@@ -404,3 +433,4 @@ class MiningSystemDRS:
         if n >= max_events:
             raise RuntimeError("DRS did not finish: possible zero-time event loop.")
         return DRSResult(self.totals, self.t, self.parcel, self.trace if self.record else None, self.parcel_start)
+    # [Mining-Project reuse end]
