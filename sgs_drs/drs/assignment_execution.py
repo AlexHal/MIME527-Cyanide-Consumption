@@ -20,10 +20,6 @@ if TYPE_CHECKING:
     from .drs_simulator import MiningSystemDRS
 
 
-# [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx, assignment sequence 2
-#  (BeginNewCampaignOrShutdown) and confExString_UpperTimerResultantRateConfiguration,
-#  Shutdown column: reset the campaign timer and choose the next configuration.
-#  Adapted: stage switch at day 780 and per-stage (X, Y)]
 def start_campaign(sim: MiningSystemDRS) -> None:
     """End of a shutdown (assignment sequence 2): maybe switch stage, then apply the (X, Y) rule."""
     if sim.stage == 1 and sim.t >= sim.cfg.stage2_start_day - EPS:
@@ -34,16 +30,8 @@ def start_campaign(sim: MiningSystemDRS) -> None:
     sim.campaign_timer = 0.0
     sim._campaign_stockout = False
     resume(sim)
-# [Mining-Project reuse end]
 
 
-# [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx,
-#  confExString_Lower/UpperLevelResultantRateConfiguration and the timer equivalents:
-#  Ore2 empty in ModeA -> ModeAContingency, Ore1 empty in ModeA -> ModeAMineSurging,
-#  Ore1 empty in ModeB -> ModeBContingency, Ore2 empty in ModeB -> ModeBMineSurging,
-#  OreStock back to target in surging -> regular, campaign timer -> Shutdown, contingency
-#  segment timer -> back to the mode. Adapted: written as Python event handlers, plus the
-#  pad-capacity event]
 def handle_event(sim: MiningSystemDRS, event: str) -> None:
     if event == "horizon":
         sim.finished = True
@@ -84,4 +72,3 @@ def handle_event(sim: MiningSystemDRS, event: str) -> None:
         # The pad is full, so the blend cannot be held: feed only the ore that is not short.
         short = ORE2 if sim.recuperative else ORE1
         enter_mode(sim, CONTINGENCY, ORE1 if short == ORE2 else ORE2)
-# [Mining-Project reuse end]

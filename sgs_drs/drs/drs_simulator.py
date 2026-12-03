@@ -116,11 +116,6 @@ class MiningSystemDRS:
         return float(self.p.frac_ore1[self.parcel]) if self.parcel < self.p.n else 0.0
 
     # ------------------------------------------------------------------ main loop
-    # [Mining-Project reuse begin: DRS_Simulator.py, run_simulation: record the initial state,
-    #  then loop {find next threshold, advance levels, execute the event, update the rate
-    #  configuration} until the terminating condition, recording the series as it goes.
-    #  Adapted: the record() series become self.trace; initial levels come from X instead of
-    #  fixed Excel values]
     def run(self, max_events: int = 1_000_000) -> DRSResult:
         initialize(self)
         n = 0
@@ -137,4 +132,3 @@ class MiningSystemDRS:
         if n >= max_events:
             raise RuntimeError("DRS did not finish: possible zero-time event loop.")
         return DRSResult(self.totals, self.t, self.parcel, self.trace if self.record else None, self.parcel_start)
-    # [Mining-Project reuse end]

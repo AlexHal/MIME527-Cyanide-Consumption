@@ -110,7 +110,7 @@ Mine surging takes 12% of the time in Stage 1 and 23% in Stage 2 at Y/X = 75%. T
 5. **NaCN per tonne barely changes.** Across the useful policies it varies by under 2%. The NaCN cost savings (4–12%) follow the drop in tonnes processed, unlike Ref04's 14% at constant throughput. The benefit of the policy shows up instead in avoided cyanide spikes and lost recovery: metal lost to low contingency recovery falls from USD 1.40M to 0.47M/yr in Stage 1 and from 0.79M to 0.12M/yr in Stage 2.
 6. **Lower throughput defers revenue.** At Y/X = 75% the plant processes about 4–9% less ore per year. That ore is not lost, but its revenue is deferred, which is larger in dollar terms than the cyanide savings. Hence, the case for the recuperative mode rests on avoiding stockout-related operating problems (cyanide spikes, Cu and Mn impurities, lower Ag recovery, Ref04), not on cyanide cost alone.
 
-7. **Optimised trigger.** Bayesian optimisation (reused from Mining-Project; `python -m sgs_drs optimize`, 20 realizations, `results/optimization_samples.csv`) maximises throughput while keeping the share of campaigns with a critical stockout at or below 25%. Stage 2: best Y/X ≈ 43% at 2,315 t/d, with 24% of campaigns affected and about 24 stockout days. Stage 1: no trigger meets 25% without losing most throughput; the optimum (Y/X ≈ 94%, 1,509 t/d) still leaves 28% of campaigns affected. This confirms finding 4 (Figure 22).
+7. **Optimised trigger.** Bayesian optimisation (`python -m sgs_drs optimize`, 20 realizations, `results/optimization_samples.csv`) maximises throughput while keeping the share of campaigns with a critical stockout at or below 25%. Stage 2: best Y/X ≈ 43% at 2,315 t/d, with 24% of campaigns affected and about 24 stockout days. Stage 1: no trigger meets 25% without losing most throughput; the optimum (Y/X ≈ 94%, 1,509 t/d) still leaves 28% of campaigns affected. This confirms finding 4 (Figure 22).
 
 **Suggested operating policy and design.** Use a larger stockpile pad (X = 6 kt in Stage 1, 10 kt in Stage 2) with a trigger of Y/X ≈ 25–50%. In Stage 2 this keeps throughput within 1–3% of the maximum while reducing the median critical stockout to 6–16 days. For Stage 1, evaluate a recuperative configuration with more sulphide tolerance before production enters the supergene band.
 
@@ -170,13 +170,14 @@ Suggested numbering and captions. Files are in `results/figures/`.
 | 20 | `19_sgs_views.png` | One SGS realization seen as a long section, cross-sections and level plans |
 | 21 | `20_mining_progress.png` | How the DRS mines the vein: day each block was mined, progress snapshots, and the order of excavation within a level |
 | 22 | `21_optimization.png` | Bayesian optimisation of the recuperative trigger Y/X per stage (GP surrogate and stockout risk) |
+| 23 | `22_cholesky_benchmark.png` | Expanding Cholesky vs. refactorising at every SGS step: identical values, about 120× faster for a 2,600-point panel |
 | – | `05b_truth_vs_realizations.png` | Synthetic truth vs. realizations (optional, appendix) |
 
 ## 9. Suggested report outline (5–10 pages)
 
 1. **Project context**: a brownfield El Peñón-like narrow-vein mine entering its supergene and primary sulphide zones; a pre-feasibility study of stockpile and plant configuration design. Why 2D and a fixed sequence are justified (narrow vein, bench-and-fill). Negative outcome: Ore 2 stockout, giving cyanide spikes, impurities and lost Ag recovery (Ref04).
 2. **Data**: fictitious samples, declustering, normal scores and variogram (Figures 1–4, sections 1–2).
-3. **SGS**: Simple Kriging with zone means, Fisher-Yates path, expanding Cholesky; validation (Figures 5–6, 17–20, section 2).
+3. **SGS**: Simple Kriging with zone means, Fisher-Yates path, expanding Cholesky and its benchmark; validation (Figures 5–6, 17–20, 23, section 2).
 4. **Mine plan and DRS**: sequence, parcels, stockpiles, configurations A–D, (X, Y) policy, contingency and surge (Figures 7, 13, 15–16, 21; README).
 5. **Results**: tables in section 4; Figures 8–12, 14.
 6. **Design decision**: findings and suggested policy (section 5).

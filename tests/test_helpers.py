@@ -1,4 +1,4 @@
-"""Tests for the code reused from Mining-Project (threshold rule, statistics, optimiser)."""
+"""Tests for the threshold rule, KPI helpers and the optimiser."""
 
 import numpy as np
 import pytest

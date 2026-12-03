@@ -32,10 +32,6 @@ def compute_rates(sim: MiningSystemDRS) -> Rates:
     # SURGE: the short pile is fed straight from the mine, which speeds up to cover the
     # blend, up to max_surge_factor x the mill rate. If even that is not enough, the mill
     # slows down to keep the blend.
-    # [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx, confExString_LevelRate,
-    #  ModeAMineSurging / ModeBMineSurging columns: mine rate = mill rate x blend share / parcel
-    #  share, e.g. "parameter_ModeAOre1MillingRate*100/(100-PercentageOfOre2InCurrentParcel)".
-    #  Adapted: written in Python, with a surge cap added]
     f = (op.sulphide_fraction, 1 - op.sulphide_fraction)
     short = ORE2 if sim.recuperative else ORE1
     p_short = sim.frac1 if short == ORE1 else 1 - sim.frac1
@@ -43,4 +39,3 @@ def compute_rates(sim: MiningSystemDRS) -> Rates:
     mine = mine_max if p_short <= EPS else min(op.throughput * f[short] / p_short, mine_max)
     mill = min(op.throughput, mine * p_short / f[short]) if f[short] > 0 else op.throughput
     return Rates(mill, f, mine, op.nacn)
-    # [Mining-Project reuse end]

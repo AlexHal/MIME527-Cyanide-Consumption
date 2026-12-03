@@ -29,15 +29,10 @@ class Rates:
     mine: float = 0.0                         # tonnes of ore excavated per day
     nacn_mode: float = 0.0                    # kg/t, from Tables 4-5
 
-    # [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx, confExString_LevelRate,
-    #  Ore1Stock / Ore2Stock rows: pile rate = mining rate x parcel share of that ore - milling
-    #  rate of that ore, e.g. "(ModeAOre1+ModeAOre2)*(1-PercentageOfOre2InCurrentParcel/100)
-    #  - parameter_ModeAOre1MillingRate". Adapted: one vector formula for both piles]
     def pile_rate(self, frac_ore1: float) -> np.ndarray:
         inflow = self.mine * np.array([frac_ore1, 1.0 - frac_ore1])
         outflow = self.mill * np.asarray(self.feed_fraction)
         return inflow - outflow
-    # [Mining-Project reuse end]
 
 
 @dataclass

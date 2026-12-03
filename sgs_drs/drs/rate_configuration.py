@@ -34,11 +34,6 @@ def enter_mode(sim: MiningSystemDRS, mode: str, feed: int | None = None) -> None
     sim.mode = mode
 
 
-# [Mining-Project reuse begin: MiningSystemDRS_ConfExStrings_v4.xlsx,
-#  confExString_UpperTimerResultantRateConfiguration, Shutdown column: at the end of a
-#  shutdown choose ModeA/ModeB from (Ore2Stock_Level > controlVariable_CriticalOre2Level)
-#  and the mine-surging variant when OreStock_Level > controlVariable_TargetOreStockLevel.
-#  Adapted: per-stage X and Y, and Y = 0 means never recuperative]
 def policy_says_recuperative(sim: MiningSystemDRS) -> bool:
     """(X, Y) rule: use the recuperative configuration when Ore 2 is at or below Y.
 
@@ -52,4 +47,3 @@ def policy_says_recuperative(sim: MiningSystemDRS) -> bool:
 def resume(sim: MiningSystemDRS) -> None:
     """Back to normal running: surge while the stockpile is above target, else regular."""
     enter_mode(sim, SURGE if sim.piles.sum() > sim.stage_cfg.target_stock + 1e-6 else REGULAR)
-# [Mining-Project reuse end]
