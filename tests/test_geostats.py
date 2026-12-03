@@ -152,3 +152,13 @@ def test_small_sgs_honours_data_and_is_reproducible():
     assert not np.array_equal(r1, r3)
     assert not np.isnan(r1).any()
     assert np.allclose(r1[inp.hard_nodes], t.back(inp.hard_scores))
+
+
+def test_expanding_cholesky_matches_refactorising():
+    """Appending one Cholesky row per node gives the same SGS values as refactorising."""
+    from sgs_drs.benchmark import covariance_matrix, panel_points, simulate_expanding, simulate_refactorising
+
+    cfg = ProjectConfig()
+    vario = VariogramModel(cfg.variogram)
+    C = covariance_matrix(panel_points(150, cfg.grid.node_spacing, 1), vario)
+    np.testing.assert_allclose(simulate_expanding(C, vario, 7), simulate_refactorising(C, 7), atol=1e-10)

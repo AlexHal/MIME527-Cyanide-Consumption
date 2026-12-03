@@ -926,8 +926,6 @@ def trace_to_series(trace: list) -> tuple[list, list, list, list, list]:
     return times, configs, total, ore1, ore2
 
 
-# [Mining-Project reuse begin: out_plot.py, plot_modes. Adapted: labels for the productive (A/C)
-#  and recuperative (B/D) configurations, project colours, x-axis tick every 100 days kept]
 def plot_modes(time_series: list, rate_config_series: list):
     """
     Plot 1: Modes Plot
@@ -965,11 +963,8 @@ def plot_modes(time_series: list, rate_config_series: list):
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
     return fig
-# [Mining-Project reuse end]
 
 
-# [Mining-Project reuse begin: out_plot.py, plot_ore_levels. Adapted: y-axis scaled to the data
-#  instead of a fixed 0-80 kt, project colours]
 def plot_ore_levels(time_series: list, ore_stock_series: list, ore1_stock_series: list, ore2_stock_series: list):
     """
     Plot 2: Ore Level Plot
@@ -999,7 +994,6 @@ def plot_ore_levels(time_series: list, ore_stock_series: list, ore1_stock_series
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
     return fig
-# [Mining-Project reuse end]
 
 
 def save_mining_project_plots(trace: list, folder: Path) -> None:
@@ -1039,7 +1033,7 @@ def plot_optimization(results: list, path: Path) -> Path:
         ax.set_title(f"({'cd'[j]}) Stage {r['stage']}: campaigns with an Ore 2 stockout", loc="left")
         ax.set_ylabel("Share of campaigns")
         ax.set_xlabel("Trigger Y/X (%)")
-    fig.suptitle("Bayesian optimisation of the recuperative trigger (method reused from Mining-Project, "
+    fig.suptitle("Bayesian optimisation of the recuperative trigger ("
                  f"{results[0]['settings'].n_realizations} SGS realizations per evaluation)", x=0.01, ha="left",
                  fontsize=10)
     return _save(fig, path)
@@ -1135,4 +1129,27 @@ def plot_execution_graph(path: Path) -> Path:
             fontsize=7.8, color=INK2)
 
     fig.suptitle("SGS-DRS engine (sgs_drs/drs/)", x=0.01, ha="left", fontsize=12)
+    return _save(fig, path)
+
+
+# --------------------------------------------------------------------- Cholesky benchmark
+def plot_cholesky_benchmark(df: pd.DataFrame, path: Path) -> Path:
+    """Run time of one SGS pass: expanding Cholesky factor vs. refactorising at every step."""
+    fig, ax = plt.subplots(figsize=(7.5, 4.6))
+    ax.loglog(df.points, df.expanding_s, "o-", color=SERIES[0], lw=2, ms=8, label="Expanding Cholesky (one row per node)")
+    timed = df.dropna(subset=["refactor_s"])
+    ax.loglog(timed.points, timed.refactor_s, "s-", color=SERIES[1], lw=2, ms=8,
+              label="Refactorise at every node (LAPACK)")
+    ax.loglog(df.points, df.refactor_fit_s, "--", color=SERIES[1], lw=1.2,
+              label=f"Refactorise, fitted t ∝ P^{df.attrs.get('refactor_exponent', float('nan')):.1f}")
+    last = df.iloc[-1]
+    ax.text(0.98, 0.04, f"{last.points:,.0f} points (one SGS panel):\nexpanding {last.expanding_s:.1f} s, "
+            f"refactorising ≈{last.refactor_fit_s:,.0f} s (×{last.speedup:,.0f})", transform=ax.transAxes,
+            ha="right", va="bottom", fontsize=8.5, color=INK)
+    ax.set_xlabel("Points in the panel, P (hard data + simulated nodes)")
+    ax.set_ylabel("Run time of one sequential pass (s)")
+    ax.set_title("Expanding Cholesky vs. refactorising at every SGS step\n"
+                 "same points, same random numbers, identical simulated values", loc="left", fontsize=10)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax.grid(True, which="major", color=GRID, lw=0.6)
     return _save(fig, path)

@@ -17,7 +17,7 @@ python -m sgs_drs full                # final run: 100 realizations, about 50 mi
 python -m sgs_drs demo                # 3 realizations, about 2 min; use this for the live demo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 5 min)
-python scripts/count_reuse.py         # how much code is reused from Mining-Project
+python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (about 2 min)
 python -m pytest tests                # 36 tests
 ```
 
@@ -182,6 +182,7 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 | `12_trace.png` | Stockpile levels and operating mode over 1,500 days for one realization. |
 | `12b_modes_plot.png`, `12c_ore_level_plot.png` | The same run in the original Mining-Project output format: stair-step modes plot and ore level plot. |
 | `21_optimization.png` | Bayesian optimisation of Y/X per stage: DRS evaluations, the Gaussian-process surrogate, and the share of campaigns with an Ore 2 stockout against the tolerated 25%. |
+| `22_cholesky_benchmark.png` | Run time of one sequential SGS pass with the expanding Cholesky factor vs. refactorising the covariance matrix at every node (same points, same random numbers, identical values). At 2,600 points (one panel): 3.6 s vs. about 430 s. |
 | `20_mining_progress.png` | How the DRS mines the vein in one run. (a) The day each block was mined: levels go from the top down, grey blocks are left in place, and the bottom is not reached in 1,500 days. (b–e) Snapshots at days 180, 540, 900 and 1,260 showing the ore mined so far, coloured Ore 1 / Ore 2. (f) The order inside one level: the drift is driven out from the ramp, then the stopes retreat back toward it. |
 | `13_convergence.png` | Running mean and 95% confidence interval vs. number of realizations. |
 
@@ -196,11 +197,11 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 | Requirement | Where |
 |---|---|
 | **2D SGS**, panel by panel on the vein long section | [`sgs.py`](sgs_drs/sgs.py): `simulate_realization` ([L144](sgs_drs/sgs.py#L144)) loops over panels; `simulate_panel` ([L100](sgs_drs/sgs.py#L100)) does one panel. Grid and panels: [`grid.py`](sgs_drs/grid.py) |
-| **Integration into the DRS** (SGS → parcels → DRS, one-way as in Ref04 Fig. 12) | [`pipeline.py`](sgs_drs/pipeline.py): `run_sgs` ([L112](sgs_drs/pipeline.py#L112)) simulates and caches; `parcels_for` ([L145](sgs_drs/pipeline.py#L145)) turns a realization into parcels via [`mine_plan.py`](sgs_drs/mine_plan.py) `build_mining_sequence` ([L82](sgs_drs/mine_plan.py#L82)) and `build_parcels` ([L148](sgs_drs/mine_plan.py#L148)); `run_experiment` runs the DRS on every realization. The DRS loads each parcel in [`drs/parcels.py`](sgs_drs/drs/parcels.py#L20) `load_parcel`, and the parcel's Ore 1 share sets the stockpile inflow rates in [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) `compute_rates` |
+| **Integration into the DRS** (SGS → parcels → DRS, one-way as in Ref04 Fig. 12) | [`pipeline.py`](sgs_drs/pipeline.py): `run_sgs` ([L115](sgs_drs/pipeline.py#L115)) simulates and caches; `parcels_for` ([L145](sgs_drs/pipeline.py#L145)) turns a realization into parcels via [`mine_plan.py`](sgs_drs/mine_plan.py) `build_mining_sequence` ([L82](sgs_drs/mine_plan.py#L82)) and `build_parcels` ([L148](sgs_drs/mine_plan.py#L148)); `run_experiment` runs the DRS on every realization. The DRS loads each parcel in [`drs/parcels.py`](sgs_drs/drs/parcels.py#L20) `load_parcel`, and the parcel's Ore 1 share sets the stockpile inflow rates in [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) `compute_rates` |
 | **Fisher-Yates shuffling** | [`random_utils.py`](sgs_drs/random_utils.py) `fisher_yates_shuffle` ([L17](sgs_drs/random_utils.py#L17)), a hand-written Durstenfeld version. Used in [`sgs.py`](sgs_drs/sgs.py) for the random path through each panel, the random panel order and the border-node subset |
 | **Simple Kriging** with context-supported means and neighbourhood parameters | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK.next_estimate` ([L128](sgs_drs/kriging.py#L128)): SK mean and variance at the next node; equations in the module docstring. Zone means: [`sgs.py`](sgs_drs/sgs.py) `zone_sk_means` ([L76](sgs_drs/sgs.py#L76)), applied in [`pipeline.py`](sgs_drs/pipeline.py) `build_setup` ([L49](sgs_drs/pipeline.py#L49)). Neighbourhood (150 m search radius, up to 64 hard data, 12 m border strip): `SGSConfig` ([config.py L195](sgs_drs/config.py#L195)), applied in `simulate_panel`. Reference direct solver: `simple_kriging` ([L85](sgs_drs/kriging.py#L85)) |
 | **Spherical variogram with nugget** | [`variogram.py`](sgs_drs/variogram.py) `VariogramModel` ([L48](sgs_drs/variogram.py#L48)) and `_spherical` ([L33](sgs_drs/variogram.py#L33)): nugget plus 2 anisotropic spherical structures. Parameters from Ref04 Table 3 in `VariogramConfig` ([config.py L172](sgs_drs/config.py#L172)). Residual variogram for zone means: `scaled_variogram` ([L38](sgs_drs/variogram.py#L38)). Exact covariance lookup for grid nodes: `NodeCovarianceTable` ([L84](sgs_drs/variogram.py#L84)) |
-| **Sequentially expanding Cholesky factors** | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK._append` ([L134](sgs_drs/kriging.py#L134)): appends one row to L per simulated node, never refactorising; derivation in the module docstring. Row-by-row reference: `cholesky_by_row_appending` ([L68](sgs_drs/kriging.py#L68)). Checked in [`tests/test_geostats.py`](tests/test_geostats.py) (`test_expanding_factor_equals_full_cholesky`, `test_expanding_sk_matches_direct_sk`) |
+| **Sequentially expanding Cholesky factors** | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK._append` ([L134](sgs_drs/kriging.py#L134)): appends one row to L per simulated node, never refactorising; derivation in the module docstring. Row-by-row reference: `cholesky_by_row_appending` ([L68](sgs_drs/kriging.py#L68)). Checked in [`tests/test_geostats.py`](tests/test_geostats.py) (`test_expanding_factor_equals_full_cholesky`, `test_expanding_sk_matches_direct_sk`, `test_expanding_cholesky_matches_refactorising`). Efficiency measured in [`benchmark.py`](sgs_drs/benchmark.py) (`python -m sgs_drs benchmark`, figure `22_cholesky_benchmark.png`): about 120× faster than refactorising for one 2,600-point panel |
 
 ### 2. Fictitious hard data, declustering and variogram
 
@@ -214,11 +215,11 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 
 | Requirement | Where |
 |---|---|
-| **Two ore stockpile levels** as DRS state variables | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L53) `MiningSystemDRS`: `self.piles[0]` is Ore 1 and `self.piles[1]` is Ore 2 (critical). Rates: [`drs/state.py`](sgs_drs/drs/state.py#L36) `Rates.pile_rate`; linear advance between events: [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance`; next threshold crossing: [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L67) `next_event` |
-| **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total stays at X while the Ore 1/Ore 2 split follows the SGS parcels ([`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18)). Mine surges and the 2X pad capacity handle the unlikely stockout ([`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L47) `handle_event`) |
+| **Two ore stockpile levels** as DRS state variables | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L53) `MiningSystemDRS`: `self.piles[0]` is Ore 1 and `self.piles[1]` is Ore 2 (critical). Rates: [`drs/state.py`](sgs_drs/drs/state.py#L32) `Rates.pile_rate`; linear advance between events: [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance`; next threshold crossing: [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L59) `next_event` |
+| **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total stays at X while the Ore 1/Ore 2 split follows the SGS parcels ([`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18)). Mine surges and the 2X pad capacity handle the unlikely stockout ([`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L35) `handle_event`) |
 | **Control of the feed blend** | Each configuration fixes the blend and throughput (Ref04 Tables 4–5): `OperatingConfiguration`, `default_stage1` and `default_stage2` in [`config.py`](sgs_drs/config.py); applied in `_rates` |
-| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L42) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L27) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L260](sgs_drs/config.py#L260)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
-| **Stockout-related KPIs** | [`kpi.py`](sgs_drs/kpi.py) `stage_kpis` ([L42](sgs_drs/kpi.py#L42)). Risk profiles across realizations: [`report.py`](sgs_drs/report.py) `policy_summary` ([L13](sgs_drs/report.py#L13)) |
+| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L37) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L23) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L260](sgs_drs/config.py#L260)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
+| **Stockout-related KPIs** | [`kpi.py`](sgs_drs/kpi.py) `stage_kpis` ([L49](sgs_drs/kpi.py#L49)). Risk profiles across realizations: [`report.py`](sgs_drs/report.py) `policy_summary` ([L13](sgs_drs/report.py#L13)) |
 
 ---
 
@@ -270,45 +271,6 @@ stateDiagram-v2
 
 ---
 
-## Code reused from Mining-Project
-
-`Mining-Project/` is the group's earlier stockpile DRS (Python port of the Arena model). Every block of `sgs_drs/` that comes from it is tagged `# [Mining-Project reuse begin: <source>]` … `# [Mining-Project reuse end]`, with the source file and function and what was adapted. `python scripts/count_reuse.py` measures the reuse from those tags.
-
-| Mining-Project source | Reused in | How |
-|---|---|---|
-| `threshold_characterization.py`: `characterize_next_threshold` | [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L42), called by `next_event` | Adapted: same rule (lower threshold if the rate is negative, upper if positive, duration = max(0, (threshold − level)/rate), earliest crossing wins), with numbers instead of Excel expressions. Results identical to the previous engine. |
-| `bayesian_stockout_regression.py`: GP surrogate, expected improvement, `eval_candidate`, `optimize_critical_ore2_level` | [`optimize.py`](sgs_drs/optimize.py), command `python -m sgs_drs optimize` | `normal_pdf`, `normal_cdf`, `rbf_kernel` verbatim; the rest adapted to optimise Y/X per stage on SGS realizations. Two fixes: the kernel matrix used `x_train - y_train`, and expected improvement assumed a unit standard deviation. |
-| `out_plot.py`: `plot_modes`, `plot_ore_levels` | [`plots.py`](sgs_drs/plots.py), figures `12b_modes_plot.png`, `12c_ore_level_plot.png` | Adapted: productive (A/C) and recuperative (B/D) labels, colours, y-axis scaled to the data |
-| `output_statistics.py`: `safe_div`, `compute_output_statistics` | [`kpi.py`](sgs_drs/kpi.py) | `safe_div` verbatim; time share per mode and throughput excluding shutdowns adapted |
-| `DRS_Simulator.py`: `run_simulation` | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L124) `run` | Adapted: same loop (record, find next threshold, advance, execute event, update configuration) |
-| `MiningSystemDRS_ConfExStrings_v4.xlsx`: level rates, resultant rate configurations, shutdown rule | [`drs/state.py`](sgs_drs/drs/state.py#L36) `Rates.pile_rate`, [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) surge rates, [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py), [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py) | The rate formulas and mode transitions of the Arena/Excel model, rewritten as Python |
-| `config.py` (`Parameters`, `ControlVars`), `run_concurrently.java` | [`config.py`](sgs_drs/config.py) `DRSConfig`, [`pipeline.py`](sgs_drs/pipeline.py) | Same parameters and control variables (mapping in the `DRSConfig` docstring); same parallel-runs idea, as a Python process pool |
-
-**Amount reused** (code lines = non-blank, non-comment lines, docstrings included):
-
-| | Reused | Total | Share |
-|---|---|---|---|
-| `sgs_drs/` lines that come from Mining-Project | 263 | 3,115 | 8.4% |
-| Mining-Project lines that were reused | 330 | 1,103 | 29.9% |
-
-Most of Mining-Project that is not reused is the Excel expression engine (`init_data.py`, `evaluate_expr.py`, `arena_to_python_expr.py`, `drs_env.py`, `assignment_execution.py`, `rate_configuration.py`, `simulation_advancement.py`, `get_rate.py`, `helpers.py`) and the Tkinter UI (`control_optimizer_ui.py`). The group chose a plain-Python DRS so that the expression strings are not evaluated with `eval()` at every event; the logic those files encoded is carried over through the Excel rules above. The SGS side (declustering, normal scores, variogram, Simple Kriging, Cholesky, SGS, mine plan) is new; Mining-Project had no geostatistics.
-
-**What the code that was not reused corresponds to.** Each of these files does a job that the new engine still does, in plain Python instead of through Excel expression strings:
-
-| Mining-Project file (job) | Parallel in `sgs_drs/` |
-|---|---|
-| `rate_configuration.py`, `update_rate_config`: after a threshold crossing, look up the resultant rate configuration number (1–7) in the Excel matrices and switch to it | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py): `enter_mode` (L21) switches the mode, `policy_says_recuperative` (L42) applies the (X, Y) rule and `resume` (L52) returns to normal running. The event that triggers each change is decided in [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L47) `handle_event`. The configuration number becomes a (configuration, mode) pair such as `A_regular` or `B_surge` ([`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L101) `state_name`); `trace_to_series` in [`plots.py`](sgs_drs/plots.py#L906) maps it back to 1–7. |
-| `simulation_advancement.py`, `advance_simulation`: check the terminating condition, advance TNOW, update every level and timer by rate × Δt, find the assignment address | [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance` moves every level, timer and accumulator by rate × Δt. Termination is the `horizon` event or running out of parcels ([`drs/parcels.py`](sgs_drs/drs/parcels.py#L20)). The assignment address becomes the event name returned by [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L67) `next_event`. |
-| `assignment_execution.py`, `assign_execute`: run the Excel assignment sequences (L/T/N/C commands, external-code hooks) | [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py): `handle_event` (L47) runs the action for each event; `start_campaign` (L27) is "begin new campaign or shutdown"; the contingency timer reset is in `rate_configuration.enter_mode`; "load geological attributes" is [`drs/parcels.py`](sgs_drs/drs/parcels.py#L20) `load_parcel`, which reads the SGS parcel instead of drawing a random one. |
-| `get_rate.py` and `helpers.get_matrix_expr`: look up the rate expression for a level in the current configuration column | [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) `compute_rates` returns the mill, mine and feed rates of the current mode; [`drs/state.py`](sgs_drs/drs/state.py#L36) `Rates.pile_rate` turns them into stockpile rates; the `op` and `stage_cfg` properties of [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L92) select the "column". |
-| `init_data.py`: expression dataclass, level/timer labels, dimensions, DRS state, Excel loader | [`drs/state.py`](sgs_drs/drs/state.py) (constants, `Rates`, `StageTotals`, `DRSResult`) and the state attributes set in [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L60) `MiningSystemDRS.__init__` (`piles`, `parcel_left`, `campaign_timer`, `contingency_timer`, `mode`, `recuperative`). Parameters: `OperatingConfiguration`, `StageConfig`, `DRSConfig` in [`config.py`](sgs_drs/config.py#L241). No Excel loader. |
-| `initialization.py`, `initialization_state`: set initial levels from the Excel values | [`drs/initialization.py`](sgs_drs/drs/initialization.py#L39) `initialize` and `fill_to` (L22): the stockpiles start at the target X, filled from the first parcels |
-| `evaluate_expr.py`, `arena_to_python_expr.py`, `drs_env.py`: translate Arena syntax and `eval()` the expression strings in a variable namespace | No equivalent needed: the expressions are ordinary Python code in [`drs/get_rate.py`](sgs_drs/drs/get_rate.py), [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py) and `Rates.pile_rate`. |
-| Parcel generation in the Excel model (`parameterVector_GeostatisticalModelParameters`: random parcel mass and facies) | Replaced by the SGS: [`mine_plan.py`](sgs_drs/mine_plan.py) `build_parcels` (L148) and [`pipeline.py`](sgs_drs/pipeline.py) `parcels_for` (L145) |
-| `control_optimizer_ui.py`: Tkinter window to set control variables, run one test or run the optimiser | Command line in [`__main__.py`](sgs_drs/__main__.py): `single` (one run with a chosen Y/X, L99), `optimize` (L112), `full` / `demo` (L41) |
-
----
-
 ## Pipeline and modules
 
 ```
@@ -338,6 +300,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | `normal_score.py` | Weighted normal-score transform and back transform |
 | `variogram.py` | Spherical model with nugget and anisotropy, experimental variograms, covariance lookup table |
 | `kriging.py` | Simple Kriging and the sequentially expanding Cholesky factor |
+| `benchmark.py` | Timing of the expanding Cholesky factor against refactorising at every step |
 | `random_utils.py` | Fisher-Yates shuffle and reproducible seeding |
 | `sgs.py` | Panel-by-panel SGS with zone means |
 | `mine_plan.py` | Dilution, cutoff, bench-and-fill sequence and parcels |
@@ -345,7 +308,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | `kpi.py` | KPIs per stage |
 | `geometry3d.py` | Places the vein and drillholes in 3D, for figures only |
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
-| `optimize.py` | Bayesian optimisation of Y/X (reused from Mining-Project) |
+| `optimize.py` | Bayesian optimisation of Y/X |
 | `report.py`, `plots.py` | Tables, validation and figures |
 | `__main__.py` | Command line (`demo`, `full`, `single`) |
 

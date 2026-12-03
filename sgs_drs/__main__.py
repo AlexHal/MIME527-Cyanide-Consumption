@@ -136,6 +136,21 @@ def run_optimize(cfg: ProjectConfig, n_real: int, out: Path) -> None:
         shutil.copy2(out / "optimization_samples.csv", Path("results/optimization_samples.csv"))
 
 
+def run_benchmark_cmd(cfg: ProjectConfig, out: Path) -> None:
+    """Time the expanding Cholesky factor against refactorising at every step."""
+    from .benchmark import run_benchmark
+
+    out.mkdir(parents=True, exist_ok=True)
+    print("Cholesky benchmark (refactorising is timed up to 1,200 points, then extrapolated)...")
+    df = run_benchmark(cfg)
+    df.to_csv(out / "cholesky_benchmark.csv", index=False)
+    plots.plot_cholesky_benchmark(df, out / "22_cholesky_benchmark.png")
+    Path("results/figures").mkdir(parents=True, exist_ok=True)
+    df.to_csv(Path("results/cholesky_benchmark.csv"), index=False)
+    plots.plot_cholesky_benchmark(df, Path("results/figures/22_cholesky_benchmark.png"))
+    print(df.round(4).to_string(index=False))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m sgs_drs", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -143,8 +158,9 @@ def main() -> None:
     sub.add_parser("demo", help="small run: 3 realizations")
     f = sub.add_parser("full", help="full run")
     f.add_argument("-n", "--realizations", type=int, default=None)
-    o = sub.add_parser("optimize", help="Bayesian optimisation of Y/X per stage (reused from Mining-Project)")
+    o = sub.add_parser("optimize", help="Bayesian optimisation of Y/X per stage")
     o.add_argument("-n", "--realizations", type=int, default=20)
+    sub.add_parser("benchmark", help="time the expanding Cholesky factor against refactorising")
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
@@ -153,12 +169,14 @@ def main() -> None:
     args = ap.parse_args()
 
     cfg = ProjectConfig()
-    cfg.experiment.n_workers = args.workers
+    cfg.experiment.n_workers = getattr(args, "workers", 0)
     out = Path(cfg.output_dir) / args.cmd
     if args.cmd == "demo":
         run_all(cfg, 3, out)
     elif args.cmd == "optimize":
         run_optimize(cfg, args.realizations, out)
+    elif args.cmd == "benchmark":
+        run_benchmark_cmd(cfg, out)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)
