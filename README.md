@@ -21,6 +21,8 @@ python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at 
 python -m pytest tests                # 36 tests
 ```
 
+How to read the result tables: [`results/HOW_TO_READ_RESULTS.md`](results/HOW_TO_READ_RESULTS.md).
+
 Outputs go to `output/<command>/`. The SGS realizations are cached in `output/`, so later runs only redo the DRS (about 2 min). The cache file name is a fingerprint of the settings, so changing the geology, data, variogram or SGS settings starts a fresh simulation.
 
 ---
