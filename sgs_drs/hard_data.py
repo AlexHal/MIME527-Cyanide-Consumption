@@ -46,8 +46,8 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
     guard = _SpacingGuard(cfg.min_spacing)
     rows: list[tuple[float, float, str]] = []
 
-    # Workface samples. Pick a face: a random level, a random position along strike and a
-    # random height within the 16 m level (drift face or stope bench), inside the vein. Faces
+    # Workface samples. Pick a face: a random level and a random position along strike, at
+    # the height of the level's drift (samples line up in rows, as in Ref04 Fig. 15). Faces
     # in problem ground are preferred at the scale of the geological zones: the face is kept
     # with probability (1 + (w - 1) p) / w, where p is the share of high-NaCN ground in its
     # zone (oxide, supergene, primary) and w = preferential_sulphide_weight. Each face gives
@@ -58,7 +58,7 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
     attempts = 0
     while len(rows) < cfg.n_samples and attempts < 500_000:
         attempts += 1
-        z = (rng.integers(n_levels) + rng.uniform(0.0, 1.0)) * grid.cfg.level_spacing
+        z = (rng.integers(n_levels) + 1) * grid.cfg.level_spacing - 2.0 + rng.uniform(-2.0, 2.0)
         x = rng.uniform(1, length - 1)
         if not truth.vein[grid.node_at(x, z)]:
             continue
@@ -67,7 +67,7 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
             continue
         for _ in range(rng.integers(1, cfg.max_samples_per_face + 1)):
             px = x + rng.uniform(-cfg.face_spread, cfg.face_spread)
-            pz = z + rng.uniform(-4.0, 4.0)
+            pz = z + rng.uniform(-1.0, 1.0)
             if (0 < px < length and 0 < pz < depth and truth.vein[grid.node_at(px, pz)]
                     and len(rows) < cfg.n_samples and guard.try_add(px, pz)):
                 rows.append((px, pz, "workface"))

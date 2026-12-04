@@ -25,12 +25,14 @@ class GridConfig:
     """
 
     node_spacing: float = 4.0          # m  (Ref04: 4 m re-block)
-    nx: int = 500                      # nodes along strike -> 2000 m model extent
-    nz: int = 240                      # nodes down dip     -> 960 m (60 levels of 16 m)
-    # The vein itself is a lens inside this rectangle (SyntheticGeologyConfig.vein_*);
-    # nodes outside it are not simulated or mined.
-    panel_nx: int = 50                 # nodes per panel along strike
-    panel_nz: int = 48                 # nodes per panel down dip -> 2400 nodes / panel
+    # Model block sized like the Ref04 Fig. 15 profile (about 1,200 m along strike and
+    # 400-500 m of levels around the oxide/sulphide boundary).
+    nx: int = 300                      # nodes along strike -> 1200 m model extent
+    nz: int = 120                      # nodes down dip     -> 480 m (30 levels of 16 m)
+    # The vein fills most of this block (SyntheticGeologyConfig.vein_*); nodes outside it
+    # are not sampled or mined.
+    panel_nx: int = 60                 # nodes per panel along strike
+    panel_nz: int = 40                 # nodes per panel down dip -> 2400 nodes / panel
     level_spacing: float = 16.0        # m  (El Penon NI 43-101: 16 m levels; Ref04 stope height)
 
     @property
@@ -61,25 +63,29 @@ class SyntheticGeologyConfig:
     """
 
     seed: int = 20261201
-    # Vein outline in the long section: a ragged lens (superellipse) that tapers at its tips
-    vein_center_x: float = 1000.0                # m
-    vein_center_z: float = 490.0                 # m
-    vein_half_length: float = 860.0              # m along strike
-    vein_half_height: float = 450.0              # m down dip
-    vein_shape_exponent: float = 2.5             # 2 = ellipse, larger = boxier
-    vein_outline_roughness: float = 0.07         # relative amplitude of the ragged edge
-    vein_taper_fraction: float = 0.15            # width thins to zero over this last share of the lens
-    # Paleo water table: mean depth, undulation and fault throws
-    water_table_depth: float = 340.0             # m below the top of the model
-    water_table_wave_amplitude: float = 20.0     # m
-    water_table_wave_length: float = 520.0       # m
-    faults: Tuple[Tuple[float, float], ...] = ((300.0, 45.0), (700.0, -40.0), (1120.0, 50.0), (1420.0, -30.0))
-    supergene_thickness: float = 50.0            # m, band below the water table
+    # Vein outline in the long section: a boxy superellipse with a slightly ragged edge that
+    # fills most of the block, like the mined profile of Ref04 Fig. 15
+    vein_center_x: float = 600.0                 # m
+    vein_center_z: float = 240.0                 # m
+    vein_half_length: float = 590.0              # m along strike
+    vein_half_height: float = 234.0              # m down dip
+    vein_shape_exponent: float = 6.0             # 2 = ellipse, larger = boxier
+    vein_outline_roughness: float = 0.03         # relative amplitude of the ragged edge
+    vein_taper_fraction: float = 0.05            # width thins to zero over this last share of the outline
+    # Paleo water table (Ref04 Fig. 15 dashed line): mean depth, undulation and fault throws.
+    # A negative throw lifts the boundary east of the fault (as at about 780 m in Fig. 15).
+    water_table_depth: float = 240.0             # m below the top of the model (mid-block, as in Fig. 15)
+    water_table_wave_amplitude: float = 15.0     # m
+    water_table_wave_length: float = 450.0       # m
+    faults: Tuple[Tuple[float, float], ...] = ((180.0, -15.0), (450.0, 20.0), (760.0, -60.0), (1080.0, 35.0))
+    # Two zones as in Ref04 Fig. 15: oxide above the boundary, sulphide below. The supergene
+    # band of the three-zone option is switched off (thickness 0).
+    supergene_thickness: float = 0.0             # m, band below the water table
     boundary_width: float = 4.0                  # m, sharpness of zone boundaries
-    # Share of high-NaCN (Ore 1) ground in each zone
-    p_high_oxide_zone: float = 0.10
-    p_high_supergene: float = 0.85
-    p_high_primary: float = 0.48
+    # Share of high-NaCN (sulphide) ground in each zone: oxide above, sulphide below
+    p_high_oxide_zone: float = 0.0
+    p_high_supergene: float = 1.0
+    p_high_primary: float = 1.0
     # Latent field that places the high-NaCN patches inside each zone
     facies_correlation_range: float = 70.0       # m (exponential covariance, practical range)
     facies_anisotropy_angle: float = 35.0        # deg, major axis dips 35 deg (Ref04 Table 3)
@@ -97,7 +103,7 @@ class SyntheticGeologyConfig:
     nacn_spatial_fraction: float = 0.75          # share of within-facies variance that is spatial
     # Au / Ag grades (deterministic for all realizations, Ref04). Narrow-vein gold sits in
     # plunging ore shoots separated by low-grade vein, with a large short-scale component.
-    au_log_mean: float = 0.97                    # ln(g/t); median Au about 2.6 g/t
+    au_log_mean: float = 1.35                    # ln(g/t); median Au about 3.9 g/t
     au_log_sd: float = 1.0                       # gives a coefficient of variation near 1.3
     shoot_range_major: float = 160.0             # m, along the shoot plunge
     shoot_range_minor: float = 35.0              # m, across the shoot
@@ -107,7 +113,7 @@ class SyntheticGeologyConfig:
     grade_nugget_share: float = 0.15             # share of log-variance that is pure nugget
     ag_to_au_ratio: float = 22.0                 # Ag g/t per Au g/t (Ref04 Table 1 is about 20-30)
     # Vein true width: pinches and swells around the mean (lognormal, correlated)
-    width_mean: float = 2.0                      # m (xlsx baseline)
+    width_mean: float = 3.0                      # m (xlsx high case; fills the 1,500-day plan)
     width_log_sd: float = 0.35
     width_min: float = 0.2                       # m, the vein can pinch below the mining width
     width_max: float = 4.0                       # m
@@ -127,9 +133,9 @@ class HardDataConfig:
     mean 2.53, declustered mean 2.26 kg/t).
     """
 
-    n_samples: int = 300                       # xlsx: 300 (150-350); Ref04 used 338
+    n_samples: int = 338                       # Ref04: 338 (xlsx range 150-350)
     min_spacing: float = 3.0                   # m (Ref04)
-    preferential_sulphide_weight: float = 5.0  # faces in all-sulphide zones are 5x likelier to be sampled
+    preferential_sulphide_weight: float = 1.8  # sulphide faces 1.8x likelier to be sampled (gives Ref04's 58% sulphide samples)
     max_samples_per_face: int = 4              # 1-4 samples per sampled face
     face_spread: float = 10.0                  # m along strike around the face
     measurement_noise_sd: float = 0.10         # kg/t, roll-test repeatability
@@ -224,7 +230,7 @@ class MineConfig:
     ag_to_aueq_divisor: float = 60.0
     ore_type_threshold: float = 2.4    # kg/t NaCN: >= threshold is Ore 1 (sulphide) (xlsx)
     stope_length_nodes: int = 5        # 20 m stope slices along strike
-    access_x: float = 1000.0           # m, ramp access at mid-strike (vein centre)
+    access_x: float = 600.0            # m, ramp access at mid-strike (vein centre)
     parcel_target_tonnes: float = 2000.0
 
 

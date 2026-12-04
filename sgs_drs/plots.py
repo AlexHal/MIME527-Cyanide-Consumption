@@ -594,7 +594,7 @@ def plot_samples_3d(setup, values: np.ndarray, path: Path, title_values: str = "
         ax.view_init(elev=elev, azim=azim)
         ax.set_title(title, loc="left")
         if k == 1:
-            ax.set_xticks([0, 1000, 2000])
+            ax.set_xticks([0, c.length / 2, c.length])
     sm = matplotlib.cm.ScalarMappable(norm=norm, cmap=VALUE_CMAP)
     fig.colorbar(sm, ax=fig.axes, shrink=0.5, label=f"NaCN (kg/t); vein coloured by {title_values}")
     handles = [matplotlib.lines.Line2D([], [], color="none", marker="o", markerfacecolor=NEUTRAL, markeredgecolor=INK,
@@ -669,7 +669,7 @@ def plot_sgs_views(setup, values: np.ndarray, path: Path, label: str = "SGS real
     xs_all = (np.arange(c.nx) + 0.5) * c.node_spacing
     vx = xs_all[grid.to_image(vein).any(axis=0)]
     sec_x = [float(np.percentile(vx, 30)), float(np.percentile(vx, 75))]
-    plan_z = [150.0, 420.0, 700.0]
+    plan_z = [round(f * c.depth / 10) * 10.0 for f in (0.2, 0.5, 0.8)]
 
     fig = plt.figure(figsize=(13, 14))
     gs = fig.add_gridspec(3, 2, height_ratios=[1.0, 1.25, 1.0], hspace=0.25, wspace=0.1, top=0.92)
@@ -859,14 +859,15 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
               aspect="auto", interpolation="nearest")
     im = ax.imshow(grid.to_image(rank)[k0:k0 + npl], extent=ext, cmap=time_cmap, aspect="auto",
                    interpolation="nearest")
-    ax.set_xlim(cfg.mine.access_x - 500, cfg.mine.access_x + 500)
+    half = min(500.0, c.length / 2)
+    ax.set_xlim(cfg.mine.access_x - half, cfg.mine.access_x + half)
     ax.axvline(cfg.mine.access_x, color=INK, lw=1, ls="--")
     z_drift = (k0 + npl - 0.5) * c.node_spacing
     z_top = k0 * c.node_spacing + 2.5
     for sgn in (-1, 1):
-        ax.annotate("", xy=(cfg.mine.access_x + sgn * 420, z_drift), xytext=(cfg.mine.access_x + sgn * 20, z_drift),
+        ax.annotate("", xy=(cfg.mine.access_x + sgn * 0.84 * half, z_drift), xytext=(cfg.mine.access_x + sgn * 20, z_drift),
                     arrowprops=dict(arrowstyle="->", color="white", lw=1.8))
-        ax.annotate("", xy=(cfg.mine.access_x + sgn * 60, z_top), xytext=(cfg.mine.access_x + sgn * 460, z_top),
+        ax.annotate("", xy=(cfg.mine.access_x + sgn * 60, z_top), xytext=(cfg.mine.access_x + sgn * 0.92 * half, z_top),
                     arrowprops=dict(arrowstyle="->", color=INK, lw=1.8))
     ax.set_title(f"(f) Order of excavation inside level {lv} ({lv * c.level_spacing:.0f}-"
                  f"{(lv + 1) * c.level_spacing:.0f} m deep), zoomed on the ramp. Step 1 (white arrows): the drift, "
