@@ -364,7 +364,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Random seed | 20261201 | Assumption | Any fixed number; makes the orebody reproducible |
 | Vein outline: centre, half-length, half-height | (1000, 490) m, 860 m, 450 m | Assumption | A lens about 1.7 km along strike and 900 m down dip, typical of an El Peñón vein |
 | Outline shape exponent, roughness, taper | 2.5, 0.07, 15% | Assumption | Lens with a ragged edge that thins to zero at its tips |
-| Paleo water table depth, wave amplitude, wave length | 340 m, 20 m, 520 m | Assumption | Places the oxide/sulphide transition about a third of the way down, with a gentle undulation (Ref04 Fig. 3 shows a wavy, faulted boundary) |
+| Paleo water table depth, wave amplitude, wave length | 340 m, 20 m, 520 m | Assumption | Places the oxide/sulphide transition about a third of the way down, with a gentle undulation (Ref04 Fig. 3 shows a wavy, faulted boundary). With the fault throws added, the water table lies between 325 and 415 m depth |
 | Faults (position along strike, throw) | (300 m, +45), (700 m, −40), (1120 m, +50), (1420 m, −30) | Assumption | Ref04 describes the water table as fault-offset but gives no positions. Four faults with 30–50 m throws make the boundary step up and down, so a drift can cross from oxide to sulphide within metres |
 | Supergene band thickness | 50 m | Assumption | A distinct, strongly cyanicidal band just below the water table (Ref04 Fig. 3) |
 | Zone boundary width | 4 m | Assumption | Sharp boundaries, one node wide, as described at El Peñón |
@@ -386,7 +386,8 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 |---|---|---|---|
 | Number of samples | 300 | xlsx (150–350); Ref04 used 338 | |
 | Minimum sample spacing | 3 m | Ref04, xlsx | |
-| Exploration / infill grid | 60 m / 30 m | NI 43-101, xlsx | El Peñón drill spacing |
+| Exploration spacing | About 117 m (jittered grid over the vein) | Assumption | Set so the exploration campaign uses its share of the 300-sample budget. The El Peñón 60 m grid (NI 43-101, xlsx) would need about 350 holes on this vein, more than the whole budget. `HardDataConfig.exploration_grid` (60 m) is therefore not used |
+| Infill spacing and location | 30 m grid, 12 × 6 holes (360 × 180 m window) placed on the highest-NaCN part of the vein | Spacing: NI 43-101, xlsx. Location: Assumption | Geometallurgical follow-up drilling of a known problem zone; it is the main source of preferential sampling that declustering corrects |
 | Samples per set | 95 exploration, 70 infill, the rest drift samples | Assumption | Realistic mix: sparse drilling plus dense workface sampling where the mine is already developed |
 | Drift levels sampled | levels 8, 13, 17, 21 | Assumption | The developed levels around the oxide/sulphide transition |
 | Preferential sampling weight | 3× in sulphide ground | Assumption | Creates the sampling bias that declustering must correct (Ref04: naive mean 2.53, declustered 2.26 kg/t) |
