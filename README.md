@@ -335,6 +335,112 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 - **Surge cap.** A mine surge is capped at 2× the mill rate and the pad at 2X; Ref04 lets the mine surge "to whatever level ensures regular downstream processing".
 - **Economic values** are assumptions, set in `EconomicsConfig`: Au USD 2,500/oz, Ag USD 30/oz; recoveries from Ref04 Table 1.
 
+**Other modelling choices**
+
+- **Ore types.** A block is Ore 1 (sulphide, high NaCN) when its simulated NaCN is ≥ 2.4 kg/t, otherwise Ore 2 (oxide, the critical ore). 2.4 kg/t is roughly the midpoint of the Ref04 oxide and sulphide means (1.61 and 3.22).
+- **SGS over the full rectangle.** The whole 2000 × 960 m model is simulated so the maps show context around the vein; only nodes inside the vein outline are sampled or mined.
+- **Stockpile mixing.** Each stockpile is fully mixed: what is drawn from it has the average NaCN and grade of what is on it.
+- **Deterministic DRS.** One DRS run per SGS realization (the xlsx baseline: 1 replica). All the randomness is geological (SGS path and node values). There is no random downtime or mining-rate variability, so the risk profiles show geological risk only.
+- **Lost throughput** is counted against the productive regular rate of the stage (A: 2,000 t/d, C: 2,750 t/d) and valued at the average revenue per tonne milled. **Recovery loss** is counted only on single-ore contingency days, using the Ref04 Table 1 recoveries.
+- **Stage switch.** Stage 2 starts at the first shutdown after day 780 (start of period 27); the stockpiles are then topped up to the Stage 2 target X.
+
+### Where every parameter comes from
+
+All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is one of: *Ref04* (Órdenes et al. 2026), *xlsx* (`MIME527_SGS-DRS_parameters.xlsx`, which cites the literature it took each value from), *NI 43-101* (El Peñón technical report, 2024), or *Assumption* (chosen by the group; the reason is given). The synthetic-orebody assumptions only shape the fictitious "true" vein that the hard data are drawn from. The SGS never sees them: it only uses the ~300 samples and the Ref04 Table 3 variogram.
+
+**Grid**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| Node spacing | 4 m | Ref04, xlsx | Ref04 re-blocks to 4 m; matches the 4 × 4 m drifts |
+| Model extent | 2000 × 960 m (500 × 240 nodes) | Assumption | Large enough for a vein of about 3.4 Mt over 1,500 days |
+| Panel size | 50 × 48 = 2,400 nodes | xlsx (2,000–3,000) | Computational limit of one dense Cholesky factor |
+| Level spacing | 16 m | NI 43-101, xlsx | El Peñón level interval and stope height |
+
+**Synthetic orebody (fictitious truth)**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| Random seed | 20261201 | Assumption | Any fixed number; makes the orebody reproducible |
+| Vein outline: centre, half-length, half-height | (1000, 490) m, 860 m, 450 m | Assumption | A lens about 1.7 km along strike and 900 m down dip, typical of an El Peñón vein |
+| Outline shape exponent, roughness, taper | 2.5, 0.07, 15% | Assumption | Lens with a ragged edge that thins to zero at its tips |
+| Paleo water table depth, wave amplitude, wave length | 340 m, 20 m, 520 m | Assumption | Places the oxide/sulphide transition about a third of the way down, with a gentle undulation (Ref04 Fig. 3 shows a wavy, faulted boundary) |
+| Faults (position along strike, throw) | (300 m, +45), (700 m, −40), (1120 m, +50), (1420 m, −30) | Assumption | Ref04 describes the water table as fault-offset but gives no positions. Four faults with 30–50 m throws make the boundary step up and down, so a drift can cross from oxide to sulphide within metres |
+| Supergene band thickness | 50 m | Assumption | A distinct, strongly cyanicidal band just below the water table (Ref04 Fig. 3) |
+| Zone boundary width | 4 m | Assumption | Sharp boundaries, one node wide, as described at El Peñón |
+| Share of Ore 1 ground: oxide / supergene / primary zone | 0.10 / 0.85 / 0.48 | Assumption, guided by Ref04 | Oxide is mostly low NaCN with a few sulphide relics; the supergene band (chalcocite, covellite) is strongly cyanicidal; the primary zone is mixed (chalcopyrite is not cyanicidal, bornite and rhodochrosite are) |
+| High-NaCN patch range | 70 m | Assumption | Patches of tens of metres, about one stope block |
+| Patch anisotropy angle | 35° | Ref04 Table 3 | Same major direction as the variogram |
+| Patch anisotropy ratio | 0.5 | Assumption | Patches twice as long along the major axis |
+| NaCN by ore type: oxide / sulphide mean, SD, min, max | 1.61 / 3.22, 0.84 / 1.08, 0.064–3.49 / 0.63–5.61 kg/t | Ref04 Table 2, xlsx | Measured roll-test statistics |
+| NaCN correlation range within a facies, spatial share | 50 m, 75% | Assumption | Values vary smoothly inside a patch, with 25% short-scale noise |
+| Au: log-mean, log-SD | 0.97 (median 2.6 g/t), 1.0 (CV about 1.3) | Assumption | Skewed narrow-vein gold grades that give an average mined grade near 6 g/t after the cutoff |
+| Ore shoots: ranges, plunge, variance share | 160 / 35 m, 60°, 65% | Assumption | Gold concentrated in plunging ore shoots, as in most narrow epithermal veins |
+| Short-scale grade range, nugget share | 15 m, 15% | Assumption | Grade variability at the stope scale |
+| Ag/Au ratio | 22 | Ref04 Table 1 (about 20–30) | Silver follows gold |
+| Vein width: mean, log-SD, min–max, range | 2.0 m, 0.35, 0.2–4.0 m, 40 m | Mean: xlsx; rest: Assumption | The vein pinches and swells; it can pinch below the mining width |
+
+**Hard data**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| Number of samples | 300 | xlsx (150–350); Ref04 used 338 | |
+| Minimum sample spacing | 3 m | Ref04, xlsx | |
+| Exploration / infill grid | 60 m / 30 m | NI 43-101, xlsx | El Peñón drill spacing |
+| Samples per set | 95 exploration, 70 infill, the rest drift samples | Assumption | Realistic mix: sparse drilling plus dense workface sampling where the mine is already developed |
+| Drift levels sampled | levels 8, 13, 17, 21 | Assumption | The developed levels around the oxide/sulphide transition |
+| Preferential sampling weight | 3× in sulphide ground | Assumption | Creates the sampling bias that declustering must correct (Ref04: naive mean 2.53, declustered 2.26 kg/t) |
+| Measurement noise | 0.10 kg/t | Assumption | Roll-test repeatability |
+
+**Declustering, variogram and SGS**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| Cell sizes tested | 24 sizes from 5 to 120 m, 9 origin offsets each | Assumption (xlsx gives 5–60 m) | Range widened so the minimum of the curve is clearly inside it |
+| Cell size rule | Minimum weighted mean | xlsx (Esri; Wilde and Deutsch 2007) | Sampling is preferential toward high values |
+| Variogram | Nugget 0.15; spherical 0.31 (25/60 m); spherical 0.54 (150/90 m); major axis 35° | Ref04 Table 3, xlsx | Used unchanged |
+| SK mean | One declustered mean per zone (oxide, supergene, primary) | Modelling choice | The rubric's "context-supported means"; the xlsx baseline is a global mean of 0 |
+| Search radius | 150 m | xlsx (Zanon and Leuangthong 2003) | Equals the long variogram range |
+| Max hard data per panel | 64 | xlsx upper bound (baseline 48) | A whole panel of 2,400 nodes is kriged with one data set, so it needs more data than a single node |
+| Border strip, max border nodes | 12 m, 160 | Assumption | Conditions each panel on its already-simulated neighbours so panels join without seams |
+| Realizations | 100 | xlsx (20–200), Ref04 | |
+| SGS master seed | 527 | Assumption | Any fixed number; realization *i* is always the same |
+
+**Mine plan**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| Density | 2.45 t/m³ | NI 43-101, xlsx | |
+| Cutoff | 2.8 g/t AuEq, AuEq = Au + Ag/60 | Ref04, xlsx | |
+| Minimum mining width | 1.2 m | NI 43-101 minimum shape width, xlsx | Thinner vein is mined at 1.2 m, diluting the grade |
+| Ore 1 / Ore 2 threshold | 2.4 kg/t | xlsx (derived: midpoint of the Ref04 means) | |
+| Stope slice length | 20 m (5 nodes) | Assumption | Typical bench-and-fill stope panel |
+| Ramp access | Mid-strike (x = 1,000 m) | Assumption | Each level's drift is developed from the access outward; stopes then retreat from both ends back toward the access |
+| Parcel size | About 2,000 t | Assumption | About one day of mill feed, fine enough to follow the geology |
+
+**DRS**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| Configurations A, B, C, D: throughput, sulphide share, NaCN, contingency throughput and NaCN | See `default_stage1` / `default_stage2` | Ref04 Tables 4–5, xlsx | |
+| Target stockpile X | 5 kt (Stage 1), 8 kt (Stage 2); swept 4–6 and 6–10 kt | Ref04, xlsx | |
+| Trigger Y/X | 0.75; swept 0, 0.10, 0.25, 0.50, 0.75, 0.90, 1 | Ref04, xlsx | |
+| Campaign, shutdown | 29 d, 1 d | Ref04, xlsx | |
+| Horizon, Stage 2 start | 1,500 d (50 periods), day 780 (period 27) | Ref04 | |
+| Contingency re-check interval | 1 d | Assumption | The plant tries to return to the blend once a day |
+| Maximum surge rate | 2× the mill rate | Assumption | Ref04 lets the mine surge "to whatever level"; a cap keeps it physical |
+| Stockpile pad capacity | 2X | Assumption | Pad size as a design parameter; a surge stops when the pad is full |
+
+**Economics and metallurgy**
+
+| Parameter | Value | Source | Reason |
+|---|---|---|---|
+| NaCN price | USD 2,500/t | Ref04, xlsx (1,800–3,000) | |
+| Au, Ag price | USD 2,500/oz, USD 30/oz | Assumption | Round values near recent prices; they only scale the $ KPIs |
+| Recoveries: regular / sulphide-only / oxide-only | Au 93 / 92 / 93%, Ag 86 / 80 / 86% | Ref04 Table 1 | |
+
+**3D views** (`Geometry3DConfig`): vein dip 70°, undulations, drillhole angles and drill-station positions are assumptions used only to draw `17_drillholes_3d.png` and `18_cross_section.png`. They do not affect the simulation.
+
 ## Reproducibility
 
 Every random draw comes from `numpy.random.SeedSequence` keys (master seed, realization, panel). Realization *i* is always the same, however many realizations or workers are used.
