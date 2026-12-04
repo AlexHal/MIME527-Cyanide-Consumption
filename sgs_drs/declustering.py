@@ -6,7 +6,7 @@ their weight, sparse ones keep it. The result is averaged over several grid-orig
 so it does not depend on where the cell grid starts.
 
 The cell size is picked by scanning many sizes. With sampling biased toward high values
-(our infill and drift samples target sulphide), the right size gives the minimum
+(our workface samples favour sulphide zones), the right size gives the minimum
 declustered mean.
 """
 

@@ -115,28 +115,23 @@ class SyntheticGeologyConfig:
 
 
 # --------------------------------------------------------------------------------------
-# Hard data (fictitious drill and workface samples)
+# Hard data (fictitious workface samples)
 # --------------------------------------------------------------------------------------
 @dataclass
 class HardDataConfig:
-    """Fictitious sample campaign (xlsx 'Hard data' section).
+    """Fictitious workface samples (xlsx 'Hard data' section; Ref04 Fig. 15).
 
-    Three sample sets mimic how a narrow-vein mine is sampled: a sparse exploration grid,
-    a denser infill grid over the sulphide transition, and workface channel samples along
-    already developed drifts. The infill and drift samples are deliberately clustered in
-    high-NaCN ground, so cell declustering has a real bias to correct (Ref04: naive mean
-    2.53, declustered mean 2.26 kg/t).
+    As in Ref04, all samples are workface samples (drill core or channel samples taken at
+    mining faces and classified in situ), scattered over the levels of the vein. Sulphide
+    ground is sampled more often, so cell declustering has a bias to correct (Ref04: naive
+    mean 2.53, declustered mean 2.26 kg/t).
     """
 
     n_samples: int = 300                       # xlsx: 300 (150-350); Ref04 used 338
     min_spacing: float = 3.0                   # m (Ref04)
-    exploration_grid: float = 60.0             # m (El Penon NI 43-101)
-    infill_grid: float = 30.0                  # m (El Penon NI 43-101)
-    n_exploration: int = 95
-    n_infill: int = 70
-    # The rest are drift (workface) samples
-    drift_levels: Tuple[int, ...] = (8, 13, 17, 21)  # developed upper levels (142-350 m deep)
-    preferential_sulphide_weight: float = 3.0  # drift samples are 3x likelier in sulphide ground
+    preferential_sulphide_weight: float = 5.0  # faces in all-sulphide zones are 5x likelier to be sampled
+    max_samples_per_face: int = 4              # 1-4 samples per sampled face
+    face_spread: float = 10.0                  # m along strike around the face
     measurement_noise_sd: float = 0.10         # kg/t, roll-test repeatability
 
 
@@ -344,23 +339,20 @@ class ExperimentConfig:
 
 
 # --------------------------------------------------------------------------------------
-# 3D placement of the vein and the drillholes (for 3D views only)
+# 3D placement of the vein and the samples (for 3D views only)
 # --------------------------------------------------------------------------------------
 @dataclass
 class Geometry3DConfig:
     """Puts the 2D long section back into 3D for visualisation.
 
     The SGS works in the vein plane (Ref04's 2D simplification). In 3D the vein is a thin
-    sheet dipping 70 deg, with gentle undulations, and the hard data are drillhole pierce
-    points and drift channel samples on that sheet. None of this changes the simulation.
+    sheet dipping 70 deg, with gentle undulations, and the workface samples are points on
+    that sheet. None of this changes the simulation.
     """
 
     vein_dip_deg: float = 70.0              # dip of the vein toward +y
     undulation_amplitude: float = 8.0       # m, waviness of the vein surface
     undulation_wavelength: float = 380.0    # m, longest undulation
-    surface_hole_dip_deg: float = 60.0      # exploration holes drilled from surface
-    station_offset: float = 90.0            # m, hanging-wall drill drive for the infill fans
-    station_above_window: float = 40.0      # m, drill drive depth above the infill window top
 
 
 @dataclass

@@ -50,7 +50,7 @@ def build_setup(cfg: ProjectConfig) -> Setup:
     """Synthetic orebody -> hard data -> declustering -> normal scores -> SGS inputs -> mine plan."""
     grid = Grid(cfg.grid)
     truth = build_true_orebody(grid, cfg.geology)
-    hard = generate_hard_data(grid, truth, cfg.hard_data, cfg.geology.seed)
+    hard = generate_hard_data(grid, truth, cfg.hard_data, cfg.geology.seed, cfg.geology)
     xy = hard[["x", "z"]].to_numpy()
     decl = decluster(xy, hard["nacn"].to_numpy(), cfg.decluster)
     g = cfg.geology

@@ -1,13 +1,12 @@
 """Fictitious hard data: NaCN roll-test results at sampled locations on the vein.
 
-Three campaigns, typical of a brownfield narrow-vein mine:
-
-1. Exploration drill intercepts on a jittered regular grid over the whole vein.
-2. Infill drilling on a 30 m grid over the highest-NaCN window (geometallurgical
-   follow-up of a problem zone). This is preferential sampling of high values.
-3. Workface channel samples along developed drifts in the upper levels. They are spaced
-   at least 3 m apart (Ref04) and are 3x more likely in sulphide ground, as geologists
-   sample problem ore more often.
+Like Ref04 (338 samples, Fig. 15), every sample is a workface sample: a short drill core
+or channel taken at a mining face (drift or bench) and classified in situ. The samples are
+scattered over the levels of the vein, on both sides of the oxide/sulphide boundary, and
+are at least 3 m apart (Ref04). Sulphide (problem) ground is sampled
+``preferential_sulphide_weight`` times more often, as geologists sample problem ore more
+often. The preference works at the scale of the geological zones, so cell declustering
+can correct the bias.
 
 The values are read from the synthetic true orebody plus roll-test noise.
 """
@@ -17,10 +16,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .config import HardDataConfig
+from .config import HardDataConfig, SyntheticGeologyConfig
 from .grid import Grid
 from .random_utils import make_rng
-from .synthetic_geology import TrueOrebody
+from .synthetic_geology import TrueOrebody, high_nacn_probability
 
 
 class _SpacingGuard:
@@ -39,75 +38,39 @@ class _SpacingGuard:
         return True
 
 
-def _window_sums(img: np.ndarray, wi: int, wk: int) -> np.ndarray:
-    """Sum of ``img`` over every wk x wi window (2D running sum by cumulative sums)."""
-    cs = np.pad(img, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    return cs[wk:, wi:] - cs[:-wk, wi:] - cs[wk:, :-wi] + cs[:-wk, :-wi]
-
-
-def _best_infill_window(grid: Grid, truth: TrueOrebody, width: float, height: float) -> tuple[float, float]:
-    """Top-left corner of the window, fully inside the vein, with the highest mean true NaCN
-    (the problem zone where geometallurgical infill drilling would be done)."""
-    dx = grid.cfg.node_spacing
-    wi, wk = int(width / dx), int(height / dx)
-    vein = grid.to_image(truth.vein).astype(float)
-    sums = _window_sums(grid.to_image(np.where(truth.vein, truth.nacn, 0.0)), wi, wk)
-    inside = _window_sums(vein, wi, wk) >= wi * wk
-    k0, i0 = np.unravel_index(np.argmax(np.where(inside, sums, -np.inf)), sums.shape)
-    return i0 * dx, k0 * dx
-
-
-def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed: int) -> pd.DataFrame:
+def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed: int,
+                       geology: SyntheticGeologyConfig) -> pd.DataFrame:
     """Create the sample table: columns x, z, nacn, is_sulphide, campaign."""
     rng = make_rng(seed, 2)
     length, depth = grid.cfg.length, grid.cfg.depth
     guard = _SpacingGuard(cfg.min_spacing)
     rows: list[tuple[float, float, str]] = []
 
-    def in_vein(x: float, z: float) -> bool:
-        return bool(truth.vein[grid.node_at(x, z)])
-
-    # 1. Exploration grid over the vein. The spacing is chosen so the campaign uses its share
-    #    of the sample budget (the xlsx 60 m El Penon grid would need about 350 holes on this
-    #    vein). Holes that miss the vein outline give no intercept.
-    vein_area = truth.vein.sum() * grid.cfg.node_spacing ** 2
-    spacing = np.sqrt(vein_area / cfg.n_exploration)
-    xs = np.arange(spacing / 2, length, spacing)
-    zs = np.arange(spacing / 2, depth, spacing)
-    for z in zs:
-        for x in xs:
-            jx, jz = rng.uniform(-0.3, 0.3, 2) * spacing
-            px, pz = np.clip(x + jx, 1, length - 1), np.clip(z + jz, 1, depth - 1)
-            if in_vein(px, pz) and guard.try_add(px, pz):
-                rows.append((px, pz, "exploration"))
-
-    # 2. Infill grid over the worst (highest NaCN) window
-    n_side_x = int(np.ceil(np.sqrt(cfg.n_infill * 2)))
-    n_side_z = int(np.ceil(cfg.n_infill / n_side_x))
-    w, h = n_side_x * cfg.infill_grid, n_side_z * cfg.infill_grid
-    x0, z0 = _best_infill_window(grid, truth, w, h)
-    for a in range(n_side_z):
-        for b in range(n_side_x):
-            px = x0 + (b + 0.5) * cfg.infill_grid + rng.uniform(-3, 3)
-            pz = z0 + (a + 0.5) * cfg.infill_grid + rng.uniform(-3, 3)
-            if guard.try_add(np.clip(px, 1, length - 1), np.clip(pz, 1, depth - 1)):
-                rows.append((guard.points[-1][0], guard.points[-1][1], "infill"))
-
-    # 3. Drift channel samples (preferentially in sulphide ground)
-    n_drift = cfg.n_samples - len(rows)
-    drift_z = [(lvl + 1) * grid.cfg.level_spacing - grid.cfg.node_spacing / 2 for lvl in cfg.drift_levels]
+    # Workface samples. Pick a face: a random level, a random position along strike and a
+    # random height within the 16 m level (drift face or stope bench), inside the vein. Faces
+    # in problem ground are preferred at the scale of the geological zones: the face is kept
+    # with probability (1 + (w - 1) p) / w, where p is the share of high-NaCN ground in its
+    # zone (oxide, supergene, primary) and w = preferential_sulphide_weight. Each face gives
+    # 1 to ``max_samples_per_face`` samples within ``face_spread`` m along strike, so samples
+    # come in small clusters, as consecutive faces of an advancing heading do.
+    n_levels = int(depth // grid.cfg.level_spacing)
+    w = cfg.preferential_sulphide_weight
     attempts = 0
-    while n_drift > 0 and attempts < 200_000:
+    while len(rows) < cfg.n_samples and attempts < 500_000:
         attempts += 1
-        z = drift_z[rng.integers(len(drift_z))]
+        z = (rng.integers(n_levels) + rng.uniform(0.0, 1.0)) * grid.cfg.level_spacing
         x = rng.uniform(1, length - 1)
-        node = grid.node_at(x, z)
-        accept_p = 1.0 if truth.is_sulphide[node] else 1.0 / cfg.preferential_sulphide_weight
-        if not truth.vein[node] or rng.random() > accept_p:
+        if not truth.vein[grid.node_at(x, z)]:
             continue
-        if guard.try_add(x, z):
-            rows.append((x, z, "drift"))
-            n_drift -= 1
+        p_zone = float(high_nacn_probability(np.array([x]), np.array([z]), geology)[0])
+        if rng.random() > (1.0 + (w - 1.0) * p_zone) / w:
+            continue
+        for _ in range(rng.integers(1, cfg.max_samples_per_face + 1)):
+            px = x + rng.uniform(-cfg.face_spread, cfg.face_spread)
+            pz = z + rng.uniform(-4.0, 4.0)
+            if (0 < px < length and 0 < pz < depth and truth.vein[grid.node_at(px, pz)]
+                    and len(rows) < cfg.n_samples and guard.try_add(px, pz)):
+                rows.append((px, pz, "workface"))
 
     df = pd.DataFrame(rows, columns=["x", "z", "campaign"])
     nodes = grid.node_at(df["x"].to_numpy(), df["z"].to_numpy())

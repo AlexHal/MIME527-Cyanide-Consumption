@@ -57,7 +57,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_sgs_maps(setup, reals, fig / "05_sgs_maps.png")
     plots.plot_realizations(setup, reals, fig / "05b_truth_vs_realizations.png")
     plots.plot_sgs_summary(setup, reals, fig / "16_sgs_uncertainty.png")
-    plots.plot_drillholes_3d(setup, reals[0], fig / "17_drillholes_3d.png")
+    plots.plot_samples_3d(setup, reals[0], fig / "17_samples_3d.png")
     plots.plot_cross_section(setup, reals[0], fig / "18_cross_section.png")
     plots.plot_sgs_views(setup, reals[0], fig / "19_sgs_views.png")
     plots.plot_histogram_reproduction(setup, reals, fig / "06_histogram_reproduction.png")

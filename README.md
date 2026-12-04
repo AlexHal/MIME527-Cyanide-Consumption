@@ -37,7 +37,7 @@ A narrow vein is a thin, flat sheet of ore cutting through barren rock. Picture 
 - dipping 70° from horizontal
 - gently wavy, so any slice through it (a level plan or a cross-section) shows a winding, snake-like line
 
-Because the card is so thin, the standard simplification (Ref04) is to "unroll" it and work in its plane, the **long section**. All of the geostatistics happens on that 2D sheet, with x along strike and z as depth. The 3D position of the vein is only needed for the drillhole and cross-section figures.
+Because the card is so thin, the standard simplification (Ref04) is to "unroll" it and work in its plane, the **long section**. All of the geostatistics happens on that 2D sheet, with x along strike and z as depth. The 3D position of the vein is only needed for the 3D and cross-section figures.
 
 In long section the vein outline is a ragged lens inside a 2,000 m × 960 m model rectangle. The SGS covers the whole rectangle, and the maps show the vein outline as a dotted line. Only the area inside the outline is sampled and mined.
 
@@ -147,7 +147,7 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 
 | Figure | What it shows |
 |---|---|
-| `01_hard_data.png` | The 300 fictitious samples on the vein long section: exploration drill intercepts (circles), infill holes over the worst zone (squares), and channel samples along 4 drifts (triangles). The grey area is the vein, dashed lines are SGS panels. |
+| `01_hard_data.png` | The 300 fictitious workface samples on the vein long section, as in Ref04 Fig. 15: blue = low NaCN (oxide), orange = high NaCN (sulphide). They come in small clusters (1–4 samples per sampled face). The grey area is the vein, dashed lines are SGS panels. |
 | `02_declustering.png` | Declustered mean vs. cell size. Sampling is denser in high-NaCN ground, so the cell size with the lowest mean is chosen. |
 | `03_histograms.png` | Raw vs. declustered histogram, and the normal scores that the SGS works with. |
 | `04_variograms.png` | Experimental variograms of the samples in the major (35°) and minor (125°) directions, against the Ref04 Table 3 model. |
@@ -160,8 +160,8 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 
 | Figure | How to read it |
 |---|---|
-| `17_drillholes_3d.png` | The coloured sheet is the vein (the "card"), coloured by NaCN from one realization. Grey lines are drillholes, from surface and from one underground drill station, ending where they hit the vein. Orange lines are the sampled drifts. Panel (b) turns the scene to look along the vein, so it appears edge-on as a thin tilted sheet. |
-| `18_cross_section.png` | A vertical slice across the vein, as if cut with a knife. The vein is the thick tilted line (70°), coloured by simulated NaCN. Also shown: the ground surface (black line at the top), the drillholes and samples, a level tunnel every 16 m (squares), and the paleo water table (blue dashed). |
+| `17_samples_3d.png` | The coloured sheet is the vein (the "card"), coloured by NaCN from one realization, with the workface samples as dots on it. Panel (b) turns the scene to look along the vein, so it appears edge-on as a thin tilted sheet. |
+| `18_cross_section.png` | A vertical slice across the vein, as if cut with a knife. The vein is the thick tilted line (70°), coloured by simulated NaCN. Also shown: the ground surface (black line at the top), the samples within 40 m of the slice, a level tunnel every 16 m (squares), and the paleo water table (blue dashed). |
 | `19_sgs_views.png` | One realization seen three ways. (a) The vein face-on (long section), where the SGS is computed; the ellipses are the Table 3 ranges, lines A and B mark the cross-sections and L1–L3 the level plans. (b, c) Cross-sections where the vein is a tilted line. (d–f) Views from above at three depths where the vein is a winding line along strike (the wiggle is exaggerated); the colour is the NaCN a miner meets walking along that level. |
 
 **Grades and mine plan**
@@ -201,16 +201,16 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 | **2D SGS**, panel by panel on the vein long section | [`sgs.py`](sgs_drs/sgs.py): `simulate_realization` ([L144](sgs_drs/sgs.py#L144)) loops over panels; `simulate_panel` ([L100](sgs_drs/sgs.py#L100)) does one panel. Grid and panels: [`grid.py`](sgs_drs/grid.py) |
 | **Integration into the DRS** (SGS → parcels → DRS, one-way as in Ref04 Fig. 12) | [`pipeline.py`](sgs_drs/pipeline.py): `run_sgs` ([L115](sgs_drs/pipeline.py#L115)) simulates and caches; `parcels_for` ([L145](sgs_drs/pipeline.py#L145)) turns a realization into parcels via [`mine_plan.py`](sgs_drs/mine_plan.py) `build_mining_sequence` ([L82](sgs_drs/mine_plan.py#L82)) and `build_parcels` ([L148](sgs_drs/mine_plan.py#L148)); `run_experiment` runs the DRS on every realization. The DRS loads each parcel in [`drs/parcels.py`](sgs_drs/drs/parcels.py#L20) `load_parcel`, and the parcel's Ore 1 share sets the stockpile inflow rates in [`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18) `compute_rates` |
 | **Fisher-Yates shuffling** | [`random_utils.py`](sgs_drs/random_utils.py) `fisher_yates_shuffle` ([L17](sgs_drs/random_utils.py#L17)), a hand-written Durstenfeld version. Used in [`sgs.py`](sgs_drs/sgs.py) for the random path through each panel, the random panel order and the border-node subset |
-| **Simple Kriging** with context-supported means and neighbourhood parameters | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK.next_estimate` ([L128](sgs_drs/kriging.py#L128)): SK mean and variance at the next node; equations in the module docstring. Zone means: [`sgs.py`](sgs_drs/sgs.py) `zone_sk_means` ([L76](sgs_drs/sgs.py#L76)), applied in [`pipeline.py`](sgs_drs/pipeline.py) `build_setup` ([L49](sgs_drs/pipeline.py#L49)). Neighbourhood (150 m search radius, up to 64 hard data, 12 m border strip): `SGSConfig` ([config.py L195](sgs_drs/config.py#L195)), applied in `simulate_panel`. Reference direct solver: `simple_kriging` ([L85](sgs_drs/kriging.py#L85)) |
-| **Spherical variogram with nugget** | [`variogram.py`](sgs_drs/variogram.py) `VariogramModel` ([L48](sgs_drs/variogram.py#L48)) and `_spherical` ([L33](sgs_drs/variogram.py#L33)): nugget plus 2 anisotropic spherical structures. Parameters from Ref04 Table 3 in `VariogramConfig` ([config.py L172](sgs_drs/config.py#L172)). Residual variogram for zone means: `scaled_variogram` ([L38](sgs_drs/variogram.py#L38)). Exact covariance lookup for grid nodes: `NodeCovarianceTable` ([L84](sgs_drs/variogram.py#L84)) |
+| **Simple Kriging** with context-supported means and neighbourhood parameters | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK.next_estimate` ([L128](sgs_drs/kriging.py#L128)): SK mean and variance at the next node; equations in the module docstring. Zone means: [`sgs.py`](sgs_drs/sgs.py) `zone_sk_means` ([L76](sgs_drs/sgs.py#L76)), applied in [`pipeline.py`](sgs_drs/pipeline.py) `build_setup` ([L49](sgs_drs/pipeline.py#L49)). Neighbourhood (150 m search radius, up to 64 hard data, 12 m border strip): `SGSConfig` ([config.py L190](sgs_drs/config.py#L190)), applied in `simulate_panel`. Reference direct solver: `simple_kriging` ([L85](sgs_drs/kriging.py#L85)) |
+| **Spherical variogram with nugget** | [`variogram.py`](sgs_drs/variogram.py) `VariogramModel` ([L48](sgs_drs/variogram.py#L48)) and `_spherical` ([L33](sgs_drs/variogram.py#L33)): nugget plus 2 anisotropic spherical structures. Parameters from Ref04 Table 3 in `VariogramConfig` ([config.py L167](sgs_drs/config.py#L167)). Residual variogram for zone means: `scaled_variogram` ([L38](sgs_drs/variogram.py#L38)). Exact covariance lookup for grid nodes: `NodeCovarianceTable` ([L84](sgs_drs/variogram.py#L84)) |
 | **Sequentially expanding Cholesky factors** | [`kriging.py`](sgs_drs/kriging.py) `ExpandingCholeskySK._append` ([L134](sgs_drs/kriging.py#L134)): appends one row to L per simulated node, never refactorising; derivation in the module docstring. Row-by-row reference: `cholesky_by_row_appending` ([L68](sgs_drs/kriging.py#L68)). Checked in [`tests/test_geostats.py`](tests/test_geostats.py) (`test_expanding_factor_equals_full_cholesky`, `test_expanding_sk_matches_direct_sk`, `test_expanding_cholesky_matches_refactorising`). Efficiency measured in [`benchmark.py`](sgs_drs/benchmark.py) (`python -m sgs_drs benchmark`, figure `22_cholesky_benchmark.png`): about 120× faster than refactorising for one 2,600-point panel |
 
 ### 2. Fictitious hard data, declustering and variogram
 
 | Requirement | Where |
 |---|---|
-| **Fictitious sample points** from a random number generation scheme | [`synthetic_geology.py`](sgs_drs/synthetic_geology.py) `build_true_orebody` ([L122](sgs_drs/synthetic_geology.py#L122)) builds the seeded synthetic vein, with its outline from `vein_outline` ([L63](sgs_drs/synthetic_geology.py#L63)); [`hard_data.py`](sgs_drs/hard_data.py) `generate_hard_data` ([L60](sgs_drs/hard_data.py#L60)) samples it with three campaigns (exploration, infill, drift). Seeding: [`random_utils.py`](sgs_drs/random_utils.py) `make_rng` ([L8](sgs_drs/random_utils.py#L8)). Settings: `HardDataConfig` ([config.py L121](sgs_drs/config.py#L121)). Output: `hard_data.csv`, figure `01_hard_data.png` |
-| **Cell-weighted declustering** | [`declustering.py`](sgs_drs/declustering.py) `cell_weights` ([L22](sgs_drs/declustering.py#L22)) and `decluster` ([L50](sgs_drs/declustering.py#L50)): scans cell sizes and origin offsets and picks the minimum weighted mean. The weights feed the normal-score transform in [`normal_score.py`](sgs_drs/normal_score.py) `NormalScoreTransform` ([L18](sgs_drs/normal_score.py#L18)) and the zone means. Settings: `DeclusterConfig` ([config.py L147](sgs_drs/config.py#L147)). Figures `02_declustering.png`, `03_histograms.png` |
+| **Fictitious sample points** from a random number generation scheme | [`synthetic_geology.py`](sgs_drs/synthetic_geology.py) `build_true_orebody` ([L122](sgs_drs/synthetic_geology.py#L122)) builds the seeded synthetic vein, with its outline from `vein_outline` ([L63](sgs_drs/synthetic_geology.py#L63)); [`hard_data.py`](sgs_drs/hard_data.py) `generate_hard_data` ([L41](sgs_drs/hard_data.py#L41)) samples it with workface samples only, as in Ref04. Seeding: [`random_utils.py`](sgs_drs/random_utils.py) `make_rng` ([L8](sgs_drs/random_utils.py#L8)). Settings: `HardDataConfig` ([config.py L121](sgs_drs/config.py#L121)). Output: `hard_data.csv`, figure `01_hard_data.png` |
+| **Cell-weighted declustering** | [`declustering.py`](sgs_drs/declustering.py) `cell_weights` ([L22](sgs_drs/declustering.py#L22)) and `decluster` ([L50](sgs_drs/declustering.py#L50)): scans cell sizes and origin offsets and picks the minimum weighted mean. The weights feed the normal-score transform in [`normal_score.py`](sgs_drs/normal_score.py) `NormalScoreTransform` ([L18](sgs_drs/normal_score.py#L18)) and the zone means. Settings: `DeclusterConfig` ([config.py L142](sgs_drs/config.py#L142)). Figures `02_declustering.png`, `03_histograms.png` |
 | **Spherical variogram with nugget**, checked against the data | Model as in section 1. Experimental variograms of the normal-score data: [`variogram.py`](sgs_drs/variogram.py) `experimental_variogram` ([L104](sgs_drs/variogram.py#L104)), figure `04_variograms.png`. Reproduction by the realizations: [`report.py`](sgs_drs/report.py) `sgs_validation` ([L68](sgs_drs/report.py#L68)), in `validation.json` |
 
 ### 3. Dynamic stockpile variables and the recuperative mode
@@ -220,7 +220,7 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 | **Two ore stockpile levels** as DRS state variables | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L53) `MiningSystemDRS`: `self.piles[0]` is Ore 1 and `self.piles[1]` is Ore 2 (critical). Rates: [`drs/state.py`](sgs_drs/drs/state.py#L32) `Rates.pile_rate`; linear advance between events: [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance`; next threshold crossing: [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L59) `next_event` |
 | **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total stays at X while the Ore 1/Ore 2 split follows the SGS parcels ([`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18)). Mine surges and the 2X pad capacity handle the unlikely stockout ([`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L35) `handle_event`) |
 | **Control of the feed blend** | Each configuration fixes the blend and throughput (Ref04 Tables 4–5): `OperatingConfiguration`, `default_stage1` and `default_stage2` in [`config.py`](sgs_drs/config.py); applied in `_rates` |
-| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L37) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L23) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L260](sgs_drs/config.py#L260)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
+| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L37) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L23) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L255](sgs_drs/config.py#L255)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
 | **Stockout-related KPIs** | [`kpi.py`](sgs_drs/kpi.py) `stage_kpis` ([L49](sgs_drs/kpi.py#L49)). Risk profiles across realizations: [`report.py`](sgs_drs/report.py) `policy_summary` ([L13](sgs_drs/report.py#L13)) |
 
 ---
@@ -297,7 +297,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | `config.py` | All parameters, with sources |
 | `grid.py` | 2,000 m × 960 m long section, 4 m nodes, 50 panels of 2,400 nodes, 60 levels of 16 m |
 | `synthetic_geology.py` | The fictitious "truth": vein outline, NaCN zones, Au/Ag grades, vein width |
-| `hard_data.py` | 300 samples: exploration grid, infill over the worst zone, drift channel samples (preferentially in high-NaCN ground) |
+| `hard_data.py` | 300 workface samples, as in Ref04, preferentially in sulphide-rich zones |
 | `declustering.py` | Cell declustering over many cell sizes and origin offsets |
 | `normal_score.py` | Weighted normal-score transform and back transform |
 | `variogram.py` | Spherical model with nugget and anisotropy, experimental variograms, covariance lookup table |
@@ -308,7 +308,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | `mine_plan.py` | Dilution, cutoff, bench-and-fill sequence and parcels |
 | `drs/` | The DRS engine, one file per job (see "The DRS engine" below) |
 | `kpi.py` | KPIs per stage |
-| `geometry3d.py` | Places the vein and drillholes in 3D, for figures only |
+| `geometry3d.py` | Places the vein and the samples in 3D, for figures only |
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
 | `optimize.py` | Bayesian optimisation of Y/X |
 | `report.py`, `plots.py` | Tables, validation and figures |
@@ -320,7 +320,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 
 **Geostatistics**
 
-- **Fictitious data.** The hard data are sampled from a synthetic vein built to resemble El Peñón, as the brief allows. Gold sits in ore shoots plunging 60° (mean 4.3 g/t, CV 1.3). The vein width pinches and swells around 1.8 m and thins toward the edges. Random fields use an exponential covariance (spectral method). The samples are 97 exploration intercepts (holes that miss the vein give none), 72 infill holes and 131 drift channel samples on the levels around the oxide/sulphide transition.
+- **Fictitious data.** The hard data are sampled from a synthetic vein built to resemble El Peñón, as the brief allows. Gold sits in ore shoots plunging 60° (mean 4.3 g/t, CV 1.3). The vein width pinches and swells around 1.8 m and thins toward the edges. Random fields use an exponential covariance (spectral method). As in Ref04 (338 samples, Fig. 15), all 300 samples are workface samples: short drill cores or channel samples taken at drift and bench faces and classified in situ. They are scattered over the levels of the vein, on both sides of the oxide/sulphide boundary, in clusters of 1–4 per sampled face. Faces in sulphide-rich zones are sampled more often; the declustered mean (2.21 kg/t) is close to the true mean of the synthetic vein (2.22 kg/t), against a raw mean of 2.28 kg/t.
 - **Simple Kriging with context-supported means.** Each zone (oxide, supergene, primary) gets its own declustered normal-score mean, with the boundaries taken from the interpreted paleo water table. SK works on residuals from that mean, with the variogram sill rescaled to the residual variance. With one global mean the supergene band faded away from the samples; with zone means it shows as a faulted band in every realization. Ref04 used Ordinary Kriging; the brief requires SK. Set `SGSConfig.zone_means = False` for one global mean.
 - **Variogram.** Exactly Ref04 Table 3: nugget 0.15; spherical 0.31 with ranges 25/60 m; spherical 0.54 with ranges 150/90 m. Its two directions (azimuth 0°/dip 35° and azimuth 0°/dip 125°) lie in one north–south vertical plane, which for a north-striking vein is the long section. The model therefore uses a major axis 35° below strike and a minor axis at 125°. The anisotropy is mild, so the texture inside each zone is roundish.
 - **Expanding Cholesky.** Each panel keeps one Cholesky factor L. When a node is simulated it joins the conditioning data by appending one row to L, namely the vector y = L⁻¹k already computed for kriging. The SK mean is yᵀv and the variance C(0) − yᵀy. A panel costs O(P³/6) with P ≈ 2,600, instead of refactorising at every node.
@@ -386,11 +386,10 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 |---|---|---|---|
 | Number of samples | 300 | xlsx (150–350); Ref04 used 338 | |
 | Minimum sample spacing | 3 m | Ref04, xlsx | |
-| Exploration spacing | About 117 m (jittered grid over the vein) | Assumption | Set so the exploration campaign uses its share of the 300-sample budget. The El Peñón 60 m grid (NI 43-101, xlsx) would need about 350 holes on this vein, more than the whole budget. `HardDataConfig.exploration_grid` (60 m) is therefore not used |
-| Infill spacing and location | 30 m grid, 12 × 6 holes (360 × 180 m window) placed on the highest-NaCN part of the vein | Spacing: NI 43-101, xlsx. Location: Assumption | Geometallurgical follow-up drilling of a known problem zone; it is the main source of preferential sampling that declustering corrects |
-| Samples per set | 95 exploration, 70 infill, the rest drift samples | Assumption | Realistic mix: sparse drilling plus dense workface sampling where the mine is already developed |
-| Drift levels sampled | levels 8, 13, 17, 21 (drifts at 142, 222, 286 and 350 m depth) | Assumption | The upper levels already developed in a brownfield mine; the deepest one reaches the top of the oxide/sulphide transition (water table at 325–415 m) |
-| Preferential sampling weight | 3× in sulphide ground | Assumption | Creates the sampling bias that declustering must correct (Ref04: naive mean 2.53, declustered 2.26 kg/t) |
+| Sample type | Workface samples only (drill core or channel at drift and bench faces) | Ref04 (338 samples, Fig. 15) | The paper's data set; no exploration or infill drilling is added |
+| Sample locations | A random level, a random position along strike and a random height within the 16 m level, inside the vein | Assumption | Scatters the samples over the whole vein, on both sides of the oxide/sulphide boundary, like Ref04 Fig. 15 |
+| Samples per face | 1–4, within ±10 m along strike and ±4 m vertically | Assumption | Consecutive faces of an advancing heading are sampled together, so samples come in small clusters |
+| Preferential sampling | A face is kept with probability (1 + 4p)/5, where p is the share of high-NaCN ground in its zone (0.10 oxide, 0.85 supergene, 0.48 primary) | Assumption | Problem zones are sampled up to 5× more often. The preference works at the scale of the zones, so cell declustering can correct it: raw mean 2.28, declustered 2.21, true 2.22 kg/t (Ref04: 2.53 and 2.26) |
 | Measurement noise | 0.10 kg/t | Assumption | Roll-test repeatability |
 
 **Declustering, variogram and SGS**
@@ -440,7 +439,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Au, Ag price | USD 2,500/oz, USD 30/oz | Assumption | Round values near recent prices; they only scale the $ KPIs |
 | Recoveries: regular / sulphide-only / oxide-only | Au 93 / 92 / 93%, Ag 86 / 80 / 86% | Ref04 Table 1 | |
 
-**3D views** (`Geometry3DConfig`): vein dip 70°, undulations, drillhole angles and drill-station positions are assumptions used only to draw `17_drillholes_3d.png` and `18_cross_section.png`. They do not affect the simulation.
+**3D views** (`Geometry3DConfig`): vein dip 70° and undulations are assumptions used only to draw `17_samples_3d.png`, `18_cross_section.png` and `19_sgs_views.png`. They do not affect the simulation.
 
 ## Reproducibility
 
