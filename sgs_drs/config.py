@@ -135,7 +135,7 @@ class HardDataConfig:
     n_exploration: int = 95
     n_infill: int = 70
     # The rest are drift (workface) samples
-    drift_levels: Tuple[int, ...] = (8, 13, 17, 21)  # developed levels around the transition
+    drift_levels: Tuple[int, ...] = (8, 13, 17, 21)  # developed upper levels (142-350 m deep)
     preferential_sulphide_weight: float = 3.0  # drift samples are 3x likelier in sulphide ground
     measurement_noise_sd: float = 0.10         # kg/t, roll-test repeatability
 

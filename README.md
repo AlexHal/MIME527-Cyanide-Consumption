@@ -389,7 +389,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Exploration spacing | About 117 m (jittered grid over the vein) | Assumption | Set so the exploration campaign uses its share of the 300-sample budget. The El Peñón 60 m grid (NI 43-101, xlsx) would need about 350 holes on this vein, more than the whole budget. `HardDataConfig.exploration_grid` (60 m) is therefore not used |
 | Infill spacing and location | 30 m grid, 12 × 6 holes (360 × 180 m window) placed on the highest-NaCN part of the vein | Spacing: NI 43-101, xlsx. Location: Assumption | Geometallurgical follow-up drilling of a known problem zone; it is the main source of preferential sampling that declustering corrects |
 | Samples per set | 95 exploration, 70 infill, the rest drift samples | Assumption | Realistic mix: sparse drilling plus dense workface sampling where the mine is already developed |
-| Drift levels sampled | levels 8, 13, 17, 21 | Assumption | The developed levels around the oxide/sulphide transition |
+| Drift levels sampled | levels 8, 13, 17, 21 (drifts at 142, 222, 286 and 350 m depth) | Assumption | The upper levels already developed in a brownfield mine; the deepest one reaches the top of the oxide/sulphide transition (water table at 325–415 m) |
 | Preferential sampling weight | 3× in sulphide ground | Assumption | Creates the sampling bias that declustering must correct (Ref04: naive mean 2.53, declustered 2.26 kg/t) |
 | Measurement noise | 0.10 kg/t | Assumption | Roll-test repeatability |
 
