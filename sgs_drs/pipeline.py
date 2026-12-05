@@ -101,14 +101,22 @@ def _simulate_one(realization: int) -> tuple[int, np.ndarray]:
     return realization, simulate_realization(_SETUP.sgs_inputs, realization).astype(np.float32)
 
 
+# Modules whose code changes the realizations (from the synthetic orebody to the SGS itself).
+_SGS_SOURCES = ("grid.py", "synthetic_geology.py", "hard_data.py", "declustering.py", "normal_score.py",
+                "variogram.py", "kriging.py", "sgs.py", "random_utils.py", "pipeline.py")
+
+
 def realizations_path(cfg: ProjectConfig) -> Path:
     """Cache file for the SGS realizations, named with a fingerprint of every setting that
-    changes them (grid, synthetic geology, hard data, declustering, variogram, SGS), so a
-    changed setting never reuses a stale cache."""
+    changes them (grid, synthetic geology, hard data, declustering, variogram, SGS) and of
+    the code that produces them, so a changed setting or a code change never reuses a stale
+    cache."""
     sgs = copy.deepcopy(cfg.sgs)
     sgs.n_realizations = 0
     key = repr((cfg.grid, cfg.geology, cfg.hard_data, cfg.decluster, cfg.variogram, sgs))
-    digest = hashlib.sha1(key.encode()).hexdigest()[:10]
+    here = Path(__file__).parent
+    code = "".join((here / name).read_text(encoding="utf-8") for name in _SGS_SOURCES)
+    digest = hashlib.sha1((key + code).encode()).hexdigest()[:10]
     return Path(cfg.output_dir) / f"sgs_realizations_{digest}.npz"
 
 

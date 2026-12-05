@@ -67,6 +67,9 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     print(f"SGS validation: hard data error {val['hard_data_max_abs_error_kgpt']:.2e} kg/t, "
           f"KS mean {val['ks_mean']:.3f}, chi-square median {val['chi2_median']:.2f} "
           f"(p = {val['chi2_p_median']:.2f}), realization mean {val['realization_mean_avg']:.2f} kg/t")
+    if val["hard_data_max_abs_error_kgpt"] > 1e-3:
+        raise RuntimeError("The realizations do not honour the hard data: the SGS cache in "
+                           f"{cfg.output_dir}/ is stale. Delete sgs_realizations_*.npz and rerun.")
 
     df = run_experiment(cfg, n)
     df.to_csv(out / "kpi_runs.csv", index=False)

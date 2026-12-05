@@ -21,8 +21,11 @@ Checked against Ref04 (Órdenes et al. 2026), `MIME527_SGS-DRS_parameters.xlsx` 
 
 ## 4. Rerun with the final model
 
-- [ ] Run the tests.
+- [x] **SGS cache bug.** The cache key held only config values, so the hard-data clipping (a code change) reused the old realizations (hard data error 0.31 kg/t). The key now also hashes the code that produces the realizations, and the full run stops if the hard data are not honoured.
+- [x] Run the tests.
 - [ ] `python -m sgs_drs full` (new hard data, so the SGS runs again, about 17 min; exports to `results/`).
+- [ ] Check that a realization recomputed from scratch equals the cached one (reproducibility on the final data).
+- [ ] `python -m sgs_drs benchmark` (the saved benchmark is from 3 Dec; its largest size now follows the config: 2,400 panel nodes + 64 data + 160 border nodes = 2,624 points). Run on an idle machine.
 - [ ] `python -m sgs_drs optimize` (the optimisation results in `results/` are from the old geometry).
 
 ## 5. Update the documents with the final numbers

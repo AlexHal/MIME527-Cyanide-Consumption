@@ -212,7 +212,7 @@ class SGSConfig:
     search_radius: float = 150.0       # m (xlsx; equals the long variogram range)
     max_hard_data: int = 64            # cap on hard data per panel (xlsx: 48, range 12-64)
     border_width: float = 12.0         # m strip of neighbouring panel nodes used as data
-    max_border_nodes: int = 160        # cap on border nodes (keeps the matrix near 2600)
+    max_border_nodes: int = 160        # cap on border nodes (keeps the factor at most 2400 + 64 + 160 = 2624)
     n_realizations: int = 100          # xlsx: 100 (range 20-200); `python -m sgs_drs demo` uses 3
     master_seed: int = 527
 

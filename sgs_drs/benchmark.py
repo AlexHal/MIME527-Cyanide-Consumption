@@ -11,7 +11,8 @@ numbers, so they must give the same values; only the cost differs.
 
 The covariance matrix is computed once beforehand and shared by both methods, so the timing
 compares only the linear algebra. Refactorising is timed up to ``max_refactor`` points and
-extrapolated to the panel size of the SGS (about 2,600 points) with a fitted power law.
+extrapolated with a fitted power law to the largest factor of the SGS: one panel plus its
+conditioning data (60 x 40 nodes + up to 64 hard data + up to 160 border nodes = 2,624 points).
 """
 
 from __future__ import annotations
@@ -70,9 +71,11 @@ def _time(fn, *args) -> tuple[float, np.ndarray]:
     return time.perf_counter() - t0, out
 
 
-def run_benchmark(cfg: ProjectConfig, sizes=(100, 200, 400, 800, 1200, 1600, 2600), max_refactor: int = 1200,
+def run_benchmark(cfg: ProjectConfig, sizes=(100, 200, 400, 800, 1200, 1600), max_refactor: int = 1200,
                   seed: int = 527) -> pd.DataFrame:
     vario = VariogramModel(cfg.variogram)
+    panel = cfg.grid.panel_nx * cfg.grid.panel_nz + cfg.sgs.max_hard_data + cfg.sgs.max_border_nodes
+    sizes = tuple(sizes) + (panel,)
     rows = []
     for n in sizes:
         C = covariance_matrix(panel_points(n, cfg.grid.node_spacing, seed), vario)

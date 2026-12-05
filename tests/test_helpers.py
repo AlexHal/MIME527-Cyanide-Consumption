@@ -1,8 +1,12 @@
-"""Tests for the threshold rule, KPI helpers and the optimiser."""
+"""Tests for the threshold rule, KPI helpers, the optimiser and the SGS cache key."""
+
+import copy
 
 import numpy as np
 import pytest
 
+from sgs_drs import pipeline
+from sgs_drs.config import ProjectConfig
 from sgs_drs.drs.threshold_characterization import StateVariable, characterize_next_threshold
 from sgs_drs.kpi import safe_div
 from sgs_drs.optimize import expected_improvement, gp_posterior_predictive, normal_cdf
@@ -55,3 +59,16 @@ def test_chi_square_accepts_same_distribution_and_rejects_shifted_one():
     _, dof, p_same = chi_square_histogram(same, data, w)
     _, _, p_shift = chi_square_histogram(shifted, data, w)
     assert dof >= 5 and p_same > 0.05 and p_shift < 1e-6
+
+
+def test_sgs_cache_key_follows_settings_and_code(monkeypatch):
+    cfg = ProjectConfig()
+    path = pipeline.realizations_path(cfg)
+    assert pipeline.realizations_path(ProjectConfig()) == path          # stable
+    other = copy.deepcopy(cfg)
+    other.sgs.n_realizations = 3                                        # does not change realizations
+    assert pipeline.realizations_path(other) == path
+    other.hard_data.measurement_noise_sd = 0.2                          # setting change
+    assert pipeline.realizations_path(other) != path
+    monkeypatch.setattr(pipeline, "_SGS_SOURCES", pipeline._SGS_SOURCES[:-1])  # code change
+    assert pipeline.realizations_path(cfg) != path
