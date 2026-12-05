@@ -6,6 +6,7 @@ import pytest
 from sgs_drs.drs.threshold_characterization import StateVariable, characterize_next_threshold
 from sgs_drs.kpi import safe_div
 from sgs_drs.optimize import expected_improvement, gp_posterior_predictive, normal_cdf
+from sgs_drs.report import chi_square_histogram
 
 
 def test_threshold_picks_earliest_crossing_and_direction():
@@ -43,3 +44,14 @@ def test_expected_improvement_is_nonnegative_and_rewards_uncertainty():
     assert expected_improvement(10.0, 0.0, best_y=5.0) == 0.0
     assert expected_improvement(5.0, 2.0, best_y=5.0) > expected_improvement(5.0, 0.5, best_y=5.0) > 0
     assert normal_cdf(0.0) == pytest.approx(0.5)
+
+
+def test_chi_square_accepts_same_distribution_and_rejects_shifted_one():
+    rng = np.random.default_rng(1)
+    data = rng.normal(2.5, 1.0, 338).clip(0.05, 5.6)
+    same = rng.normal(2.5, 1.0, 20000).clip(0.05, 5.6)
+    shifted = rng.normal(3.5, 1.0, 20000).clip(0.05, 5.6)
+    w = np.ones(len(data))
+    _, dof, p_same = chi_square_histogram(same, data, w)
+    _, _, p_shift = chi_square_histogram(shifted, data, w)
+    assert dof >= 5 and p_same > 0.05 and p_shift < 1e-6

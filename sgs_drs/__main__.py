@@ -65,7 +65,8 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     val = report.sgs_validation(setup, reals)
     (out / "validation.json").write_text(json.dumps(val, indent=2), encoding="utf-8")
     print(f"SGS validation: hard data error {val['hard_data_max_abs_error_kgpt']:.2e} kg/t, "
-          f"KS mean {val['ks_mean']:.3f}, realization mean {val['realization_mean_avg']:.2f} kg/t")
+          f"KS mean {val['ks_mean']:.3f}, chi-square median {val['chi2_median']:.2f} "
+          f"(p = {val['chi2_p_median']:.2f}), realization mean {val['realization_mean_avg']:.2f} kg/t")
 
     df = run_experiment(cfg, n)
     df.to_csv(out / "kpi_runs.csv", index=False)

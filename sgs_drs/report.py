@@ -65,6 +65,40 @@ def ks_statistic(sample: np.ndarray, ref_values: np.ndarray, ref_weights: np.nda
     return float(np.max(np.abs(f_s - f_r)))
 
 
+def chi_square_histogram(sample: np.ndarray, ref_values: np.ndarray, ref_weights: np.ndarray,
+                         bin_width: float = 0.5, min_expected: float = 5.0) -> tuple[float, int, float]:
+    """Chi-square goodness of fit of the data histogram to a realization histogram (Ref04).
+
+    Observed counts: the data in bins of ``bin_width`` kg/t, weighted by the declustering
+    weights and scaled to the number of data. Expected counts: the number of data times the
+    realization's share in each bin. Bins with an expected count below ``min_expected`` are
+    merged into their neighbour. Returns (chi-square, degrees of freedom, p-value).
+    """
+    from scipy.stats import chi2
+
+    n = len(ref_values)
+    top = max(float(np.max(sample)), float(np.max(ref_values)))
+    edges = np.arange(0.0, top + bin_width, bin_width)
+    edges[-1] = np.inf
+    w = np.asarray(ref_weights, float)
+    obs = np.histogram(ref_values, edges, weights=w * n / w.sum())[0]
+    exp = n * np.histogram(sample, edges)[0] / len(sample)
+    o_m, e_m, o_acc, e_acc = [], [], 0.0, 0.0
+    for o, e in zip(obs, exp):                 # merge small bins forward
+        o_acc, e_acc = o_acc + o, e_acc + e
+        if e_acc >= min_expected:
+            o_m.append(o_acc)
+            e_m.append(e_acc)
+            o_acc = e_acc = 0.0
+    if e_acc > 0:                              # leftover tail joins the last bin
+        o_m[-1] += o_acc
+        e_m[-1] += e_acc
+    o_m, e_m = np.array(o_m), np.array(e_m)
+    stat = float(np.sum((o_m - e_m) ** 2 / e_m))
+    dof = len(e_m) - 1
+    return stat, dof, float(chi2.sf(stat, dof))
+
+
 def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
     """Checks that the realizations honour the data, the histogram and the variogram."""
     hd = setup.hard
@@ -74,6 +108,7 @@ def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
     vein = setup.truth.vein                      # only nodes inside the vein are simulated
     reals = reals[:, vein]
     ks = [ks_statistic(r, hd.nacn.to_numpy(), setup.decl.weights) for r in reals]
+    chi = [chi_square_histogram(r, hd.nacn.to_numpy(), setup.decl.weights) for r in reals]
     scores = setup.transform.forward(reals)
     rng = np.random.default_rng(0)
     sub_v = rng.choice(reals.shape[1], 1500, replace=False)
@@ -91,6 +126,12 @@ def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
         "hard_data_max_abs_error_kgpt": honour,
         "ks_mean": float(np.mean(ks)),
         "ks_max": float(np.max(ks)),
+        # Chi-square of the declustered data histogram against each realization (Ref04:
+        # 11.22, p = 0.19 for realization 39). p > 0.05: histograms not significantly different.
+        "chi2_median": float(np.median([c[0] for c in chi])),
+        "chi2_dof": int(np.median([c[1] for c in chi])),
+        "chi2_p_median": float(np.median([c[2] for c in chi])),
+        "chi2_share_p_above_0_05": float(np.mean([c[2] > 0.05 for c in chi])),
         "declustered_data_mean": float(setup.decl.declustered_mean),
         "naive_data_mean": float(setup.decl.naive_mean),
         "realization_mean_avg": float(reals.mean()),
