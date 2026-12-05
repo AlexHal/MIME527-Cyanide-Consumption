@@ -21,7 +21,7 @@ import numpy as np
 
 from . import plots, report
 from .config import ProjectConfig
-from .pipeline import build_setup, parcels_for, policy_grid, run_experiment, run_policy, run_sgs
+from .pipeline import build_setup, parcels_for, plan_mine, policy_grid, run_experiment, run_policy, run_sgs
 
 
 def export_results(out: Path, dest: Path) -> None:
@@ -54,6 +54,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_grade_tonnage(setup, fig / "15_grade_tonnage.png")
 
     reals = run_sgs(cfg, n)
+    plan_mine(setup, reals)                     # the mine plan is made from the E-type map
     plots.plot_sgs_maps(setup, reals, fig / "05_sgs_maps.png")
     plots.plot_realizations(setup, reals, fig / "05b_truth_vs_realizations.png")
     plots.plot_sgs_summary(setup, reals, fig / "16_sgs_uncertainty.png")
@@ -109,6 +110,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
 def run_single(cfg: ProjectConfig, realization: int, yx: float, out: Path) -> None:
     setup = build_setup(cfg)
     reals = run_sgs(cfg, realization + 1)
+    plan_mine(setup, reals)
     policy = {"x_level": 1, "x1": cfg.drs.stage1.target_stock, "x2": cfg.drs.stage2.target_stock, "y_over_x": yx}
     result, kpis = run_policy(setup, parcels_for(setup, reals[realization].astype(float)), policy, record_trace=True)
     for k in kpis:
@@ -126,6 +128,7 @@ def run_optimize(cfg: ProjectConfig, n_real: int, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     setup = build_setup(cfg)
     reals = run_sgs(cfg, n_real)
+    plan_mine(setup, reals)
     parcels = [parcels_for(setup, r.astype(float)) for r in reals]
     settings = OptimizerSettings(n_realizations=n_real)
     results = []

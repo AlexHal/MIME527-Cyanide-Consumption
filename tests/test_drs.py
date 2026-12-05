@@ -141,3 +141,35 @@ def test_mine_plan_holds_the_full_horizon():
     need = 0.97 * (d.stage1.productive.throughput * d.stage2_start_day
                    + d.stage2.productive.throughput * (d.horizon_days - d.stage2_start_day))
     assert ore > need, (ore, need)
+
+
+def test_etype_plan_reorders_but_keeps_every_block():
+    """The E-type mine plan only changes the order: the same blocks are mined, each level
+    still starts with its drift, and the expected feed swings less between campaigns."""
+    from sgs_drs.config import ProjectConfig
+    from sgs_drs.grid import Grid
+    from sgs_drs.mine_plan import BlendTargets, build_mining_sequence
+    from sgs_drs.synthetic_geology import build_true_orebody
+    c = ProjectConfig()
+    grid = Grid(c.grid)
+    truth = build_true_orebody(grid, c.geology, c.variogram)
+    p_ore1 = (truth.nacn >= c.mine.ore_type_threshold).astype(float)   # a sharp "E-type" for the test
+    fixed = build_mining_sequence(grid, truth, c.mine)
+    t = np.where(fixed.is_ore, fixed.tonnes, 0.0)
+    share = (t * p_ore1[fixed.nodes]).sum() / t.sum()
+    targets = BlendTargets((share, share), 1.3e6, (58_000.0, 80_000.0))
+    plan = build_mining_sequence(grid, truth, c.mine, p_ore1, targets)
+    assert sorted(fixed.nodes) == sorted(plan.nodes)
+    assert np.isclose(fixed.tonnes.sum(), plan.tonnes.sum())
+    level = grid.level[plan.nodes]
+    for lv in np.unique(level[plan.is_drift]):          # the bottom level has no drift in the vein
+        assert plan.is_drift[np.flatnonzero(level == lv)[0]]   # the drift is driven before the stopes
+
+    def campaign_sd(seq):
+        ore = seq.is_ore
+        tt, s1 = seq.tonnes[ore], p_ore1[seq.nodes[ore]]
+        chunk = (np.cumsum(tt) // 58_000).astype(int)
+        sh = np.bincount(chunk, tt * s1) / np.bincount(chunk, tt)
+        return sh[:-1].std()
+
+    assert campaign_sd(plan) < 0.75 * campaign_sd(fixed)

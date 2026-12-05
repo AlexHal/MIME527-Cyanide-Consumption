@@ -84,9 +84,10 @@ class SyntheticGeologyConfig:
     supergene_thickness: float = 50.0            # m, band below the water table
     boundary_width: float = 4.0                  # m, sharpness of zone boundaries
     # Share of high-NaCN (Ore 1) ground in each zone
-    p_high_oxide_zone: float = 0.25              # sulphide relics; gives the ~30% sulphide Stage 1 feed of Ref04 Fig. 19a
+    p_high_oxide_zone: float = 0.15              # sulphide relics; Stage 1 feed about 27% sulphide (Ref04 Figs. 19a, 22: about 28-30%)
     p_high_supergene: float = 0.85               # chalcocite, covellite: strongly cyanicidal
-    p_high_primary: float = 0.48                 # chalcopyrite (not cyanicidal) mixed with bornite, rhodochrosite
+    p_high_primary: float = 0.42                 # chalcopyrite (not cyanicidal) mixed with bornite, rhodochrosite;
+                                                 # Stage 2 feed about 43% sulphide (Ref04 Table 7 at Y/X = 0: about 43%)
     # The high-NaCN patches and the NaCN values follow the Ref04 Table 3 variogram (see
     # build_true_orebody). Correlation between the NaCN value and the latent facies field:
     nacn_facies_correlation: float = 0.9       # gives the Table 3 variogram within about 0.05
@@ -233,6 +234,15 @@ class MineConfig:
                                        # 16 m is the nearest multiple of the 4 m grid)
     access_x: float = 600.0            # m, ramp access at mid-strike (vein centre)
     levels_per_block: int = 3          # 48 m mining blocks: taken top-down, levels bottom-up inside
+    # Mine plan from the E-type map (mine_plan.blend_schedule): one deterministic plan, made
+    # after the SGS and used for every realization, that holds the expected feed blend steady.
+    blend_plan: bool = True
+    open_levels: int = 5               # levels open at once (Ref04 Fig. 18b, period 35: one drift row
+                                       # and four stope rows active); 3 and 5 tested, 5 is closer to Ref04
+    plan_stage1_tpd: float = 1700.0    # t/d planned in Stage 1 (Ref04 p. 16: "roughly 1.7 kt/day")
+    plan_target: str = "steady"        # "steady": hold each stage's expected average Ore 1 share;
+                                       # "productive": hold the A / C blend (20% / 40%), which starves
+                                       # B and D of sulphide (tested: further from Ref04)
     parcel_target_tonnes: float = 2000.0
 
 

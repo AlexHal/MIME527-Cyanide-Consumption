@@ -12,6 +12,13 @@ Mining sequence (Ref04 Fig. 14 and 18b), the same for every realization:
   * The stopes (the 3 rows above the drift) are then blasted in 16 m slices that retreat
     from the two ends of the level back toward the access. Within a slice the benches are
     taken from the bottom up.
+  * ``blend_schedule`` turns this fixed order into a plan made from the E-type map (the
+    expected Ore 1 share of each block over the SGS realizations). Several levels are open
+    at once (Ref04 Fig. 18b: in period 35 one drift row and four stope rows are active), and
+    at each step the plan takes the next drift round or stope slice, among the open levels,
+    that keeps the expected feed closest to a target blend: by default each stage's average
+    Ore 1 share, so the feed stays steady and the stockpiles stay balanced. The plan is made
+    once and used for every realization, so it is fixed in advance as in Ref04 (p. 12).
 
 Only blocks inside the vein outline are mined; drifts follow the vein and end at its tips.
 
@@ -92,24 +99,91 @@ def level_order(n_levels: int, levels_per_block: int) -> list[int]:
     return order
 
 
-def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig) -> MiningSequence:
-    """Order every block by the bench-and-fill plan and split the ore into parcels."""
+@dataclass
+class BlendTargets:
+    """What the E-type mine plan aims for, per stage."""
+
+    sulphide: tuple[float, float]    # target Ore 1 share of the feed
+    stage1_ore_t: float              # ore planned for Stage 1
+    window_t: tuple[float, float]    # ore of one campaign at the productive rate
+
+
+def blend_schedule(unit: np.ndarray, pos: np.ndarray, ore_t: np.ndarray, ore1_t: np.ndarray,
+                   targets: BlendTargets, open_levels: int) -> np.ndarray:
+    """Order of the blocks that keeps the expected feed closest to the target blend.
+
+    ``unit`` groups the blocks into mining units (one drift round or one stope slice), listed
+    in the fixed order; ``pos`` is each block's level position in the level order; ``ore_t``
+    and ``ore1_t`` are each block's ore tonnes and expected Ore 1 tonnes (E-type).
+
+    ``open_levels`` levels are worked at once, in the level order. At each step the next unit
+    of every open level is a candidate; the plan takes the one that brings the expected
+    Ore 1 surplus closest to zero. The surplus is what the Ore 1 pile would gain if the
+    plant drew exactly the target blend, counted over about one campaign (older ore
+    fades out with weight exp(-tonnes / campaign tonnes)). A finished level is replaced by
+    the next one in the level order.
+    """
+    starts = np.flatnonzero(np.r_[True, unit[1:] != unit[:-1]])
+    ends = np.r_[starts[1:], len(unit)]
+    u_pos = pos[starts]
+    u_ore = np.add.reduceat(ore_t, starts)
+    u_ore1 = np.add.reduceat(ore1_t, starts)
+    levels = list(dict.fromkeys(u_pos.tolist()))                 # level positions in order
+    queue = {p: list(np.flatnonzero(u_pos == p)) for p in levels}
+    open_now = levels[:open_levels]
+    waiting = levels[open_levels:]
+    surplus, mined = 0.0, 0.0
+    picked: list[int] = []
+    while open_now:
+        st = 0 if mined < targets.stage1_ore_t else 1
+        s, w = targets.sulphide[st], targets.window_t[st]
+        best, best_val, best_score = None, 0.0, np.inf
+        for p in open_now:
+            u = queue[p][0]
+            val = surplus * np.exp(-u_ore[u] / w) + u_ore1[u] - s * u_ore[u]
+            if abs(val) < best_score - 1e-9:
+                best, best_val, best_score = p, val, abs(val)
+        u = queue[best].pop(0)
+        picked.append(u)
+        surplus, mined = best_val, mined + u_ore[u]
+        if not queue[best]:
+            open_now.remove(best)
+            if waiting:
+                open_now.append(waiting.pop(0))
+    return np.concatenate([np.arange(starts[u], ends[u]) for u in picked])
+
+
+def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig, p_ore1: np.ndarray | None = None,
+                          targets: BlendTargets | None = None) -> MiningSequence:
+    """Order every block by the bench-and-fill plan and split the ore into parcels.
+
+    Without ``p_ore1`` (expected Ore 1 share of each node, the E-type map) the fixed order is
+    used; with it, ``blend_schedule`` plans the order to hold the target blend.
+    """
     c = grid.cfg
     bm = build_block_model(grid, truth, cfg)
     npl = grid.nodes_per_level
     order: list[int] = []
     drift_flag: list[bool] = []
+    level_pos: list[int] = []        # position of each block's level in the level order
+    unit_id: list[int] = []          # mining unit: one drift round or one stope slice
+    n_units = 0
     i_all = np.arange(c.nx)
     x = (i_all + 0.5) * c.node_spacing
     drift_i = i_all[np.argsort(np.abs(x - cfg.access_x), kind="stable")]
     n_slices = int(np.ceil(c.nx / cfg.stope_length_nodes))
     slice_centres = (np.arange(n_slices) * cfg.stope_length_nodes + cfg.stope_length_nodes / 2) * c.node_spacing
     slice_order = np.argsort(-np.abs(slice_centres - cfg.access_x), kind="stable")
-    for level in level_order(grid.n_levels, cfg.levels_per_block):
+    for pos, level in enumerate(level_order(grid.n_levels, cfg.levels_per_block)):
+        start = len(order)
         k_drift = level * npl + npl - 1
-        # Drift: two headings from the access outward
-        order.extend((k_drift * c.nx + drift_i).tolist())
-        drift_flag.extend([True] * len(drift_i))
+        # Drift: two headings from the access outward, one stope length of advance per round
+        for j in range(0, len(drift_i), cfg.stope_length_nodes):
+            heads = drift_i[j:j + cfg.stope_length_nodes]
+            order.extend((k_drift * c.nx + heads).tolist())
+            drift_flag.extend([True] * len(heads))
+            unit_id.extend([n_units] * len(heads))
+            n_units += 1
         # Stopes: slices retreating from both ends toward the access, benches bottom-up
         for s in slice_order:
             i_lo = s * cfg.stope_length_nodes
@@ -117,15 +191,25 @@ def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig) -> Mi
             for k in range(k_drift - 1, level * npl - 1, -1):
                 order.extend(range(k * c.nx + i_lo, k * c.nx + i_hi))
                 drift_flag.extend([False] * (i_hi - i_lo))
+                unit_id.extend([n_units] * (i_hi - i_lo))
+            n_units += 1
+        level_pos.extend([pos] * (len(order) - start))
 
     nodes = np.asarray(order)
     is_drift = np.asarray(drift_flag)
+    pos = np.asarray(level_pos)
+    unit = np.asarray(unit_id)
     aueq = np.where(is_drift, bm.aueq_drift[nodes], bm.aueq_stope[nodes])
     ore = aueq >= cfg.cutoff_aueq
     keep = (ore | is_drift) & truth.vein[nodes]   # sub-cutoff stope blocks stay in place;
                                                   # drifts follow the vein and stop at its ends
-    nodes, is_drift, ore = nodes[keep], is_drift[keep], ore[keep]
+    nodes, is_drift, ore, pos, unit = nodes[keep], is_drift[keep], ore[keep], pos[keep], unit[keep]
     tonnes = np.where(is_drift, bm.drift_tonnes[nodes], bm.stope_tonnes[nodes])
+
+    if p_ore1 is not None and targets is not None:
+        ore_t = np.where(ore, tonnes, 0.0)
+        o = blend_schedule(unit, pos, ore_t, ore_t * p_ore1[nodes], targets, cfg.open_levels)
+        nodes, is_drift, ore, tonnes = nodes[o], is_drift[o], ore[o], tonnes[o]
     au = np.where(is_drift, bm.au_drift[nodes], bm.au_stope[nodes])
     ag = np.where(is_drift, bm.ag_drift[nodes], bm.ag_stope[nodes])
 

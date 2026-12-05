@@ -24,7 +24,7 @@ from .drs import MiningSystemDRS
 from .grid import Grid
 from .hard_data import generate_hard_data
 from .kpi import run_kpis
-from .mine_plan import MiningSequence, ParcelTable, build_mining_sequence, build_parcels
+from .mine_plan import BlendTargets, MiningSequence, ParcelTable, build_mining_sequence, build_parcels
 from .normal_score import NormalScoreTransform
 from .sgs import SGSInputs, prepare_inputs, simulate_realization, zone_sk_means
 from .synthetic_geology import TrueOrebody, build_true_orebody
@@ -150,6 +150,38 @@ def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np
 
 
 # ---------------------------------------------------------------------- DRS stage
+def plan_mine(setup: Setup, reals: np.ndarray) -> None:
+    """Replace the fixed mine plan by one planned on the E-type map of ``reals``.
+
+    The E-type map here is the expected Ore 1 share of each block: the share of realizations
+    in which it is Ore 1. One plan is made and used for every realization (Ref04: the plan is
+    fixed in advance). The target blend is set by ``cfg.mine.plan_target``.
+    """
+    cfg = setup.cfg
+    if not cfg.mine.blend_plan:
+        return
+    d = cfg.drs
+    p_ore1 = (np.asarray(reals) >= cfg.mine.ore_type_threshold).mean(axis=0)
+    stage1_t = d.stage2_start_day * cfg.mine.plan_stage1_tpd
+    if cfg.mine.plan_target == "productive":
+        share = (d.stage1.productive.sulphide_fraction, d.stage2.productive.sulphide_fraction)
+    else:
+        # Expected Ore 1 share of the ore each stage reaches in the fixed order (Stage 2 up to
+        # the end of the horizon at the C rate): the plan holds the feed steady at this share.
+        seq = build_mining_sequence(setup.grid, setup.truth, cfg.mine)
+        t = np.where(seq.is_ore, seq.tonnes, 0.0)
+        cum = np.cumsum(t)
+        stage2_t = (d.horizon_days - d.stage2_start_day) * d.stage2.productive.throughput
+        in1, in2 = cum <= stage1_t, (cum > stage1_t) & (cum <= stage1_t + stage2_t)
+        e1 = t * p_ore1[seq.nodes]
+        share = (e1[in1].sum() / t[in1].sum(), e1[in2].sum() / t[in2].sum())
+    targets = BlendTargets(
+        sulphide=share,
+        stage1_ore_t=stage1_t,
+        window_t=(d.campaign_days * d.stage1.productive.throughput, d.campaign_days * d.stage2.productive.throughput))
+    setup.sequence = build_mining_sequence(setup.grid, setup.truth, cfg.mine, p_ore1, targets)
+
+
 def parcels_for(setup: Setup, nacn: np.ndarray) -> ParcelTable:
     return build_parcels(setup.sequence, setup.grid, nacn, setup.cfg.mine.ore_type_threshold)
 
@@ -184,6 +216,7 @@ def _init_drs_worker(cfg: ProjectConfig, real_path: str, n: int) -> None:
     global _SETUP, _REALIZATIONS
     _SETUP = build_setup(cfg)
     _REALIZATIONS = np.load(real_path)["nacn"][:n]
+    plan_mine(_SETUP, _REALIZATIONS)
 
 
 def _sweep_one(realization: int) -> list[dict]:

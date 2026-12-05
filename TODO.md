@@ -32,6 +32,15 @@ Checked against Ref04 (Órdenes et al. 2026), `MIME527_SGS-DRS_parameters.xlsx` 
 - [x] **Fig. 10 showed savings that are only lower throughput.** NaCN per tonne is flat, so NaCN per year falls only because less ore is milled. `10_costs.png` now shows costs per tonne milled.
 - [x] **Ref04's 14% NaCN saving (xlsx reference 13–16%).** Ours is 11% per year at Stage 2, X = 8 kt, almost all from 10% lower throughput; NaCN per tonne falls 1.4%. In Ref04 it is 2.35 → 2.09 kg/t (−11%). Checked: the Table 4/5 doses follow NaCN ≈ 1.6 + 1.6 × sulphide share, and no mix of the Table 5 modes gives under 2.24 kg/t at Ref04's 2,446–2,491 t/d (2.13 at the very lowest if averaged by day). Ref04's other values (Y/X = 0 and 100%, and all of Stage 1) are within 0.02 kg/t of the reachable range. Keep the model; explain this in `RESULTS.md`.
 
+## 4b. Reproduce Ref04's DRS results (Alex: the policy should cut time in contingency A and C as in Ref04)
+
+- [x] **Feed too sulphidic and too swingy in Stage 1.** Ref04 Fig. 22 mode times put through the Table 4 blends give a 28% sulphide Stage 1 feed (ours 38%), and Table 7 at Y/X = 0 implies about 43% in Stage 2. Set the high-NaCN share to oxide 0.15, primary 0.42 (feed about 26% / 43% on the SGS).
+- [x] **Mine plan from the E-type map** (Alex). One deterministic plan for every realization, made after the SGS from the expected Ore 1 share of each block: five levels open (Ref04 Fig. 18b), and at each step the drift round or stope slice that keeps the expected feed at the stage's average share. Demo vs Ref04 Tables 6–7, mean throughput error at Y/X 0–90%: one level at a time 10.7%, this plan 4.9%. Contingency A and C now 1–3% of the time as in Figs. 22–23 (before: up to 14%).
+- [x] Tests: the plan keeps every block, drifts first, and the campaign feed swings less (44 pass).
+- [ ] Left as is, explained in `RESULTS.md`: B/D run out of sulphide more often than in Ref04 (B 10–16% vs 6–10%), so throughput is 6–9% low at Y/X 75–90% and about 15% low at Y/X 100%. Ref04's endpoints are not consistent with one feed under the base-code rule that the mine slows to the contingency rate.
+- [ ] Not reproducible, explained in `RESULTS.md`: Ref04's Stage 2 NaCN of 2.07–2.14 kg/t at Y/X 50–90% (and the 14% saving built on it). With Ref04's own Fig. 23b mode times, Table 5 gives 2.40 kg/t; no mix of the Table 5 modes gives under 2.24 kg/t at ~2,490 t/d. Ref04's Stage 1 NaCN (2.2 kg/t) also does not follow from its Fig. 22 and Table 4 (2.03 kg/t).
+- [ ] Rerun `full` (new geology and plan: the SGS runs again), then `optimize`, then check reproducibility.
+
 ## 5. Update the documents with the final numbers
 
 - [ ] `RESULTS.md`: every table, finding, Ref04 comparison and figure caption.
