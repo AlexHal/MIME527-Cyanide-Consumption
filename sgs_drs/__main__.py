@@ -5,7 +5,6 @@
     python -m sgs_drs full -n 20           # any other number of realizations
     python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
     python -m sgs_drs optimize             # Bayesian optimisation of Y/X per stage (20 realizations)
-    python -m sgs_drs mine-response        # contingency vs. mine surge, pad 2X vs. 3X (3 realizations)
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
 SGS realizations are cached in output/ and reused by later runs.
@@ -33,7 +32,7 @@ def export_results(out: Path, dest: Path) -> None:
     for f in sorted((out / "figures").glob("*.png")):
         shutil.copy2(f, dest / "figures" / f.name)
     for name in ("policy_summary.csv", "policy_summary.md", "nacn_savings.csv", "nacn_savings.md",
-                 "validation.json", "hard_data.csv", "kpi_runs.csv"):
+                 "nacn_dose_line.csv", "nacn_dose_line.md", "validation.json", "hard_data.csv", "kpi_runs.csv"):
         if (out / name).exists():
             shutil.copy2(out / name, dest / name)
     print(f"Exported figures and tables to {dest.resolve()}")
@@ -86,6 +85,9 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     sav = report.savings_table(df)
     sav.to_csv(out / "nacn_savings.csv", index=False)
     report.write_markdown(sav, out / "nacn_savings.md")
+    line = report.nacn_dose_line(df, cfg.drs)
+    line.to_csv(out / "nacn_dose_line.csv", index=False)
+    report.write_markdown(line, out / "nacn_dose_line.md")
     for stage in (1, 2):
         plots.plot_kpi_vs_policy(df, stage, fig / f"08_stage{stage}_kpis.png")
     plots.plot_tradeoff(df, 1, fig / "09_tradeoff.png")
@@ -105,6 +107,10 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     print("\nBase targets, Y/X = 75%:")
     print(base[["stage", "x", "throughput_tpd_mean", "nacn_kgpt_mean", "ore2_stockout_days_p50",
                 "p_campaign_ore2_stockout_mean", "nacn_cost_musd_per_yr_mean"]].round(3).to_string(index=False))
+    for r in line.itertuples():
+        print(f"Stage {r.stage}: NaCN per tonne lies {r.runs_from_line_min_kgpt:+.3f} to {r.runs_from_line_max_kgpt:+.3f} "
+              f"kg/t from the line {r.line_kgpt_at_s0:g} + {r.line_kgpt_at_s1 - r.line_kgpt_at_s0:g} s; throughput "
+              f"explains {r.r2_nacn_cost_vs_throughput:.1%} of the variance of the yearly NaCN cost")
     print(f"\nDone in {time.time() - t0:.0f} s. Outputs in {out.resolve()}")
 
 
@@ -174,12 +180,10 @@ def main() -> None:
     o = sub.add_parser("optimize", help="Bayesian optimisation of Y/X per stage")
     o.add_argument("-n", "--realizations", type=int, default=20)
     sub.add_parser("benchmark", help="time the expanding Cholesky factor against refactorising")
-    m = sub.add_parser("mine-response", help="contingency vs. mine surge on the likely stockout, pad 2X vs. 3X")
-    m.add_argument("-n", "--realizations", type=int, default=3)
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
-    for p in (f, sub.choices["demo"], s, o, m):
+    for p in (f, sub.choices["demo"], s, o):
         p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
     args = ap.parse_args()
 
@@ -192,10 +196,6 @@ def main() -> None:
         run_optimize(cfg, args.realizations, out)
     elif args.cmd == "benchmark":
         run_benchmark_cmd(cfg, out)
-    elif args.cmd == "mine-response":
-        from .mine_response import run_mine_response
-
-        run_mine_response(cfg, args.realizations, out)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)

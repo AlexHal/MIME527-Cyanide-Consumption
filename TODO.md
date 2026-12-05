@@ -45,8 +45,8 @@ Checked against Ref04 (Órdenes et al. 2026), `MIME527_SGS-DRS_parameters.xlsx` 
 ## 4c. Keep the throughput and manage only the stockpiles (Alex: "what we must have solved for the report")
 
 - [x] **Why NaCN per tonne cannot fall at a constant throughput.** The doses of Ref04 Tables 4–5 lie within −0.02/+0.06 kg/t of NaCN = 1.6 + 1.6 s (s = sulphide share milled), in all 4,200 stage runs of the full sweep. The fixed plan sets s, so the yearly NaCN cost follows the throughput (R² 0.95 and 0.99).
-- [x] **Mining rates (demo).** New option `DRSConfig.surge_on_likely_stockout` (off; with it off the demo is reproduced exactly) and `python -m sgs_drs mine-response`: contingency vs. mine surge on the likely stockout, pad 2X vs. 3X, surge cap 1.5×/2×/3×. Surge + 3X pad + Y/X 25% keeps 96–98% of the Y/X = 0 throughput with almost no Ore 2 stockouts, but NaCN per tonne falls only 0.5%. New KPIs: mean mining rate during surges and share of surge time above 1.5×. Tests added (49 pass). Written up in `RESULTS.md` Section 4, "Keeping the throughput".
-- [ ] Confirm with `python -m sgs_drs mine-response -n 100` before quoting the numbers in the report.
+- [x] **Within the paper's rules.** Ref04 has the plant drop to the contingency feed on the likely stockout and the mine surge only on the unlikely one (p. 15), with no pad size or surge cap; we keep our 2X pad and 2× cap. The levers are then X and Y/X: the largest X with Y/X 10–25% keeps 95–97% of the throughput (full run), and the yearly NaCN cost falls only with the throughput. Written up in `RESULTS.md` Section 4, "Keeping the throughput"; the dose-line check is now part of every run (`nacn_dose_line.csv`).
+- [x] **Dropped (Alex: stay within the paper's parameters, 2X only).** A mine surge on the likely stockout, 3X pads and 1.5×/3× surge caps were tried on the demo and are not reported. The option `DRSConfig.surge_on_likely_stockout` stays in the code, off, with its tests (49 pass). New KPIs kept: mean mining rate during surges and share of surge time above 1.5×.
 
 ## 5. Update the documents with the final numbers
 

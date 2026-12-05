@@ -136,6 +136,7 @@ This table compares the cyanide bill of **never recuperative (Y/X = 0)** with th
 ## 4. Where to go next
 
 - `kpi_runs.csv`: one row per run and stage, with all 43 columns. Use it for anything per realization, such as paired differences or histograms.
+- `nacn_dose_line.csv` (and `.md`): how far each stage's NaCN per tonne lies from the line 1.6 + 1.6 × sulphide share, and how much of the variance of the yearly NaCN cost the throughput alone explains (RESULTS.md, "Keeping the throughput").
 - Figures:
   - `08_stage*_kpis.png`: these tables as curves.
   - `09_tradeoff.png`: throughput against stockout days.

@@ -321,10 +321,11 @@ class DRSConfig:
     # full, and the plant falls back to a single-ore contingency feed. This is a design
     # parameter (pad size) that the study can vary.
     stockpile_capacity_factor: float = 2.0
-    # Mine response to the likely stockout (Ore 2 out in A/C, Ore 1 out in B/D). False (Ref04):
-    # the plant drops to the single-ore contingency feed. True: the mine surges to refill the
-    # empty pile while the mill keeps its regular blend (and rate, up to max_surge_factor); the
-    # contingency feed is used only once the pad is full. See mine_response.py.
+    # Mine response to the likely stockout (Ore 2 out in A/C, Ore 1 out in B/D). False (Ref04
+    # p. 15, used in every result): the plant drops to the single-ore contingency feed. True,
+    # outside Ref04's rules and not used: the mine surges to refill the empty pile while the
+    # mill keeps its regular blend (and rate, up to max_surge_factor); the contingency feed is
+    # used only once the pad is full.
     surge_on_likely_stockout: bool = False
 
 

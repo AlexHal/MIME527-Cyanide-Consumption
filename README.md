@@ -18,7 +18,6 @@ python -m sgs_drs demo                # 3 realizations, about 1 min; use this fo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 1-2 min after the full run)
 python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (under 1 min)
-python -m sgs_drs mine-response       # contingency vs. mine surge on the likely stockout, pad 2X vs. 3X (3 realizations; -n 100 for all)
 python -m pytest tests                # 49 tests
 ```
 
@@ -224,7 +223,7 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 |---|---|
 | **Fictitious sample points** from a random number generation scheme | [`synthetic_geology.py`](sgs_drs/synthetic_geology.py) `build_true_orebody` ([L167](sgs_drs/synthetic_geology.py#L167)) builds the seeded synthetic vein, with its outline from `vein_outline` ([L94](sgs_drs/synthetic_geology.py#L94)); [`hard_data.py`](sgs_drs/hard_data.py) `generate_hard_data` ([L41](sgs_drs/hard_data.py#L41)) samples it with workface samples only, as in Ref04. Seeding: [`random_utils.py`](sgs_drs/random_utils.py) `make_rng` ([L8](sgs_drs/random_utils.py#L8)). Settings: `HardDataConfig` ([config.py L128](sgs_drs/config.py#L128)). Output: `hard_data.csv`, figure `01_hard_data.png` |
 | **Cell-weighted declustering** | [`declustering.py`](sgs_drs/declustering.py) `cell_weights` ([L22](sgs_drs/declustering.py#L22)) and `decluster` ([L50](sgs_drs/declustering.py#L50)): scans cell sizes and origin offsets and picks the minimum weighted mean. The weights feed the normal-score transform in [`normal_score.py`](sgs_drs/normal_score.py) `NormalScoreTransform` ([L18](sgs_drs/normal_score.py#L18)) and the zone means. Settings: `DeclusterConfig` ([config.py L149](sgs_drs/config.py#L149)). Figures `02_declustering.png`, `03_histograms.png` |
-| **Spherical variogram with nugget**, checked against the data | Model as in section 1. Experimental variograms of the normal-score data: [`variogram.py`](sgs_drs/variogram.py) `experimental_variogram` ([L104](sgs_drs/variogram.py#L104)), figure `04_variograms.png`. Reproduction by the realizations: [`report.py`](sgs_drs/report.py) `sgs_validation` ([L102](sgs_drs/report.py#L102)), in `validation.json` |
+| **Spherical variogram with nugget**, checked against the data | Model as in section 1. Experimental variograms of the normal-score data: [`variogram.py`](sgs_drs/variogram.py) `experimental_variogram` ([L104](sgs_drs/variogram.py#L104)), figure `04_variograms.png`. Reproduction by the realizations: [`report.py`](sgs_drs/report.py) `sgs_validation` ([L124](sgs_drs/report.py#L124)), in `validation.json` |
 
 ### 3. Dynamic stockpile variables and the recuperative mode
 
@@ -442,7 +441,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Contingency re-check interval | 1 d | Assumption | The plant tries to return to the blend once a day |
 | Maximum surge rate | 2× the mill rate | Assumption | Ref04 lets the mine surge "to whatever level"; a cap keeps it physical |
 | Stockpile pad capacity | 2X | Assumption | Pad size as a design parameter; a surge stops when the pad is full |
-| Response to the likely stockout | Single-ore contingency feed; option: mine surge (`surge_on_likely_stockout`, off) | Ref04; the option is an assumption | `python -m sgs_drs mine-response` compares the two, with 2X and 3X pads and 1.5×, 2× and 3× surge caps (RESULTS.md, "Keeping the throughput") |
+| Response to the likely stockout | Single-ore contingency feed | Ref04 p. 15 | The option `surge_on_likely_stockout` (mine surge instead) is outside Ref04's rules; it is off and not used in any result |
 
 **Economics and metallurgy**
 

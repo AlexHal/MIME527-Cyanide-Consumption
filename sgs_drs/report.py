@@ -54,6 +54,28 @@ def savings_table(df: pd.DataFrame, base_yx: float = 0.0, policy_yx: float = 0.7
     return pd.DataFrame(rows)
 
 
+def nacn_dose_line(df: pd.DataFrame, drs_cfg) -> pd.DataFrame:
+    """Why the policy cannot cut NaCN per tonne at a given throughput.
+
+    The doses of Ref04 Tables 4-5 lie close to the straight line between the all-oxide
+    (s = 0) and all-sulphide (s = 1) contingency doses, where s is the Ore 1 share of the
+    feed. Per stage: the line, how far the runs' NaCN per tonne lies from it, and the share of
+    the variance of the yearly NaCN cost that the throughput alone explains (R squared).
+    """
+    rows = []
+    for stage, st in ((1, drs_cfg.stage1), (2, drs_cfg.stage2)):
+        d = df[df.stage == stage]
+        if d.empty:
+            continue
+        lo, hi = st.recuperative.contingency_nacn, st.productive.contingency_nacn
+        res = d.nacn_kgpt - (lo + (hi - lo) * d.feed_sulphide_fraction)
+        r = np.corrcoef(d.nacn_cost_musd_per_yr, d.throughput_tpd)[0, 1] if len(d) > 1 else np.nan
+        rows.append({"stage": stage, "line_kgpt_at_s0": lo, "line_kgpt_at_s1": hi,
+                     "runs_from_line_min_kgpt": res.min(), "runs_from_line_max_kgpt": res.max(),
+                     "r2_nacn_cost_vs_throughput": r ** 2})
+    return pd.DataFrame(rows)
+
+
 def ks_statistic(sample: np.ndarray, ref_values: np.ndarray, ref_weights: np.ndarray) -> float:
     """Kolmogorov-Smirnov distance between a sample's CDF and a weighted reference CDF."""
     o = np.argsort(ref_values)
