@@ -87,10 +87,9 @@ class SyntheticGeologyConfig:
     p_high_oxide_zone: float = 0.25              # sulphide relics; gives the ~30% sulphide Stage 1 feed of Ref04 Fig. 19a
     p_high_supergene: float = 0.85               # chalcocite, covellite: strongly cyanicidal
     p_high_primary: float = 0.48                 # chalcopyrite (not cyanicidal) mixed with bornite, rhodochrosite
-    # Latent field that places the high-NaCN patches inside each zone
-    facies_correlation_range: float = 70.0       # m (exponential covariance, practical range)
-    facies_anisotropy_angle: float = 35.0        # deg, major axis dips 35 deg (Ref04 Table 3)
-    facies_anisotropy_ratio: float = 0.5         # minor / major range
+    # The high-NaCN patches and the NaCN values follow the Ref04 Table 3 variogram (see
+    # build_true_orebody). Correlation between the NaCN value and the latent facies field:
+    nacn_facies_correlation: float = 0.9       # gives the Table 3 variogram within about 0.05
     # NaCN consumption per ore type (Ref04 Table 2)
     oxide_nacn_mean: float = 1.61
     oxide_nacn_sd: float = 0.84
@@ -100,8 +99,6 @@ class SyntheticGeologyConfig:
     sulphide_nacn_sd: float = 1.08
     sulphide_nacn_min: float = 0.63
     sulphide_nacn_max: float = 5.61
-    nacn_correlation_range: float = 50.0         # m, within-facies correlation
-    nacn_spatial_fraction: float = 0.75          # share of within-facies variance that is spatial
     # Au / Ag grades (deterministic for all realizations, Ref04). Narrow-vein gold sits in
     # plunging ore shoots separated by low-grade vein, with a large short-scale component.
     au_log_mean: float = 1.35                    # ln(g/t); median Au about 3.9 g/t

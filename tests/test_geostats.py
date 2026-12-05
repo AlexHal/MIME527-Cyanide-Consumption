@@ -162,3 +162,39 @@ def test_expanding_cholesky_matches_refactorising():
     vario = VariogramModel(cfg.variogram)
     C = covariance_matrix(panel_points(150, cfg.grid.node_spacing, 1), vario)
     np.testing.assert_allclose(simulate_expanding(C, vario, 7), simulate_refactorising(C, 7), atol=1e-10)
+
+
+# ------------------------------------------------------------------ synthetic truth
+@pytest.fixture(scope="module")
+def truth():
+    from sgs_drs.synthetic_geology import build_true_orebody
+    c = ProjectConfig()
+    grid = Grid(c.grid)
+    return c, grid, build_true_orebody(grid, c.geology, c.variogram)
+
+
+def test_synthetic_nacn_follows_table2_in_every_zone(truth):
+    c, _, t = truth
+    g = c.geology
+    means = []
+    for z in range(3):                                    # oxide, supergene, primary
+        m = t.vein & (t.zone == z)
+        assert t.nacn[m & ~t.is_sulphide].mean() == pytest.approx(g.oxide_nacn_mean, abs=0.1)
+        assert t.nacn[m & t.is_sulphide].mean() == pytest.approx(g.sulphide_nacn_mean, abs=0.1)
+        means.append(t.nacn[m].mean())
+    assert means[0] < means[2] < means[1]                 # oxide < primary < supergene
+
+
+def test_synthetic_nacn_has_the_table3_variogram(truth):
+    """Normal scores of the true NaCN follow the Ref04 Table 3 model up to about 100 m."""
+    from sgs_drs.normal_score import NormalScoreTransform
+    from sgs_drs.variogram import experimental_variogram
+    c, grid, t = truth
+    sub = np.random.default_rng(0).choice(np.flatnonzero(t.vein), 4000, replace=False)
+    scores = NormalScoreTransform(t.nacn[sub], np.ones(len(sub))).forward(t.nacn[sub])
+    model = VariogramModel(c.variogram)
+    for angle in (c.variogram.major_angle_deg, c.variogram.major_angle_deg + 90):
+        lags, gam, _ = experimental_variogram(grid.xy[sub], scores, angle, lag=25, n_lags=4, bandwidth=1e9)
+        r = np.deg2rad(angle)
+        expected = model.gamma_from_offsets(lags * np.cos(r), lags * np.sin(r))
+        assert np.all(np.abs(gam - expected) < 0.2), (angle, gam, expected)

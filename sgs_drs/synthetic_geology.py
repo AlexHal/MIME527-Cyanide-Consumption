@@ -10,14 +10,18 @@ NaCN zoning (after Ref04 Fig. 3), three zones split by a wavy, fault-offset pale
     bornite strands and rhodochrosite (cyanicidal)
 Zone boundaries are sharp and step across faults. Inside each zone a correlated latent
 field decides which patches are high-NaCN, so each zone keeps strands of the other type.
+The NaCN fields have the spatial structure measured at El Penon (Ref04 Table 3: nugget and
+two spherical structures, major axis dipping 35 deg), so the samples show a variogram like
+Ref04 Fig. 16.
 
 The vein is a ragged lens inside the model rectangle; it tapers toward its edges.
 
 Au sits in plunging ore shoots separated by low-grade vein, with a strong short-scale
 (nugget) component typical of narrow-vein gold. The vein width pinches and swells.
 
-Random fields are generated with the spectral (circulant-embedding) method from an
-exponential covariance. Unlike a Gaussian covariance, this gives rough, realistic textures.
+Random fields are generated with the spectral (circulant-embedding) method: from the
+Table 3 model for NaCN, and from an exponential covariance (rough, realistic textures) for
+the grades and the vein width.
 """
 
 from __future__ import annotations
@@ -25,11 +29,40 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.special import expit, ndtr  # logistic, standard normal CDF
+from scipy.special import expit, ndtr, ndtri  # logistic, standard normal CDF and its inverse
 
-from .config import SyntheticGeologyConfig
+from .config import SyntheticGeologyConfig, VariogramConfig, VariogramStructure
 from .grid import Grid
 from .random_utils import make_rng
+from .variogram import VariogramModel
+
+
+def _spectral_field(grid: Grid, rng: np.random.Generator, covariance, pad_m: float) -> np.ndarray:
+    """Unconditional stationary field with mean 0 and variance 1 for a covariance C(dx, dz).
+
+    Method: place C on a padded periodic grid, take its FFT (the spectrum), and colour white
+    noise with the square root of the spectrum. The padding (``pad_m`` on each side, at least
+    the longest range) keeps the periodic wrap-around from affecting the grid. Used only for
+    the synthetic truth, not for the SGS.
+    """
+    c = grid.cfg
+    pad = int(np.ceil(pad_m / c.node_spacing))
+    ny, nx = c.nz + 2 * pad, c.nx + 2 * pad
+    kz = np.fft.fftfreq(ny, 1.0 / ny) * c.node_spacing    # signed periodic offsets
+    kx = np.fft.fftfreq(nx, 1.0 / nx) * c.node_spacing
+    gx, gz = np.meshgrid(kx, kz)
+    spectrum = np.maximum(np.real(np.fft.fft2(covariance(gx, gz))), 0.0)
+    noise = rng.standard_normal((ny, nx))
+    field = np.real(np.fft.ifft2(np.sqrt(spectrum) * np.fft.fft2(noise)))
+    field = field[pad:pad + c.nz, pad:pad + c.nx]
+    field = (field - field.mean()) / field.std()
+    return field.ravel()
+
+
+def variogram_random_field(grid: Grid, rng: np.random.Generator, vario: VariogramConfig) -> np.ndarray:
+    """Unconditional field whose variogram is ``vario`` (nugget + spherical structures)."""
+    model = VariogramModel(vario)
+    return _spectral_field(grid, rng, model.covariance_from_offsets, model.max_range)
 
 
 def gaussian_random_field(grid: Grid, rng: np.random.Generator, correlation_range: float,
@@ -37,27 +70,25 @@ def gaussian_random_field(grid: Grid, rng: np.random.Generator, correlation_rang
     """Unconditional stationary N(0,1) field with an anisotropic exponential covariance.
 
     C(h) = exp(-3 h' / a), with h' the anisotropic distance and a the practical range.
-    Method: place C on a padded periodic grid, take its FFT (the spectrum), and colour white
-    noise with the square root of the spectrum. The padding (2 ranges) keeps the periodic
-    wrap-around from affecting the grid. Used only for the synthetic truth, not for the SGS.
     """
-    c = grid.cfg
-    pad = int(np.ceil(2 * correlation_range / c.node_spacing))
-    ny, nx = c.nz + 2 * pad, c.nx + 2 * pad
-    kz = np.fft.fftfreq(ny, 1.0 / ny) * c.node_spacing    # signed periodic offsets
-    kx = np.fft.fftfreq(nx, 1.0 / nx) * c.node_spacing
-    gx, gz = np.meshgrid(kx, kz)
     a = np.deg2rad(angle_deg)
-    h_major = gx * np.cos(a) + gz * np.sin(a)
-    h_minor = -gx * np.sin(a) + gz * np.cos(a)
-    h = np.hypot(h_major / correlation_range, h_minor / (correlation_range * anisotropy_ratio))
-    cov = np.exp(-3.0 * h)
-    spectrum = np.maximum(np.real(np.fft.fft2(cov)), 0.0)
-    noise = rng.standard_normal((ny, nx))
-    field = np.real(np.fft.ifft2(np.sqrt(spectrum) * np.fft.fft2(noise)))
-    field = field[pad:pad + c.nz, pad:pad + c.nx]
-    field = (field - field.mean()) / field.std()
-    return field.ravel()
+
+    def cov(gx, gz):
+        h_major = gx * np.cos(a) + gz * np.sin(a)
+        h_minor = -gx * np.sin(a) + gz * np.cos(a)
+        return np.exp(-3.0 * np.hypot(h_major / correlation_range, h_minor / (correlation_range * anisotropy_ratio)))
+
+    return _spectral_field(grid, rng, cov, 2 * correlation_range)
+
+
+def _normal_scores_within(values: np.ndarray, groups: np.ndarray) -> np.ndarray:
+    """Replace values by their normal scores, ranked separately inside each group."""
+    out = np.empty(len(values))
+    for g in np.unique(groups):
+        idx = np.flatnonzero(groups == g)
+        ranks = np.argsort(np.argsort(values[idx]))
+        out[idx] = ndtri((ranks + 0.5) / len(idx))
+    return out
 
 
 def vein_outline(grid: Grid, cfg: SyntheticGeologyConfig, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
@@ -133,22 +164,38 @@ def _clipped(mean: float, sd: float, lo: float, hi: float, w: np.ndarray) -> np.
     return np.clip(mean + sd * w, lo, hi)
 
 
-def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig) -> TrueOrebody:
-    """Generate the synthetic orebody (same seed gives the same orebody)."""
+def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig, vario: VariogramConfig) -> TrueOrebody:
+    """Generate the synthetic orebody (same seed gives the same orebody).
+
+    ``vario`` is the NaCN variogram measured at El Penon (Ref04 Table 3); the synthetic NaCN
+    follows it, so that the samples show the same spatial structure as the real data.
+    """
+    # Separate random streams for NaCN, grades and width, so changing one leaves the others
     rng = make_rng(cfg.seed, 1)
     vein, edge = vein_outline(grid, cfg, make_rng(cfg.seed, 3))
 
-    # --- NaCN facies: zone probability, then a latent field picks the high-NaCN patches
+    # --- NaCN facies: zone probability, then a latent field picks the high-NaCN patches.
+    # The latent field has the continuous part of the Table 3 model (no nugget), so patches
+    # stretch about 150 m along the 35 deg axis and 90 m across it.
     p_high = high_nacn_probability(grid.x, grid.z, cfg)
-    latent = gaussian_random_field(grid, rng, cfg.facies_correlation_range,
-                                   cfg.facies_anisotropy_angle, cfg.facies_anisotropy_ratio)
-    is_high = ndtr(latent) < p_high
+    continuous = VariogramConfig(
+        nugget=0.0,
+        structures=tuple(VariogramStructure(s.sill / (vario.total_sill - vario.nugget), s.range_major, s.range_minor)
+                         for s in vario.structures),
+        major_angle_deg=vario.major_angle_deg)
+    latent = variogram_random_field(grid, rng, continuous)
+    is_high = ndtr(latent) > 1.0 - p_high
     wt = water_table_depth(grid.x, cfg)
     zone = np.where(grid.z < wt, 0, np.where(grid.z < wt + cfg.supergene_thickness, 1, 2))
 
-    # --- NaCN within each facies: spatially correlated part plus an independent part
-    spatial = gaussian_random_field(grid, rng, cfg.nacn_correlation_range, cfg.facies_anisotropy_angle, 0.7)
-    w = np.sqrt(cfg.nacn_spatial_fraction) * spatial + np.sqrt(1 - cfg.nacn_spatial_fraction) * rng.standard_normal(grid.n_nodes)
+    # --- NaCN within each facies: follows the latent field (correlation rho) plus a Table 3
+    # field with its nugget, so values change gradually toward a facies boundary. Ranked
+    # within each facies and zone, so the oxide and sulphide values follow Table 2 in every
+    # zone (a global ranking would give the few sulphide patches of the oxide zone only the
+    # highest values, and the supergene zone only the lowest).
+    rho = cfg.nacn_facies_correlation
+    other = variogram_random_field(grid, rng, vario)
+    w = _normal_scores_within(rho * latent + np.sqrt(1 - rho ** 2) * other, 3 * is_high + zone)
     nacn = np.where(
         is_high,
         _clipped(cfg.sulphide_nacn_mean, cfg.sulphide_nacn_sd, cfg.sulphide_nacn_min, cfg.sulphide_nacn_max, w),
@@ -156,6 +203,7 @@ def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig) -> TrueOrebody:
     )
 
     # --- Au in plunging ore shoots + short-scale structure + nugget (log scale)
+    rng = make_rng(cfg.seed, 5)
     shoots = gaussian_random_field(grid, rng, cfg.shoot_range_major, cfg.shoot_plunge_deg,
                                    cfg.shoot_range_minor / cfg.shoot_range_major)
     local = gaussian_random_field(grid, rng, cfg.local_grade_range)
@@ -166,6 +214,7 @@ def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig) -> TrueOrebody:
     ag = cfg.ag_to_au_ratio * au * np.exp(0.3 * rng.standard_normal(grid.n_nodes) - 0.045)
 
     # --- Vein width: correlated lognormal that pinches and swells
+    rng = make_rng(cfg.seed, 6)
     g_w = gaussian_random_field(grid, rng, cfg.width_correlation_range)
     width = np.clip(cfg.width_mean * np.exp(cfg.width_log_sd * g_w - cfg.width_log_sd ** 2 / 2),
                     cfg.width_min, cfg.width_max)

@@ -177,26 +177,48 @@ def plot_histograms(setup, path: Path) -> Path:
     return _save(fig, path)
 
 
+# Ref04 Fig. 16c/d, read off the figure (lag m, gamma, pairs); approximate, for comparison only
+REF04_VARIOGRAM_MAJOR = ((25, .60, 246), (50, .72, 372), (75, .77, 528), (100, .93, 541), (125, .97, 506),
+                         (150, 1.35, 415), (175, 1.19, 382), (200, 1.20, 357), (225, .90, 361), (250, .82, 338),
+                         (275, .50, 319), (300, .48, 311), (325, .58, 255), (350, .84, 238), (375, .82, 209),
+                         (400, 1.01, 156), (425, 1.19, 157), (450, 1.30, 144), (475, 1.28, 121))
+REF04_VARIOGRAM_MINOR = ((5, .43, 207), (25, .57, 350), (50, .85, 403), (75, 1.15, 398), (100, 1.23, 228),
+                         (125, 1.19, 205), (150, 1.28, 216), (175, .97, 168), (200, 1.11, 156), (225, .78, 200),
+                         (250, 1.11, 144), (275, 1.43, 145), (300, 1.15, 103), (325, 1.53, 71), (350, 1.35, 40),
+                         (400, 1.28, 13), (425, .50, 3))
+
+
 def plot_variograms(setup, path: Path) -> Path:
+    """Normal-score variograms of the samples, drawn like Ref04 Fig. 16c/d (25 m lags to
+    500 m, pair counts on the points), with the Ref04 points and the Table 3 model."""
     hd = setup.hard
     xy = hd[["x", "z"]].to_numpy()
     ns = setup.transform.forward(hd.nacn.to_numpy())
     ang = setup.cfg.variogram.major_angle_deg
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.2), sharey=True)
-    for ax, (name, a) in zip(axes, (("Major", ang), ("Minor", ang + 90))):
-        lags, gam, cnt = experimental_variogram(xy, ns, a, lag=15, n_lags=14)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8), sharey=True)
+    for ax, (name, a, ref) in zip(axes, (("Major", ang, REF04_VARIOGRAM_MAJOR),
+                                         ("Minor", ang + 90, REF04_VARIOGRAM_MINOR))):
+        lags, gam, cnt = experimental_variogram(xy, ns, a, lag=25, n_lags=20, bandwidth=1e9)
         ok = cnt >= 10
-        ax.scatter(lags[ok], gam[ok], s=np.clip(cnt[ok] / 4, 8, 60), color=SERIES[0], label="experimental (marker size = pairs)")
-        h = np.linspace(0, 210, 300)
+        ref = np.array(ref, float)
+        ax.scatter(ref[:, 0], ref[:, 1], s=22, facecolors="none", edgecolors=NEUTRAL,
+                   label="Ref04 Fig. 16 (El Peñón, read off the figure)")
+        ax.scatter(lags[ok], gam[ok], s=22, color=SERIES[0], zorder=3, label="this study: 338 samples")
+        for x, y, n in zip(lags[ok], gam[ok], cnt[ok]):
+            ax.annotate(f"{n}", (x, y), xytext=(0, 5), textcoords="offset points", ha="center",
+                        fontsize=6, color=SERIES[0])
+        h = np.linspace(0, 500, 500)
         r = np.deg2rad(a)
         model = setup.vario.gamma_from_offsets(h * np.cos(r), h * np.sin(r))
-        ax.plot(h, model, color=SERIES[1], label="model: nugget + 2 spherical")
+        ax.plot(h, model, color=SERIES[1], label="Ref04 Table 3 model")
         ax.axhline(1.0, color=NEUTRAL, ls=":", lw=1)
-        ax.set_xlabel("Lag (m)")
+        ax.set_xlabel("Lag distance h (m)")
         ax.set_title(f"({'a' if name == 'Major' else 'b'}) {name} direction ({a:.0f}° below strike)", loc="left")
-        ax.set_ylim(0, 1.4)
+        ax.set_xlim(0, 500)
+        ax.set_ylim(0, 1.8)
     axes[0].set_ylabel("γ(h), normal scores")
-    axes[0].legend(loc="lower right")
+    axes[0].legend(loc="lower right", fontsize=7)
+    fig.suptitle("Normal-score NaCN variograms, 25 m lags (numbers = pairs of samples)", x=0.01, ha="left", fontsize=10)
     return _save(fig, path)
 
 
