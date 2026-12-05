@@ -75,6 +75,11 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
     df = pd.DataFrame(rows, columns=["x", "z", "campaign"])
     nodes = grid.node_at(df["x"].to_numpy(), df["z"].to_numpy())
     noise = rng.normal(0.0, cfg.measurement_noise_sd, len(df))
-    df["nacn"] = np.maximum(truth.nacn[nodes] + noise, 0.05)
-    df["is_sulphide"] = truth.is_sulphide[nodes]
+    sul = truth.is_sulphide[nodes]
+    # Measured value = truth + roll-test noise, kept inside the range of its ore type in
+    # Ref04 Table 2 (oxide 0.064-3.49, sulphide 0.63-5.61 kg/t)
+    lo = np.where(sul, geology.sulphide_nacn_min, geology.oxide_nacn_min)
+    hi = np.where(sul, geology.sulphide_nacn_max, geology.oxide_nacn_max)
+    df["nacn"] = np.clip(truth.nacn[nodes] + noise, lo, hi)
+    df["is_sulphide"] = sul
     return df[["x", "z", "nacn", "is_sulphide", "campaign"]]
