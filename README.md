@@ -73,7 +73,7 @@ The synthetic vein is fictitious, so every choice below is an assumption. Each o
 
 Bench-and-fill (Ref04 Fig. 14). The sequence is fixed in advance and the same for every realization:
 
-1. Levels are mined from the top down, one every 16 m.
+1. The vein is divided into mining blocks of three 16 m levels (48 m). Blocks are taken from the top down over the life of the mine, so production moves from the oxide zone into the deeper sulphides, as at El Peñón (Ref04 p. 4: losses grew "as deeper veins were brought into production"). Inside a block the levels are mined from the bottom up, because in bench-and-fill the fill of one lift is the floor of the next (Ref04 Fig. 14 and Fig. 18b).
 2. On each level, a 4 × 4 m tunnel (drift) is driven from the ramp at mid-strike out to both tips of the vein.
 3. The 16 m of vein above the drift is then blasted in 20 m slices (stopes), retreating from the tips back to the ramp.
 
@@ -196,7 +196,7 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 | `12b_modes_plot.png`, `12c_ore_level_plot.png` | The same run in the original Mining-Project output format: stair-step modes plot and ore level plot. |
 | `21_optimization.png` | Bayesian optimisation of Y/X per stage: DRS evaluations, the Gaussian-process surrogate, and the share of campaigns with an Ore 2 stockout against the tolerated 25%. |
 | `22_cholesky_benchmark.png` | Run time of one sequential SGS pass with the expanding Cholesky factor vs. refactorising the covariance matrix at every node (same points, same random numbers, identical values). At 2,600 points (one panel): 3.6 s vs. about 430 s. |
-| `20_mining_progress.png` | How the DRS mines the vein in one run. (a) The day each block was mined: levels go from the top down, grey blocks are left in place, and the bottom is not reached in 1,500 days. (b–e) Snapshots at days 180, 540, 900 and 1,260 showing the ore mined so far, coloured Ore 1 / Ore 2. (f) The order inside one level: the drift is driven out from the ramp, then the stopes retreat back toward it. |
+| `20_mining_progress.png` | How the DRS mines the vein in one run. (a) The day each block was mined: 48 m blocks go from the top down, each mined from the bottom up, grey blocks are left in place, and the bottom is not reached in 1,500 days. (b–e) Snapshots at days 180, 540, 900 and 1,260 showing the ore mined so far, coloured Ore 1 / Ore 2. (f) The order inside one level: the drift is driven out from the ramp, then the stopes retreat back toward it. |
 | `13_convergence.png` | Running mean and 95% confidence interval vs. number of realizations. |
 
 ---

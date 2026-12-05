@@ -232,6 +232,7 @@ class MineConfig:
     ore_type_threshold: float = 2.4    # kg/t NaCN: >= threshold is Ore 1 (sulphide) (xlsx)
     stope_length_nodes: int = 5        # 20 m stope slices along strike
     access_x: float = 600.0            # m, ramp access at mid-strike (vein centre)
+    levels_per_block: int = 3          # 48 m mining blocks: taken top-down, levels bottom-up inside
     parcel_target_tonnes: float = 2000.0
 
 

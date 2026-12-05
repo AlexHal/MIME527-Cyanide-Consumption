@@ -817,7 +817,7 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
     ax.annotate("ramp access", (cfg.mine.access_x, 0), xytext=(4, -12), textcoords="offset points", color=INK,
                 fontsize=8)
     ax.set_title("(a) Day each block was mined in one DRS run. Light grey = below cutoff, left in place; "
-                 "white = not reached in 1,500 days.\nLevels are mined from the top down; the orange line marks "
+                 "white = not reached in 1,500 days.\n48 m blocks are taken from the top down, each mined from the bottom up; the orange line marks "
                  "how deep mining had reached when Stage 2 began.", loc="left", fontsize=9)
     ax.set_xlabel("Along strike (m)")
     ax.set_ylabel("Depth (m)")

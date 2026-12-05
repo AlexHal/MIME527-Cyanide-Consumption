@@ -1,7 +1,12 @@
 """Deterministic bench-and-fill mine plan and conversion of SGS blocks into DRS parcels.
 
 Mining sequence (Ref04 Fig. 14 and 18b), the same for every realization:
-  * Levels are mined from the top down, every 16 m (4 rows of 4 m blocks).
+  * The vein is split into mining blocks of ``levels_per_block`` levels (16 m each, 4 rows of
+    4 m nodes). Blocks are taken from the top down over the life of the mine, so production
+    moves from the oxide zone into the deeper sulphides (Ref04 p. 4 and 13). Inside a block
+    the levels are mined from the bottom up, as in bench-and-fill where the fill of one lift
+    is the floor of the next (Ref04 Fig. 14, stopes 2-4-6, and Fig. 18b, periods 19 to 50
+    counting upward).
   * On each level, the 4 x 4 m haulage drift (the bottom row of the level) is developed first,
     from the ramp access at mid-strike outward to both ends.
   * The stopes (the 3 rows above the drift) are then blasted in 20 m slices that retreat
@@ -79,6 +84,14 @@ class MiningSequence:
     n_parcels: int
 
 
+def level_order(n_levels: int, levels_per_block: int) -> list[int]:
+    """Level indices (0 = top) in mining order: blocks top-down, levels bottom-up inside a block."""
+    order: list[int] = []
+    for top in range(0, n_levels, levels_per_block):
+        order.extend(range(min(top + levels_per_block, n_levels) - 1, top - 1, -1))
+    return order
+
+
 def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig) -> MiningSequence:
     """Order every block by the bench-and-fill plan and split the ore into parcels."""
     c = grid.cfg
@@ -92,7 +105,7 @@ def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig) -> Mi
     n_slices = int(np.ceil(c.nx / cfg.stope_length_nodes))
     slice_centres = (np.arange(n_slices) * cfg.stope_length_nodes + cfg.stope_length_nodes / 2) * c.node_spacing
     slice_order = np.argsort(-np.abs(slice_centres - cfg.access_x), kind="stable")
-    for level in range(grid.n_levels):
+    for level in level_order(grid.n_levels, cfg.levels_per_block):
         k_drift = level * npl + npl - 1
         # Drift: two headings from the access outward
         order.extend((k_drift * c.nx + drift_i).tolist())

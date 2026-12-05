@@ -8,7 +8,7 @@ import pytest
 from sgs_drs.config import DRSConfig, EconomicsConfig
 from sgs_drs.drs import MiningSystemDRS
 from sgs_drs.kpi import run_kpis
-from sgs_drs.mine_plan import ParcelTable
+from sgs_drs.mine_plan import ParcelTable, level_order
 
 
 def make_parcels(n=1800, seed=0):
@@ -120,3 +120,9 @@ def test_block_nacn_stays_within_parcel_range(yx):
     _, res, cfg = run(yx, parcels=p)
     for r in run_kpis(res, cfg, EconomicsConfig()):
         assert p.nacn.min() <= r["nacn_block_kgpt"] <= p.nacn.max()
+
+
+def test_level_order_blocks_top_down_levels_bottom_up():
+    order = level_order(7, 3)
+    assert order == [2, 1, 0, 5, 4, 3, 6]          # blocks top-down, levels bottom-up inside
+    assert sorted(level_order(30, 3)) == list(range(30))
