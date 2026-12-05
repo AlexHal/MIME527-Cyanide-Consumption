@@ -12,13 +12,16 @@ Mining sequence (Ref04 Fig. 14 and 18b), the same for every realization:
   * The stopes (the 3 rows above the drift) are then blasted in 16 m slices that retreat
     from the two ends of the level back toward the access. Within a slice the benches are
     taken from the bottom up.
-  * ``blend_schedule`` turns this fixed order into a plan made from the E-type map (the
-    expected Ore 1 share of each block over the SGS realizations). Several levels are open
-    at once (Ref04 Fig. 18b: in period 35 one drift row and four stope rows are active), and
-    at each step the plan takes the next drift round or stope slice, among the open levels,
-    that keeps the expected feed closest to a target blend: by default each stage's average
-    Ore 1 share, so the feed stays steady and the stockpiles stay balanced. The plan is made
-    once and used for every realization, so it is fixed in advance as in Ref04 (p. 12).
+  * Several levels are worked at once, staggered (Ref04 Fig. 18b: in period 35 one drift
+    row and four stope rows are active). Level n of the order starts when level n - 1 is
+    1/``open_levels`` done, by tonnage, and keeps its own drift-then-stopes order. The plan
+    ignores the NaCN, as in Ref04: "the mining sequence is predetermined regardless of the
+    incoming operational data" and "the feed variations are controlled (mainly) through
+    blending and stockpiling" (p. 12).
+  * Option, not used by default: ``blend_schedule`` plans the order from the E-type map (the
+    expected Ore 1 share of each block over the SGS realizations). At each step it takes the
+    next drift round or stope slice, among the open levels, that keeps the expected feed
+    closest to a target blend. Ref04 does not do this; it is kept to test the effect.
 
 Only blocks inside the vein outline are mined; drifts follow the vein and end at its tips.
 
@@ -157,8 +160,9 @@ def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig, p_ore
                           targets: BlendTargets | None = None) -> MiningSequence:
     """Order every block by the bench-and-fill plan and split the ore into parcels.
 
-    Without ``p_ore1`` (expected Ore 1 share of each node, the E-type map) the fixed order is
-    used; with it, ``blend_schedule`` plans the order to hold the target blend.
+    Without ``p_ore1`` (expected Ore 1 share of each node, the E-type map) the fixed, staggered
+    order is used, as in Ref04; with it, ``blend_schedule`` plans the order to hold the target
+    blend (an option that Ref04 does not use).
     """
     c = grid.cfg
     bm = build_block_model(grid, truth, cfg)
@@ -209,6 +213,16 @@ def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig, p_ore
     if p_ore1 is not None and targets is not None:
         ore_t = np.where(ore, tonnes, 0.0)
         o = blend_schedule(unit, pos, ore_t, ore_t * p_ore1[nodes], targets, cfg.open_levels)
+        nodes, is_drift, ore, tonnes = nodes[o], is_drift[o], ore[o], tonnes[o]
+    elif cfg.open_levels > 1:
+        # Fixed stagger (Ref04 Fig. 18b): level n starts when level n - 1 is 1/open_levels done,
+        # by tonnage, so about one drift and open_levels - 1 stope levels are worked at a time.
+        done = np.zeros(len(nodes))
+        for p in np.unique(pos):
+            m = pos == p
+            t = tonnes[m]
+            done[m] = (np.cumsum(t) - t) / t.sum()
+        o = np.argsort(pos / cfg.open_levels + done, kind="stable")
         nodes, is_drift, ore, tonnes = nodes[o], is_drift[o], ore[o], tonnes[o]
     au = np.where(is_drift, bm.au_drift[nodes], bm.au_stope[nodes])
     ag = np.where(is_drift, bm.ag_drift[nodes], bm.ag_stope[nodes])

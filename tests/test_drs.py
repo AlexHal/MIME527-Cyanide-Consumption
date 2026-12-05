@@ -144,8 +144,11 @@ def test_mine_plan_holds_the_full_horizon():
 
 
 def test_etype_plan_reorders_but_keeps_every_block():
-    """The E-type mine plan only changes the order: the same blocks are mined, each level
-    still starts with its drift, and the expected feed swings less between campaigns."""
+    """The optional E-type mine plan only changes the order: the same blocks are mined, each
+    level still starts with its drift, and the expected feed swings less between campaigns
+    than when one level is mined at a time."""
+    import copy
+
     from sgs_drs.config import ProjectConfig
     from sgs_drs.grid import Grid
     from sgs_drs.mine_plan import BlendTargets, build_mining_sequence
@@ -154,7 +157,9 @@ def test_etype_plan_reorders_but_keeps_every_block():
     grid = Grid(c.grid)
     truth = build_true_orebody(grid, c.geology, c.variogram)
     p_ore1 = (truth.nacn >= c.mine.ore_type_threshold).astype(float)   # a sharp "E-type" for the test
-    fixed = build_mining_sequence(grid, truth, c.mine)
+    one_level = copy.deepcopy(c.mine)
+    one_level.open_levels = 1
+    fixed = build_mining_sequence(grid, truth, one_level)
     t = np.where(fixed.is_ore, fixed.tonnes, 0.0)
     share = (t * p_ore1[fixed.nodes]).sum() / t.sum()
     targets = BlendTargets((share, share), 1.3e6, (58_000.0, 80_000.0))
@@ -173,3 +178,31 @@ def test_etype_plan_reorders_but_keeps_every_block():
         return sh[:-1].std()
 
     assert campaign_sd(plan) < 0.75 * campaign_sd(fixed)
+
+
+def test_staggered_plan_keeps_every_block_and_drifts_first():
+    """Working several levels at once (Ref04 Fig. 18b) only changes the order: the same blocks
+    are mined and each level still starts with its drift. The plan does not use the NaCN."""
+    import copy
+
+    from sgs_drs.config import ProjectConfig
+    from sgs_drs.grid import Grid
+    from sgs_drs.mine_plan import build_mining_sequence
+    from sgs_drs.synthetic_geology import build_true_orebody
+    c = ProjectConfig()
+    grid = Grid(c.grid)
+    truth = build_true_orebody(grid, c.geology, c.variogram)
+    one_cfg = copy.deepcopy(c.mine)
+    one_cfg.open_levels = 1
+    one = build_mining_sequence(grid, truth, one_cfg)
+    many = build_mining_sequence(grid, truth, c.mine)
+    assert c.mine.open_levels == 5 and not c.mine.blend_plan
+    assert sorted(one.nodes) == sorted(many.nodes)
+    assert np.isclose(one.tonnes.sum(), many.tonnes.sum())
+    assert not np.array_equal(one.nodes, many.nodes)
+    level = grid.level[many.nodes]
+    for lv in np.unique(level[many.is_drift]):          # the bottom level has no drift in the vein
+        assert many.is_drift[np.flatnonzero(level == lv)[0]]
+    other = copy.deepcopy(truth)                         # another NaCN field gives the same plan
+    other.nacn = other.nacn[::-1].copy()
+    assert np.array_equal(build_mining_sequence(grid, other, c.mine).nodes, many.nodes)
