@@ -2,7 +2,7 @@
 
 These two tables summarise the final run: 100 SGS realizations × 21 operating policies × 2 stages = 4,200 DRS runs (`python -m sgs_drs full`). Both are produced from `kpi_runs.csv`, which has one row per (realization, policy, stage).
 
-**Reproducible.** Every random draw comes from fixed seeds: the synthetic geology and hard data use seed 20261201, and the SGS uses master seed 527 for each realization and panel. A rerun on 3 Dec 2026, starting from an empty SGS cache, reproduced every realization and every table exactly, with a maximum difference of 0.0.
+**Reproducible.** Every random draw comes from fixed seeds: the synthetic geology and hard data use seed 20261201, and the SGS uses master seed 527 for each realization and panel. On 4 Dec 2026, realizations 0 and 99 recomputed from scratch equalled the cached ones exactly (maximum difference 0.0). The mine plan is made from the E-type map of the 100 realizations, so it is reproducible as well.
 
 ---
 
@@ -46,7 +46,7 @@ The risk is an **Ore 2 stockout**. When the oxide pile runs out, the plant is fe
 | `ore2_stockout_days_p50`, `_p90` | Days in the stage with the oxide pile empty: median, and the bad case that only 10% of realizations exceed | days |
 | `p_campaign_ore2_stockout_mean` | Share of campaigns that had at least one Ore 2 stockout. **This is the stockout risk.** | fraction |
 | `surge_days_mean` | Days the mine ran faster than the mill to refill the pile that was running short | days |
-| `recovery_loss_musd_per_yr_mean` | Gold and silver lost because sulphide-only feed recovers less (93% → 92% Au, 86% → 80% Ag) | M$/yr |
+| `recovery_loss_musd_per_yr_mean` | Gold and silver lost because sulphide-only feed recovers less (Au 93.5% → 92.7%, Ag 85.7% → 84.0%, Ref04 Table 1) | M$/yr |
 | `lost_throughput_musd_per_yr_mean` | Value of the tonnes **not** milled because the plant ran below the productive regular rate (A: 2,000 t/d, C: 2,750 t/d) | M$/yr |
 | `excavated_t_mean` | Everything mined in the stage, ore plus development waste | t |
 | `processed_t_mean` | Ore milled in the stage | t |
@@ -61,13 +61,13 @@ Stage 2, X = 8 kt, Y/X = 0.75:
 
 | throughput mean (P10–P90) | NaCN | stockout days P50 / P90 | P(campaign stockout) | NaCN cost |
 |---|---|---|---|---|
-| 2,225 t/d (2,090–2,327) | 2.33 kg/t | 8 / 27 days | 12.9% | 4.73 M$/yr |
+| 2,252 t/d (2,149–2,354) | 2.31 kg/t | 3 / 10 days | 8.0% | 4.75 M$/yr |
 
 In words:
-- With an 8 kt stockpile and a recuperative trigger at 6 kt of oxide (75% of 8 kt), the mill averages about 2,225 t/d.
-- In 8 of 10 orebodies it averages between 2,090 and 2,327 t/d.
-- The oxide pile is empty for about 8 days in a typical orebody, and up to 27 days in a bad one, over the 720-day stage.
-- About 1 campaign in 8 is hit by a stockout.
+- With an 8 kt stockpile and a recuperative trigger at 6 kt of oxide (75% of 8 kt), the mill averages about 2,252 t/d.
+- In 8 of 10 orebodies it averages between 2,149 and 2,354 t/d.
+- The oxide pile is empty for about 3 days in a typical orebody, and up to 10 days in a bad one, over the 720-day stage.
+- About 1 campaign in 12 is hit by a stockout.
 
 ### Reading down one block (the trade-off)
 
@@ -75,24 +75,24 @@ Keep stage and X fixed and read down Y/X. Stage 2, X = 8 kt:
 
 | Y/X | Throughput (t/d) | Stockout days P50 / P90 | P(campaign stockout) | NaCN (kg/t) |
 |---|---|---|---|---|
-| 0 | 2,327 | 69 / 110 | 63.5% | 2.32 |
-| 0.25 | 2,294 | 23 / 51 | 28.7% | 2.33 |
-| 0.50 | 2,268 | 11 / 31 | 18.0% | 2.33 |
-| 0.75 | 2,225 | 8 / 27 | 12.9% | 2.33 |
-| 0.90 | 2,178 | 7 / 29 | 11.2% | 2.34 |
-| 1 | 1,903 | 3 / 31 | 6.5% | 2.34 |
+| 0 | 2,505 | 59 / 86 | 62.5% | 2.34 |
+| 0.25 | 2,403 | 15 / 27 | 22.3% | 2.33 |
+| 0.50 | 2,338 | 7 / 12 | 12.8% | 2.32 |
+| 0.75 | 2,252 | 3 / 10 | 8.0% | 2.31 |
+| 0.90 | 2,176 | 3 / 8 | 6.9% | 2.30 |
+| 1 | 1,727 | 0 / 0 | 0.0% | 2.22 |
 
 How to read it:
 - Raising the trigger buys **fewer stockouts at the cost of throughput**. That is the trade-off the brief asks us to quantify.
-- The first step (0 → 0.25) is the cheap one: 1.4% throughput removes two thirds of the stockout days.
+- The first step (0 → 0.25) is the cheap one: 4.1% of throughput removes three quarters of the stockout days.
 - After 0.75 you pay a lot of throughput for almost no extra protection.
-- At Y/X = 1 the plant is always recuperative and throughput collapses by 18%.
+- At Y/X = 1 the plant is always recuperative and throughput collapses by 31%.
 
 ### Reading across X (the design decision)
 
 Fix Y/X and compare X = 6, 8 and 10 kt:
-- **Stage 2:** a bigger pad gives both more throughput and fewer stockouts. At Y/X = 0.5, median stockout days are 23 → 11 → 6. This is the large-scale design lever: the stockpile pad capacity.
-- **Stage 1:** X barely matters. The median stockout days stay at about 50–95 for any trigger between 0.25 and 0.9, because the sulphide-rich supergene band overwhelms config B. Stage 1 needs a design change, not a different trigger (see RESULTS.md, finding 4).
+- **Stage 2:** a bigger pad gives both more throughput and fewer stockouts. At Y/X = 0.5, median stockout days are 14 → 7 → 4 for X = 6, 8 and 10 kt, and throughput rises by 138 t/d. This is the large-scale design lever: the stockpile pad capacity.
+- **Stage 1:** the pad helps less (35 → 25 → 22 days for X = 4, 5 and 6 kt at Y/X = 0.5). The cost of the trigger there is config B running out of sulphide, because B is set for 45% Ore 1 and the ground gives 29% (see RESULTS.md, finding 4).
 
 ---
 
@@ -114,31 +114,31 @@ This table compares the cyanide bill of **never recuperative (Y/X = 0)** with th
 
 | Stage, X | Cost at Y/X = 0 → 0.75 (mean) | Change | Throughput change |
 |---|---|---|---|
-| 1, 5 kt | 3.36 → 3.03 M$/yr | −9.8% | −8.6% |
-| 2, 8 kt | 4.93 → 4.73 M$/yr | −3.9% | −4.4% |
+| 1, 5 kt | 3.37 → 2.95 M$/yr | −12.6% | −12.2% |
+| 2, 8 kt | 5.35 → 4.75 M$/yr | −11.3% | −10.1% |
 
 ### Three things to know before quoting these numbers
 
-1. **Most of the "saving" comes from milling less.** The cost is per year, so when throughput drops 8.6%, the bill drops with it. The per-tonne figure, `nacn_kgpt_mean` in the summary, is the fair comparison:
-   - Stage 1: 2.136 → 2.107 kg/t (−1.4%).
-   - Stage 2: 2.319 → 2.330 kg/t (+0.5%). The recuperative config D itself uses 2.5 kg/t.
+1. **Most of the "saving" comes from milling less.** The cost is per year, so when throughput drops 10–12%, the bill drops with it. The per-tonne figure, `nacn_kgpt_mean` in the summary, is the fair comparison:
+   - Stage 1: 2.053 → 2.041 kg/t (−0.6%).
+   - Stage 2: 2.340 → 2.309 kg/t (−1.3%). The recuperative config D itself uses 2.5 kg/t.
 
-   So in our model the trigger does **not** reproduce Ref04's ~14% NaCN saving per tonne. Its benefit is the large drop in stockouts.
-2. **The `max` and `min` rows compare different realizations.** Each is the max or min of its own column, not the same orebody under two policies. That is why Stage 2 `min` shows a positive change (+3.4%): the cheapest orebody at Y/X = 0 is not the cheapest one at 0.75. For a paired comparison, use `kpi_runs.csv`, matching on `realization`.
+   Ref04 Table 8 shows a similar yearly saving in Stage 2 (13–15%), but there it comes mostly from NaCN per tonne (2.35 → 2.09 kg/t). That drop cannot be reached with the Ref04 Table 5 doses (RESULTS.md, Section 5.5). In our model the benefit of the trigger is the large drop in stockouts.
+2. **The `max` and `min` rows compare different realizations.** Each is the max or min of its own column, not the same orebody under two policies. That is why their changes differ so much from the mean (Stage 1, X = 5 kt: −6.8% for `max`, −16.8% for `min`): the cheapest orebody at Y/X = 0 is not the cheapest one at 0.75. For a paired comparison, use `kpi_runs.csv`, matching on `realization`.
 3. **The dollars do not justify the trigger on their own.** Stage 2, X = 8 kt, going from Y/X 0 to 0.75:
-   - NaCN saves about 0.2 M$/yr and recovery loss falls by about 0.7 M$/yr.
-   - Lost throughput rises by about 20 M$/yr (65 → 85).
+   - NaCN saves about 0.6 M$/yr and recovery loss falls by about 0.26 M$/yr.
+   - Lost throughput rises by about 42 M$/yr (26 → 68).
 
-   The case for the trigger is therefore the cost of a stockout that this model does not price: an unstable leach circuit, cyanide supply logistics, and environmental limits on the tailings. The report has to argue that, or choose the trigger from a tolerated stockout risk. The optimiser does this with a 25% limit and picks Y/X ≈ 43% in Stage 2.
+   The case for the trigger is therefore the cost of a stockout that this model does not price: an unstable leach circuit, cyanide supply logistics, and environmental limits on the tailings. The report has to argue that, or choose the trigger from a tolerated stockout risk. The optimiser does this with a 25% limit and picks Y/X ≈ 26% in Stage 2 and 86% in Stage 1.
 
 ---
 
 ## 4. Where to go next
 
-- `kpi_runs.csv`: one row per run and stage, with all 43 KPIs. Use it for anything per realization, such as paired differences or histograms.
+- `kpi_runs.csv`: one row per run and stage, with all 43 columns. Use it for anything per realization, such as paired differences or histograms.
 - Figures:
   - `08_stage*_kpis.png`: these tables as curves.
   - `09_tradeoff.png`: throughput against stockout days.
-  - `10_costs.png`: the $ columns.
+  - `10_costs.png`: NaCN cost and metal lost to recovery, per tonne milled.
   - `11_mode_shares.png`: time in each mode.
 - `RESULTS.md`: the findings written up for the report.

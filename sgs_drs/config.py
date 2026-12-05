@@ -84,7 +84,7 @@ class SyntheticGeologyConfig:
     supergene_thickness: float = 50.0            # m, band below the water table
     boundary_width: float = 4.0                  # m, sharpness of zone boundaries
     # Share of high-NaCN (Ore 1) ground in each zone
-    p_high_oxide_zone: float = 0.15              # sulphide relics; Stage 1 feed about 27% sulphide (Ref04 Figs. 19a, 22: about 28-30%)
+    p_high_oxide_zone: float = 0.15              # sulphide relics; Stage 1 feed about 29% sulphide (Ref04 Figs. 19a, 22: about 28-30%)
     p_high_supergene: float = 0.85               # chalcocite, covellite: strongly cyanicidal
     p_high_primary: float = 0.42                 # chalcopyrite (not cyanicidal) mixed with bornite, rhodochrosite;
                                                  # Stage 2 feed about 43% sulphide (Ref04 Table 7 at Y/X = 0: about 43%)
