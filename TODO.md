@@ -42,6 +42,12 @@ Checked against Ref04 (Órdenes et al. 2026), `MIME527_SGS-DRS_parameters.xlsx` 
 - [x] Not reproducible, explained in `RESULTS.md` Section 5.5: Ref04's Stage 2 NaCN of 2.07–2.14 kg/t at Y/X 50–90% (and the 14% saving built on it). With Ref04's own Fig. 23 mode times, Table 5 gives 2.40 kg/t; with 1 shutdown day in 30, no mix of the Table 5 modes gives under 2.25–2.27 kg/t at 2,446–2,531 t/d. Ref04's Stage 1 NaCN (2.2 kg/t) also does not follow from its Fig. 22 and Table 4 (2.03 kg/t).
 - [x] Rerun `full` (407 s; hard data error 2.3e-7 kg/t, χ² p = 0.98, no stage runs out of ore; mean throughput error vs Ref04 6.3% at Y/X 0–90%), then `optimize` (Stage 1 Y/X 86%, Stage 2 Y/X 26%), then reproducibility (realizations 0 and 99 equal the cache exactly).
 
+## 4c. Keep the throughput and manage only the stockpiles (Alex: "what we must have solved for the report")
+
+- [x] **Why NaCN per tonne cannot fall at a constant throughput.** The doses of Ref04 Tables 4–5 lie within −0.02/+0.06 kg/t of NaCN = 1.6 + 1.6 s (s = sulphide share milled), in all 4,200 stage runs of the full sweep. The fixed plan sets s, so the yearly NaCN cost follows the throughput (R² 0.95 and 0.99).
+- [x] **Mining rates (demo).** New option `DRSConfig.surge_on_likely_stockout` (off; with it off the demo is reproduced exactly) and `python -m sgs_drs mine-response`: contingency vs. mine surge on the likely stockout, pad 2X vs. 3X, surge cap 1.5×/2×/3×. Surge + 3X pad + Y/X 25% keeps 96–98% of the Y/X = 0 throughput with almost no Ore 2 stockouts, but NaCN per tonne falls only 0.5%. New KPIs: mean mining rate during surges and share of surge time above 1.5×. Tests added (49 pass). Written up in `RESULTS.md` Section 4, "Keeping the throughput".
+- [ ] Confirm with `python -m sgs_drs mine-response -n 100` before quoting the numbers in the report.
+
 ## 5. Update the documents with the final numbers
 
 - [x] `RESULTS.md`: every table, finding, Ref04 comparison and figure caption.

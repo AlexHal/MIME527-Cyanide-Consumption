@@ -33,7 +33,7 @@ def compute_rates(sim: MiningSystemDRS) -> Rates:
     # blend, up to max_surge_factor x the mill rate. If even that is not enough, the mill
     # slows down to keep the blend.
     f = (op.sulphide_fraction, 1 - op.sulphide_fraction)
-    short = ORE2 if sim.recuperative else ORE1
+    short = sim.surge_short
     p_short = sim.frac1 if short == ORE1 else 1 - sim.frac1
     mine_max = sim.cfg.max_surge_factor * op.throughput
     mine = mine_max if p_short <= EPS else min(op.throughput * f[short] / p_short, mine_max)

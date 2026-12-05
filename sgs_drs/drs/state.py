@@ -51,6 +51,9 @@ class StageTotals:
     au_recovery_loss_g: float = 0.0                     # metal lost to lower contingency recovery
     ag_recovery_loss_g: float = 0.0
     lost_throughput_t: float = 0.0                      # below the productive regular rate
+    surge_mined: float = 0.0                            # ore mined during mine surges, t
+    surge_regular_t: float = 0.0                        # regular mill rate x surge days, t
+    surge_days_above_1p5x: float = 0.0                  # surge days with the mine above 1.5x the mill rate
     events: dict = field(default_factory=dict)          # e.g. {"ore2_stockout": 3, ...}
 
     def add_event(self, name: str) -> None:

@@ -55,7 +55,10 @@ def handle_event(sim: MiningSystemDRS, event: str) -> None:
         if sim.mode != REGULAR:
             enter_mode(sim, REGULAR)            # the other ore is available: try the blend
         elif sim.recuperative:
-            enter_mode(sim, CONTINGENCY, ORE2)  # likely stockout: all-oxide feed
+            if sim.cfg.surge_on_likely_stockout:
+                enter_mode(sim, SURGE, short=ORE1)  # the mine surges for sulphide
+            else:
+                enter_mode(sim, CONTINGENCY, ORE2)  # likely stockout: all-oxide feed
         else:
             enter_mode(sim, SURGE)              # unlikely stockout: mine surges for sulphide
     elif event == "ore2_empty":
@@ -64,11 +67,13 @@ def handle_event(sim: MiningSystemDRS, event: str) -> None:
             enter_mode(sim, REGULAR)            # the other ore is available: try the blend
         elif sim.recuperative:
             enter_mode(sim, SURGE)              # unlikely stockout: mine surges for oxide
+        elif sim.cfg.surge_on_likely_stockout:
+            enter_mode(sim, SURGE, short=ORE2)  # the mine surges for oxide
         else:
             enter_mode(sim, CONTINGENCY, ORE1)  # likely, critical stockout: all-sulphide feed
     elif event == "stock_back_to_target":
         enter_mode(sim, REGULAR)
     elif event == "stock_at_capacity":
         # The pad is full, so the blend cannot be held: feed only the ore that is not short.
-        short = ORE2 if sim.recuperative else ORE1
+        short = sim.surge_short
         enter_mode(sim, CONTINGENCY, ORE1 if short == ORE2 else ORE2)

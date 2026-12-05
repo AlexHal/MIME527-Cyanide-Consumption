@@ -20,9 +20,12 @@ def make_parcels(n=1800, seed=0):
     return ParcelTable(np.full(n, 2000.0), np.full(n, 50.0), frac, nacn, au, ag, np.zeros(n, int))
 
 
-def run(yx=0.75, horizon=1500.0, parcels=None):
+def run(yx=0.75, horizon=1500.0, parcels=None, **drs):
     cfg = DRSConfig()
     cfg.horizon_days = horizon
+    for k, v in drs.items():
+        assert hasattr(cfg, k), k
+        setattr(cfg, k, v)
     for s in (cfg.stage1, cfg.stage2):
         s.critical_ore2 = yx * s.target_stock
     p = parcels or make_parcels()
@@ -94,6 +97,9 @@ def test_kpis_are_consistent():
         assert 1.6 <= r["nacn_kgpt"] <= 3.2
         assert r["excavated_t"] >= r["ore_mined_t"]
         assert 0 <= r["p_campaign_ore2_stockout"] <= 1
+        assert r["surge_days"] > 0
+        assert 0 < r["surge_mine_rate_ratio"] <= cfg.max_surge_factor + 1e-9
+        assert 0 <= r["surge_share_above_1p5x"] <= 1
 
 
 def test_runs_out_of_parcels_gracefully():
@@ -109,6 +115,32 @@ def test_recuperative_reduces_critical_stockouts():
     for a, b in zip(rows0, rows75):
         assert b["time_ore2_stockout"] < a["time_ore2_stockout"]
         assert b["throughput_tpd"] < a["throughput_tpd"]
+
+
+@pytest.mark.parametrize("yx", [0.0, 0.5, 1.0])
+def test_surge_on_likely_stockout_keeps_mass_balance_and_pad(yx):
+    model, res, cfg = run(yx, surge_on_likely_stockout=True, stockpile_capacity_factor=3.0)
+    mined = sum(t.ore_mined for t in res.stages.values())
+    processed = sum(t.processed.sum() for t in res.stages.values())
+    assert mined == pytest.approx(processed + model.piles.sum(), rel=1e-9)
+    assert (model.piles >= 0).all()
+    for (t0, stage, state, o1, o2) in res.trace:
+        x = (cfg.stage1 if stage == 1 else cfg.stage2).target_stock
+        assert o1 + o2 <= 3.0 * x + 1e-6
+
+
+def test_surge_on_likely_stockout_uses_contingency_only_on_a_full_pad():
+    """Ref04's rule drops to the single-ore feed at any stockout; with the option the mine
+    surges instead, and the single-ore feed starts only when the pad is full."""
+    for option in (False, True):
+        _, res, cfg = run(0.5, surge_on_likely_stockout=option)
+        at_capacity = []
+        for a, b in zip(res.trace, res.trace[1:]):
+            if b[2].endswith("_stockout") and a[2] != b[2]:
+                cap = cfg.stockpile_capacity_factor * (cfg.stage1 if b[1] == 1 else cfg.stage2).target_stock
+                at_capacity.append(b[3] + b[4] == pytest.approx(cap, rel=1e-9, abs=1e-6))
+        assert at_capacity
+        assert all(at_capacity) if option else not all(at_capacity)
 
 
 @pytest.mark.parametrize("yx", [0.0, 0.5, 1.0])

@@ -18,7 +18,8 @@ python -m sgs_drs demo                # 3 realizations, about 1 min; use this fo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 1-2 min after the full run)
 python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (under 1 min)
-python -m pytest tests                # 43 tests
+python -m sgs_drs mine-response       # contingency vs. mine surge on the likely stockout, pad 2X vs. 3X (3 realizations; -n 100 for all)
+python -m pytest tests                # 49 tests
 ```
 
 How to read the result tables: [`results/HOW_TO_READ_RESULTS.md`](results/HOW_TO_READ_RESULTS.md).
@@ -232,7 +233,7 @@ Line numbers are current as of this README. All paths are inside `sgs_drs/`.
 | **Two ore stockpile levels** as DRS state variables | [`drs/drs_simulator.py`](sgs_drs/drs/drs_simulator.py#L53) `MiningSystemDRS`: `self.piles[0]` is Ore 1 and `self.piles[1]` is Ore 2 (critical). Rates: [`drs/state.py`](sgs_drs/drs/state.py#L32) `Rates.pile_rate`; linear advance between events: [`drs/simulation_advancement.py`](sgs_drs/drs/simulation_advancement.py#L21) `advance`; next threshold crossing: [`drs/threshold_characterization.py`](sgs_drs/drs/threshold_characterization.py#L59) `next_event` |
 | **Buffer the plant from geological uncertainty** | In regular mode the mine runs at the mill rate, so the total stays at X while the Ore 1/Ore 2 split follows the SGS parcels ([`drs/get_rate.py`](sgs_drs/drs/get_rate.py#L18)). Mine surges and the 2X pad capacity handle the unlikely stockout ([`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L35) `handle_event`) |
 | **Control of the feed blend** | Each configuration fixes the blend and throughput (Ref04 Tables 4–5): `OperatingConfiguration`, `default_stage1` and `default_stage2` in [`config.py`](sgs_drs/config.py); applied in `_rates` |
-| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L37) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L23) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L263](sgs_drs/config.py#L263)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
+| **Critical ore below a policy threshold triggers the recuperative mode** | [`drs/rate_configuration.py`](sgs_drs/drs/rate_configuration.py#L39) `policy_says_recuperative`, called at every shutdown by [`drs/assignment_execution.py`](sgs_drs/drs/assignment_execution.py#L23) `start_campaign`: if Ore 2 ≤ Y, the next campaign runs B or D. X and Y per stage: `StageConfig` ([config.py L272](sgs_drs/config.py#L272)). Sweep of X and Y/X: [`pipeline.py`](sgs_drs/pipeline.py) `policy_grid` |
 | **Stockout-related KPIs** | [`kpi.py`](sgs_drs/kpi.py) `stage_kpis` ([L49](sgs_drs/kpi.py#L49)). Risk profiles across realizations: [`report.py`](sgs_drs/report.py) `policy_summary` ([L13](sgs_drs/report.py#L13)) |
 
 ---
@@ -441,6 +442,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Contingency re-check interval | 1 d | Assumption | The plant tries to return to the blend once a day |
 | Maximum surge rate | 2× the mill rate | Assumption | Ref04 lets the mine surge "to whatever level"; a cap keeps it physical |
 | Stockpile pad capacity | 2X | Assumption | Pad size as a design parameter; a surge stops when the pad is full |
+| Response to the likely stockout | Single-ore contingency feed; option: mine surge (`surge_on_likely_stockout`, off) | Ref04; the option is an assumption | `python -m sgs_drs mine-response` compares the two, with 2X and 3X pads and 1.5×, 2× and 3× surge caps (RESULTS.md, "Keeping the throughput") |
 
 **Economics and metallurgy**
 

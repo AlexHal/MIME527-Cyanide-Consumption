@@ -86,6 +86,7 @@ class MiningSystemDRS:
         self._campaign_stockout = False      # did the current campaign run out of Ore 2?
         self.parcel_start = np.full(parcels.n, np.nan)
         self.cont_feed = ORE1                # ore fed during a contingency
+        self.short: int | None = None        # pile refilled by the current surge (None: the default)
 
     # ------------------------------------------------------------------ derived state
     @property
@@ -106,6 +107,14 @@ class MiningSystemDRS:
             # Named by the ore that ran out: an all-sulphide feed means Ore 2 is out
             return f"{self.op.name}_{'ore2' if self.cont_feed == ORE1 else 'ore1'}_stockout"
         return f"{self.op.name}_{self.mode}"
+
+    @property
+    def surge_short(self) -> int:
+        """Pile that the current surge refills: the one that ran out, else the pile of the
+        unlikely stockout of the configuration (Ore 2 in B/D, Ore 1 in A/C)."""
+        if self.short is not None:
+            return self.short
+        return ORE2 if self.recuperative else ORE1
 
     @property
     def capacity(self) -> float:

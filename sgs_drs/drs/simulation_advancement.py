@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .parcels import parcel_attributes, waste_ratio
-from .state import AG, AU, CONTINGENCY, MIN_MIX_TONNES, NACN, ORE1, ORE2, SHUTDOWN, Rates
+from .state import AG, AU, CONTINGENCY, MIN_MIX_TONNES, NACN, ORE1, ORE2, SHUTDOWN, SURGE, Rates
 
 if TYPE_CHECKING:
     from .drs_simulator import MiningSystemDRS
@@ -69,6 +69,11 @@ def advance(sim: MiningSystemDRS, dt: float, r: Rates) -> None:
     tot.ag_recovery_loss_g += ag_fed * max(e.ag_recovery_regular - rec_ag, 0.0)
     if sim.mode != SHUTDOWN:
         tot.lost_throughput_t += max(sim.stage_cfg.productive.throughput - r.mill, 0.0) * dt
+    if sim.mode == SURGE:
+        tot.surge_mined += mined
+        tot.surge_regular_t += sim.op.throughput * dt
+        if r.mine > 1.5 * sim.op.throughput:
+            tot.surge_days_above_1p5x += dt
 
     sim.t += dt
     sim.campaign_timer += dt

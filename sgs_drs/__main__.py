@@ -5,6 +5,7 @@
     python -m sgs_drs full -n 20           # any other number of realizations
     python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
     python -m sgs_drs optimize             # Bayesian optimisation of Y/X per stage (20 realizations)
+    python -m sgs_drs mine-response        # contingency vs. mine surge, pad 2X vs. 3X (3 realizations)
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
 SGS realizations are cached in output/ and reused by later runs.
@@ -54,7 +55,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     plots.plot_grade_tonnage(setup, fig / "15_grade_tonnage.png")
 
     reals = run_sgs(cfg, n)
-    plan_mine(setup, reals)                     # the mine plan is made from the E-type map
+    plan_mine(setup, reals)                     # E-type plan only if cfg.mine.blend_plan (off: Ref04's stagger)
     plots.plot_sgs_maps(setup, reals, fig / "05_sgs_maps.png")
     plots.plot_realizations(setup, reals, fig / "05b_truth_vs_realizations.png")
     plots.plot_sgs_summary(setup, reals, fig / "16_sgs_uncertainty.png")
@@ -173,10 +174,12 @@ def main() -> None:
     o = sub.add_parser("optimize", help="Bayesian optimisation of Y/X per stage")
     o.add_argument("-n", "--realizations", type=int, default=20)
     sub.add_parser("benchmark", help="time the expanding Cholesky factor against refactorising")
+    m = sub.add_parser("mine-response", help="contingency vs. mine surge on the likely stockout, pad 2X vs. 3X")
+    m.add_argument("-n", "--realizations", type=int, default=3)
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
-    for p in (f, sub.choices["demo"], s, o):
+    for p in (f, sub.choices["demo"], s, o, m):
         p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
     args = ap.parse_args()
 
@@ -189,6 +192,10 @@ def main() -> None:
         run_optimize(cfg, args.realizations, out)
     elif args.cmd == "benchmark":
         run_benchmark_cmd(cfg, out)
+    elif args.cmd == "mine-response":
+        from .mine_response import run_mine_response
+
+        run_mine_response(cfg, args.realizations, out)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)

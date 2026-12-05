@@ -92,6 +92,11 @@ def stage_kpis(tot: StageTotals, productive_name: str, recuperative_name: str,
     row["ore2_stockout_days"] = row["time_ore2_stockout"] * days
     row["ore1_stockout_days"] = row["time_ore1_stockout"] * days
     row["surge_days"] = (row["time_productive_surge"] + row["time_recuperative_surge"]) * days
+    # Mining intensity during surges (NaN if the stage never surged): mean mining rate over the
+    # regular mill rate, and the share of the surge time with the mine above 1.5x the mill rate
+    surged = tot.surge_regular_t > 0 and row["surge_days"] > 0
+    row["surge_mine_rate_ratio"] = tot.surge_mined / tot.surge_regular_t if surged else float("nan")
+    row["surge_share_above_1p5x"] = tot.surge_days_above_1p5x / row["surge_days"] if surged else float("nan")
     return row
 
 

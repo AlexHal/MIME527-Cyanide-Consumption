@@ -18,8 +18,9 @@ if TYPE_CHECKING:
     from .drs_simulator import MiningSystemDRS
 
 
-def enter_mode(sim: MiningSystemDRS, mode: str, feed: int | None = None) -> None:
-    """Switch mode. ``feed`` is the single ore type fed during a contingency."""
+def enter_mode(sim: MiningSystemDRS, mode: str, feed: int | None = None, short: int | None = None) -> None:
+    """Switch mode. ``feed`` is the single ore type fed during a contingency; ``short`` is the
+    pile a surge refills (None: the default of the configuration)."""
     tot = sim.totals[sim.stage]
     if mode == CONTINGENCY and (sim.mode != CONTINGENCY or feed != sim.cont_feed):
         # All-sulphide feed: the oxide (Ore 2) ran out, the critical stockout.
@@ -31,6 +32,7 @@ def enter_mode(sim: MiningSystemDRS, mode: str, feed: int | None = None) -> None
         sim.contingency_timer = 0.0
     if mode == SURGE and sim.mode != SURGE:
         tot.add_event("mine_surge")
+    sim.short = short if mode == SURGE else None
     sim.mode = mode
 
 

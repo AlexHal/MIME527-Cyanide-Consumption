@@ -135,6 +135,56 @@ At Y/X = 75% the mine surges 8% of the time in Stage 1 and 21% in Stage 2, withi
 
 The yearly savings are close to Ref04's, but they come from milling less ore, not from less cyanide per tonne (Section 5.5).
 
+### Keeping the throughput: what the stockpiles can and cannot do
+
+Can the stockpile policy keep the throughput and still cut the NaCN cost? Two results answer this.
+
+**1. At a given throughput, the ore sets the NaCN per tonne.** The doses of Ref04 Tables 4–5 lie close to the straight line between the all-oxide feed (1.6 kg/t) and the all-sulphide feed (3.2 kg/t):
+
+NaCN ≈ 1.6 + 1.6 s (kg/t), where s is the Ore 1 (sulphide) share of the feed.
+
+| Feed | s | Tables 4–5 dose (kg/t) | Line (kg/t) | Difference |
+|---|---|---|---|---|
+| Contingency B/D (all oxide) | 0 | 1.6 | 1.60 | 0 |
+| A | 0.20 | 1.9 | 1.92 | −0.02 |
+| C | 0.40 | 2.3 | 2.24 | +0.06 |
+| B | 0.45 | 2.3 | 2.32 | −0.02 |
+| D | 0.55 | 2.5 | 2.48 | +0.02 |
+| Contingency A/C (all sulphide) | 1 | 3.2 | 3.20 | 0 |
+
+- **Every run of the full sweep follows this line.** The 4,200 stage runs fall within −0.02 to +0.06 kg/t of it.
+- **The feed is the ore mined.** Over a stage, the feed equals the ore mined, apart from the 2X or less left on the pad. The plan is fixed, so at a given throughput the mine sends the same ore whatever the policy.
+- **What the policy can change.** It can only move NaCN per tonne within the band of the line, plus the effect of the pad. That is at most about 2% in Stage 1 and 3% in Stage 2.
+- **The yearly cost follows the tonnes milled.** In the full run, throughput alone explains 95% (Stage 1) and 99% (Stage 2) of the variance of the yearly NaCN cost.
+- **What would lower it at the same throughput:** a lower sulphide share milled, through what is mined or a long-term stockpile for high-NaCN ore, or lower doses per configuration.
+
+**2. Mining rates: a mine surge instead of the contingency feed (demo, 3 realizations).** Two changes were tested, on the same fixed plan:
+- **Surge on the likely stockout** (`DRSConfig.surge_on_likely_stockout`). The mine surges to refill the empty pile, as it already does on the unlikely stockout. The mill keeps its regular blend, and its regular rate as far as the surge cap allows. The single-ore feed is used only once the pad is full.
+- **A 3X pad** instead of 2X.
+
+`python -m sgs_drs mine-response` gives, at Ref04's X (6 kt and 10 kt):
+
+| Stage | Policy | Throughput (t/d) | NaCN (kg/t) | NaCN cost (USD M/yr) | Campaigns with an Ore 2 stockout | Median stockout days | Recovery loss (USD M/yr) |
+|---|---|---|---|---|---|---|---|
+| 1 | Y/X = 0, contingency, pad 2X | 1,842 | 2.015 | 3.39 | 82% | 114 | 0.30 |
+| 1 | Y/X = 75%, contingency, pad 2X (Ref04) | 1,639 | 2.002 | 2.99 | 17% | 11 | 0.03 |
+| 1 | Y/X = 25%, surge, pad 3X | 1,768 | 2.005 | 3.23 | 3% | 0 | 0.00 |
+| 2 | Y/X = 0, contingency, pad 2X | 2,557 | 2.366 | 5.52 | 69% | 80 | 0.35 |
+| 2 | Y/X = 75%, contingency, pad 2X (Ref04) | 2,319 | 2.336 | 4.94 | 8% | 5 | 0.02 |
+| 2 | Y/X = 25%, surge, pad 3X | 2,500 | 2.354 | 5.37 | 0% | 0 | 0.00 |
+
+- **Stockouts almost disappear at nearly the same throughput.** The surge with a 3X pad and Y/X = 25% removes almost every Ore 2 stockout. It keeps 96% (Stage 1) and 98% (Stage 2) of the never-recuperative throughput, against 89% and 91% for Ref04's Y/X = 75%. At the base X the result is similar: 1,727 t/d with 3% of campaigns affected in Stage 1, and 2,422 t/d with 1% in Stage 2.
+- **NaCN per tonne barely moves.** It falls by only 0.5% from the never-recuperative value. The yearly NaCN cost therefore falls mainly with the throughput, by 4.5% (Stage 1) and 2.8% (Stage 2).
+- **The surge and the trigger work together.** Without the trigger (Y/X = 0), the surge does worse than the contingency: 2,347 against 2,557 t/d in Stage 2. The mine piles up the ore that the blend does not need until the pad is full, and the plant then drops to the single-ore feed anyway. The recuperative campaigns use up that ore.
+- **The surges are mostly mild.**
+  - With the surge and a 3X pad, the mine is in surge 38–49% of the time at Y/X = 25–75%.
+  - During a surge it runs on average at 0.95–0.99× the mill rate, since it only covers the short ore's share of the feed.
+  - It exceeds 1.5× the mill rate in 10–19% of the surge time.
+  - With a 2X pad, a 1.5× cap instead of 2× lowers the throughput by up to 3.6%; a 3× cap changes it by less than 3%.
+- **The cost is a larger pad.** At Ref04's X, the pad grows to 18 kt (Stage 1) and 30 kt (Stage 2), against 12 and 20 kt.
+
+Hence, with a fixed plan and the doses of Tables 4–5, the stockpile policy cannot keep the throughput and cut the NaCN cost at the same time. If the throughput must be kept, the policy's job is to prevent the Ore 2 stockouts and their recovery losses. Of the options tested, the mine surge with a 3X pad and a low trigger does this best. These are demo results; confirm them with `python -m sgs_drs mine-response -n 100` before quoting them in the report.
+
 ---
 
 ## 5. Comparison with Ref04
@@ -237,6 +287,7 @@ In this study the Stage 2 NaCN per tonne falls by 0.9–1.1% from Y/X = 0 to 75%
 5. **NaCN per tonne barely changes.**
    - From Y/X = 0 to 75%, it falls by 0.5% in Stage 1 and 1.0% in Stage 2.
    - The 10–12% yearly NaCN saving (Section 4) follows the drop in tonnes milled. Figure 11 therefore shows costs per tonne.
+   - The reason lies in the doses of Tables 4–5: NaCN per tonne ≈ 1.6 + 1.6 × the sulphide share milled, and the fixed plan sets that share. Hence, no stockpile policy can keep the throughput and cut the NaCN cost at the same time (Section 4, "Keeping the throughput").
    - The benefit of the policy shows up instead in the metal lost to low contingency recovery: it falls from USD 0.41M to 0.07M/yr in Stage 1, and from 0.28M to 0.04M/yr in Stage 2.
 6. **Lower throughput defers revenue.** In Stage 2 at X = 8 kt, going from Y/X = 0 to 75% changes three amounts:
    - The value of the ore not milled, measured against the productive regular rate, rises from USD 30M to 70M/yr.
@@ -260,6 +311,8 @@ In this study the Stage 2 NaCN per tonne falls by 0.9–1.1% from Y/X = 0 to 75%
 
 Before Stage 1 production, evaluate a recuperative configuration whose blend is closer to the 30% Ore 1 the ground supplies.
 
+If the throughput must be kept, also let the mine surge on the likely stockout, with a 3X pad and Y/X ≈ 25%. In the demo this keeps 96–98% of the never-recuperative throughput with almost no Ore 2 stockouts (Section 4, "Keeping the throughput"). It does not lower the NaCN per tonne.
+
 ---
 
 ## 7. Assumptions and limitations
@@ -269,7 +322,7 @@ Before Stage 1 production, evaluate a recuperative configuration whose blend is 
 - 2D vein and one fixed mine plan for every realization, as in Ref04: the SGS → DRS link is one-way, with no short-interval control, so the mine never changes its sequence to help the stockpiles.
 - NaCN per mode uses the monthly averages of Ref04 Tables 4–5. Ref04 estimates that this understates consumption by 5–10%.
 - During a contingency the mine slows to the contingency mill rate, as in the base Mining-Project code.
-- Surges are capped at 2× the mill rate and the pad at 2X; Ref04 does not cap the surge.
+- Surges are capped at 2× the mill rate and the pad at 2X; Ref04 does not cap the surge. The mine-response study (demo only) also tests 1.5× and 3× caps and a 3X pad.
 - Simple Kriging relies on zone means taken from the interpreted paleo water table; an error in that surface would bias the zoning.
 - Metal prices (Au USD 2,500/oz, Ag USD 30/oz) and contingency recoveries are assumptions.
 
@@ -314,5 +367,5 @@ Suggested numbering and captions. Files are in `results/figures/`.
 4. **Mine plan and DRS**: fixed staggered mine plan, parcels, stockpiles, configurations A–D, (X, Y) policy, contingency and surge (Figures 7, 13, 15–16, 21; Section 3; README).
 5. **Results**: tables in Section 4; Figures 8–12, 14.
 6. **Comparison with Ref04**: what is reproduced and the two gaps (Section 5).
-7. **Design decision**: findings, optimised trigger and suggested policy (Section 6, Figure 22).
+7. **Design decision**: findings, optimised trigger and suggested policy (Section 6, Figure 22). Why the stockpiles cannot keep the throughput and cut the NaCN cost at the same time, and what a mine surge on the likely stockout adds (Section 4, "Keeping the throughput").
 8. **Assumptions and limitations** (Section 7).
