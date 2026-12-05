@@ -33,13 +33,13 @@ Outputs go to `output/<command>/`. The SGS realizations are cached in `output/`,
 
 A narrow vein is a thin, flat sheet of ore cutting through barren rock. Picture a playing card pushed into the ground at a steep angle. Here the card is:
 
-- about 1,700 m long (along strike), 900 m tall (down dip) and about 1.8 m thick
+- about 1,200 m long (along strike), 470 m tall (down dip) and about 2.8 m thick, like the profile in Ref04 Fig. 15
 - dipping 70° from horizontal
 - gently wavy, so any slice through it (a level plan or a cross-section) shows a winding, snake-like line
 
 Because the card is so thin, the standard simplification (Ref04) is to "unroll" it and work in its plane, the **long section**. All of the geostatistics happens on that 2D sheet, with x along strike and z as depth. The 3D position of the vein is only needed for the 3D and cross-section figures.
 
-In long section the vein outline is a ragged lens inside a 2,000 m × 960 m model rectangle. The SGS covers the whole rectangle, and the maps show the vein outline as a dotted line. Only the area inside the outline is sampled and mined.
+In long section the vein is a boxy outline with a slightly ragged edge that fills most of a 1,200 m × 480 m model rectangle (Ref04 Fig. 15). The SGS covers the whole rectangle, and the maps show the vein outline as a dotted line. Only the area inside the outline is sampled and mined.
 
 ### What we simulate: cyanide consumption
 
@@ -49,14 +49,25 @@ At El Peñón the two are split by an old (paleo) water table:
 
 | Zone | Position | High-NaCN ground |
 |---|---|---|
-| Oxide zone | above the paleo water table (about 340 m deep, offset by 4 faults) | about 10% |
+| Oxide zone | above the paleo water table (190–260 m deep, offset by 4 faults) | about 25% (sulphide relics) |
 | Supergene band | the first 50 m below the water table (chalcocite, covellite) | about 85% |
-| Primary sulphide zone | deeper (chalcopyrite, which is not cyanicidal, mixed with bornite and rhodochrosite, which are) | about 49% |
+| Primary sulphide zone | deeper (chalcopyrite, which is not cyanicidal, mixed with bornite and rhodochrosite, which are) | about 48% |
 
 The SGS produces 100 equally likely maps of NaCN consumption on the vein. Each block is then classed as:
 
 - **Ore 1** (high NaCN, "sulphide"): simulated NaCN ≥ 2.4 kg/t
 - **Ore 2** (low NaCN, "oxide"): below 2.4 kg/t. This is the **critical ore**, because it is what keeps the cyanide dose down.
+
+### How the water table and the zones were chosen
+
+The synthetic vein is fictitious, so every choice below is an assumption. Each one is matched to something Ref04 shows:
+
+1. **Three zones, not two.** Ref04 Fig. 3 shows three zones: oxide (low cyanide), supergene Cu-sulphide enrichment just below the water table (high cyanide), and the primary sulphide zone deeper (moderate to high). The samples are still classed only as oxide or sulphide, as in Ref04 Table 2. A first version with two pure zones (all oxide above, all sulphide below) looked more like the samples in Fig. 15, but its mine feed went from about 15% to about 80% sulphide. Stage 1 then ran short of sulphide and Stage 2 short of oxide, so the Ref04 configurations A–D no longer fitted. With three mixed zones the feed is about 30% sulphide in Stage 1 and about 50% in Stage 2, close to the feed profile in Ref04 Fig. 19a.
+2. **Depth of the water table: 240 m.** No source gives a depth. Ref04 Fig. 15 and Fig. 17 draw the boundary (dashed line) at about mid-height of the sampled profile, so the mean depth is set to the middle of the 480 m block. A shallower boundary (160 or 190 m) was tested and left Stage 1 short of sulphide.
+3. **Shape of the water table.** A real paleo water table is not a regular wave. The undulation is a seeded sum of wavelengths from 1,200 m down to about 60 m, with smaller amplitudes at shorter wavelengths (RMS 12 m). This gives an irregular but smooth line.
+4. **Faults.** Ref04 describes the boundary as fault-offset but gives no fault positions. Four faults are placed to copy the steps of the dashed line in Fig. 15, the largest one lifting the boundary by 60 m near 760 m along strike. Each throw is taken up over an 8 m drag zone, so the boundary bends sharply at a fault instead of jumping vertically. With the faults the boundary lies between 190 and 260 m deep.
+5. **Share of high-NaCN ground in each zone** (oxide 25%, supergene 85%, primary 48%). The supergene band is strongly cyanicidal (chalcocite, covellite). The primary zone is mixed, because chalcopyrite is not cyanicidal but bornite and rhodochrosite are. The oxide share was set to 25% so that Stage 1 receives about 30% sulphide, as in Fig. 19a; at 10% Stage 1 was short of sulphide 27–47% of the time.
+6. **Supergene band thickness: 50 m**, about three levels. Ref04 Fig. 3 shows the band as a distinct layer below the water table but gives no thickness.
 
 ### How the vein is mined
 
@@ -147,7 +158,7 @@ All figures are in `output/full/figures/`, with copies in `results/figures/`.
 
 | Figure | What it shows |
 |---|---|
-| `01_hard_data.png` | The 300 fictitious workface samples on the vein long section, as in Ref04 Fig. 15: blue = low NaCN (oxide), orange = high NaCN (sulphide). They come in small clusters (1–4 samples per sampled face). The grey area is the vein, dashed lines are SGS panels. |
+| `01_hard_data.png` | The 338 fictitious workface samples on the vein long section, as in Ref04 Fig. 15: blue = low NaCN (oxide), orange = high NaCN (sulphide). They lie in rows at the drift of each 16 m level, in small clusters (1–4 samples per sampled face). The grey area is the vein, dashed lines are SGS panels. |
 | `02_declustering.png` | Declustered mean vs. cell size. Sampling is denser in high-NaCN ground, so the cell size with the lowest mean is chosen. |
 | `03_histograms.png` | Raw vs. declustered histogram, and the normal scores that the SGS works with. |
 | `04_variograms.png` | Experimental variograms of the samples in the major (35°) and minor (125°) directions, against the Ref04 Table 3 model. |
@@ -276,7 +287,7 @@ stateDiagram-v2
 ## Pipeline and modules
 
 ```
-synthetic vein ─► 300 fictitious samples ─► cell declustering ─► normal scores ─► zone means
+synthetic vein ─► 338 fictitious samples ─► cell declustering ─► normal scores ─► zone means
                                                                                      │
           variogram: nugget + 2 spherical (Ref04 Table 3) ───────────────────────────┤
                                                                                      ▼
@@ -295,9 +306,9 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 | Module | What it does |
 |---|---|
 | `config.py` | All parameters, with sources |
-| `grid.py` | 2,000 m × 960 m long section, 4 m nodes, 50 panels of 2,400 nodes, 60 levels of 16 m |
+| `grid.py` | 1,200 m × 480 m long section, 4 m nodes, 15 panels of 2,400 nodes, 30 levels of 16 m |
 | `synthetic_geology.py` | The fictitious "truth": vein outline, NaCN zones, Au/Ag grades, vein width |
-| `hard_data.py` | 300 workface samples, as in Ref04, preferentially in sulphide-rich zones |
+| `hard_data.py` | 338 workface samples, as in Ref04, preferentially in sulphide-rich zones |
 | `declustering.py` | Cell declustering over many cell sizes and origin offsets |
 | `normal_score.py` | Weighted normal-score transform and back transform |
 | `variogram.py` | Spherical model with nugget and anisotropy, experimental variograms, covariance lookup table |
@@ -320,7 +331,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 
 **Geostatistics**
 
-- **Fictitious data.** The hard data are sampled from a synthetic vein built to resemble El Peñón, as the brief allows. Gold sits in ore shoots plunging 60° (mean 4.3 g/t, CV 1.3). The vein width pinches and swells around 1.8 m and thins toward the edges. Random fields use an exponential covariance (spectral method). As in Ref04 (338 samples, Fig. 15), all 300 samples are workface samples: short drill cores or channel samples taken at drift and bench faces and classified in situ. They are scattered over the levels of the vein, on both sides of the oxide/sulphide boundary, in clusters of 1–4 per sampled face. Faces in sulphide-rich zones are sampled more often; the declustered mean (2.21 kg/t) is close to the true mean of the synthetic vein (2.22 kg/t), against a raw mean of 2.28 kg/t.
+- **Fictitious data.** The hard data are sampled from a synthetic vein built to resemble El Peñón, as the brief allows. Gold sits in ore shoots plunging 60° (vein mean 6.4 g/t, CV 1.3; mined ore 7.8 g/t after the cutoff). The vein width pinches and swells around 2.8 m and thins toward the edges. Random fields use an exponential covariance (spectral method). As in Ref04 (338 samples, Fig. 15), all 338 samples are workface samples: short drill cores or channel samples taken at drift and bench faces and classified in situ. They lie in rows at the drift of each level, on both sides of the oxide/sulphide boundary, in clusters of 1–4 per sampled face. Faces in sulphide-rich zones are sampled more often; the declustered mean (2.30 kg/t) matches the true mean of the synthetic vein (2.30 kg/t), against a raw mean of 2.39 kg/t.
 - **Simple Kriging with context-supported means.** Each zone (oxide, supergene, primary) gets its own declustered normal-score mean, with the boundaries taken from the interpreted paleo water table. SK works on residuals from that mean, with the variogram sill rescaled to the residual variance. With one global mean the supergene band faded away from the samples; with zone means it shows as a faulted band in every realization. Ref04 used Ordinary Kriging; the brief requires SK. Set `SGSConfig.zone_means = False` for one global mean.
 - **Variogram.** Exactly Ref04 Table 3: nugget 0.15; spherical 0.31 with ranges 25/60 m; spherical 0.54 with ranges 150/90 m. Its two directions (azimuth 0°/dip 35° and azimuth 0°/dip 125°) lie in one north–south vertical plane, which for a north-striking vein is the long section. The model therefore uses a major axis 35° below strike and a minor axis at 125°. The anisotropy is mild, so the texture inside each zone is roundish.
 - **Expanding Cholesky.** Each panel keeps one Cholesky factor L. When a node is simulated it joins the conditioning data by appending one row to L, namely the vector y = L⁻¹k already computed for kriging. The SK mean is yᵀv and the variance C(0) − yᵀy. A panel costs O(P³/6) with P ≈ 2,600, instead of refactorising at every node.
@@ -338,7 +349,7 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 **Other modelling choices**
 
 - **Ore types.** A block is Ore 1 (sulphide, high NaCN) when its simulated NaCN is ≥ 2.4 kg/t, otherwise Ore 2 (oxide, the critical ore). 2.4 kg/t is roughly the midpoint of the Ref04 oxide and sulphide means (1.61 and 3.22).
-- **SGS over the full rectangle.** The whole 2000 × 960 m model is simulated so the maps show context around the vein; only nodes inside the vein outline are sampled or mined.
+- **SGS over the full rectangle.** The whole 1200 × 480 m model is simulated so the maps show context around the vein; only nodes inside the vein outline are sampled or mined.
 - **Two separate stockpiles, each blended inside.** Ore 1 and Ore 2 are always kept on separate piles; the plant takes from each at the rates of the current configuration. Inside one pile the parcels are not tracked one by one (first in, first out): the ore drawn from the Ore 1 pile has the average NaCN and Au/Ag of the Ore 1 pile, and likewise for Ore 2. The DRS itself only needs the tonnes on each pile, so this assumption affects only the block-based NaCN KPI (`nacn_block_kgpt`) and the recovered gold and silver, not throughput, stockouts or the headline NaCN KPI.
 - **Deterministic DRS.** One DRS run per SGS realization (the xlsx baseline: 1 replica). All the randomness is geological (SGS path and node values). There is no random downtime or mining-rate variability, so the risk profiles show geological risk only.
 - **Lost throughput** is counted against the productive regular rate of the stage (A: 2,000 t/d, C: 2,750 t/d) and valued at the average revenue per tonne milled. **Recovery loss** is counted only on single-ore contingency days, using the Ref04 Table 1 recoveries.
@@ -346,15 +357,15 @@ synthetic vein ─► 300 fictitious samples ─► cell declustering ─► nor
 
 ### Where every parameter comes from
 
-All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is one of: *Ref04* (Órdenes et al. 2026), *xlsx* (`MIME527_SGS-DRS_parameters.xlsx`, which cites the literature it took each value from), *NI 43-101* (El Peñón technical report, 2024), or *Assumption* (chosen by the group; the reason is given). The synthetic-orebody assumptions only shape the fictitious "true" vein that the hard data are drawn from. The SGS never sees them: it only uses the ~300 samples and the Ref04 Table 3 variogram.
+All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is one of: *Ref04* (Órdenes et al. 2026), *xlsx* (`MIME527_SGS-DRS_parameters.xlsx`, which cites the literature it took each value from), *NI 43-101* (El Peñón technical report, 2024), or *Assumption* (chosen by the group; the reason is given). The synthetic-orebody assumptions only shape the fictitious "true" vein that the hard data are drawn from. The SGS never sees them: it only uses the 338 samples and the Ref04 Table 3 variogram.
 
 **Grid**
 
 | Parameter | Value | Source | Reason |
 |---|---|---|---|
 | Node spacing | 4 m | Ref04, xlsx | Ref04 re-blocks to 4 m; matches the 4 × 4 m drifts |
-| Model extent | 2000 × 960 m (500 × 240 nodes) | Assumption | Large enough for a vein of about 3.4 Mt over 1,500 days |
-| Panel size | 50 × 48 = 2,400 nodes | xlsx (2,000–3,000) | Computational limit of one dense Cholesky factor |
+| Model extent | 1200 × 480 m (300 × 120 nodes) | Ref04 Fig. 15 | The extent of the Ref04 sampling profile (about 1,200 m along strike, 400–500 m of levels) |
+| Panel size | 60 × 40 = 2,400 nodes | xlsx (2,000–3,000) | Computational limit of one dense Cholesky factor |
 | Level spacing | 16 m | NI 43-101, xlsx | El Peñón level interval and stope height |
 
 **Synthetic orebody (fictitious truth)**
@@ -362,34 +373,34 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Parameter | Value | Source | Reason |
 |---|---|---|---|
 | Random seed | 20261201 | Assumption | Any fixed number; makes the orebody reproducible |
-| Vein outline: centre, half-length, half-height | (1000, 490) m, 860 m, 450 m | Assumption | A lens about 1.7 km along strike and 900 m down dip, typical of an El Peñón vein |
-| Outline shape exponent, roughness, taper | 2.5, 0.07, 15% | Assumption | Lens with a ragged edge that thins to zero at its tips |
-| Paleo water table depth, wave amplitude, wave length | 340 m, 20 m, 520 m | Assumption | Places the oxide/sulphide transition about a third of the way down, with a gentle undulation (Ref04 Fig. 3 shows a wavy, faulted boundary). With the fault throws added, the water table lies between 325 and 415 m depth |
-| Faults (position along strike, throw) | (300 m, +45), (700 m, −40), (1120 m, +50), (1420 m, −30) | Assumption | Ref04 describes the water table as fault-offset but gives no positions. Four faults with 30–50 m throws make the boundary step up and down, so a drift can cross from oxide to sulphide within metres |
+| Vein outline: centre, half-length, half-height | (600, 240) m, 590 m, 234 m | Ref04 Fig. 15 | Fills the block like the mined profile in Fig. 15 (about 92% of the rectangle) |
+| Outline shape exponent, roughness, taper | 6.0, 0.03, 5% | Assumption | Boxy outline with a slightly ragged edge; the width thins to zero over the last 5% |
+| Paleo water table: mean depth, undulation RMS, longest wavelength | 240 m, 12 m, 1,200 m (seeded sum of 20 wavelengths down to about 60 m) | Assumption read off Ref04 Fig. 15 and 17 | No source gives a depth. Ref04 draws the boundary at about mid-height of the sampled profile, irregular and fault-offset. With the faults it lies between 190 and 260 m depth. See [How the water table and the zones were chosen](#how-the-water-table-and-the-zones-were-chosen) |
+| Faults (position along strike, throw), drag zone | (180 m, −15), (450 m, +20), (760 m, −60), (1080 m, +35); 8 m | Assumption, shaped on Ref04 Fig. 15 | Ref04 describes the water table as fault-offset but gives no positions. The steps follow the dashed line of Fig. 15 (largest step, up to the east, near 780 m), so a drift can cross from oxide to sulphide within metres |
 | Supergene band thickness | 50 m | Assumption | A distinct, strongly cyanicidal band just below the water table (Ref04 Fig. 3) |
 | Zone boundary width | 4 m | Assumption | Sharp boundaries, one node wide, as described at El Peñón |
-| Share of Ore 1 ground: oxide / supergene / primary zone | 0.10 / 0.85 / 0.48 | Assumption, guided by Ref04 | Oxide is mostly low NaCN with a few sulphide relics; the supergene band (chalcocite, covellite) is strongly cyanicidal; the primary zone is mixed (chalcopyrite is not cyanicidal, bornite and rhodochrosite are) |
+| Share of Ore 1 ground: oxide / supergene / primary zone | 0.25 / 0.85 / 0.48 | Assumption, guided by Ref04 Fig. 3 and 19a | Oxide is mostly low NaCN with sulphide relics (0.25 gives the about 30% sulphide Stage 1 feed of Fig. 19a; with pure zones Stage 1 ran short of sulphide and Stage 2 of oxide); the supergene band (chalcocite, covellite) is strongly cyanicidal; the primary zone is mixed (chalcopyrite is not cyanicidal, bornite and rhodochrosite are) |
 | High-NaCN patch range | 70 m | Assumption | Patches of tens of metres, about one stope block |
 | Patch anisotropy angle | 35° | Ref04 Table 3 | Same major direction as the variogram |
 | Patch anisotropy ratio | 0.5 | Assumption | Patches twice as long along the major axis |
 | NaCN by ore type: oxide / sulphide mean, SD, min, max | 1.61 / 3.22, 0.84 / 1.08, 0.064–3.49 / 0.63–5.61 kg/t | Ref04 Table 2, xlsx | Measured roll-test statistics |
 | NaCN correlation range within a facies, spatial share | 50 m, 75% | Assumption | Values vary smoothly inside a patch, with 25% short-scale noise |
-| Au: log-mean, log-SD | 0.97 (median 2.6 g/t), 1.0 (CV about 1.3) | Assumption | Skewed narrow-vein gold grades that give an average mined grade near 6 g/t after the cutoff |
+| Au: log-mean, log-SD | 1.35 (median 3.9 g/t), 1.0 (CV about 1.3) | Assumption | Skewed narrow-vein gold grades; mined ore averages 7.8 g/t after the cutoff, within the 3.6–10.9 g/t of Ref04 Table 1 |
 | Ore shoots: ranges, plunge, variance share | 160 / 35 m, 60°, 65% | Assumption | Gold concentrated in plunging ore shoots, as in most narrow epithermal veins |
 | Short-scale grade range, nugget share | 15 m, 15% | Assumption | Grade variability at the stope scale |
 | Ag/Au ratio | 22 | Ref04 Table 1 (about 20–30) | Silver follows gold |
-| Vein width: mean, log-SD, min–max, range | 2.0 m, 0.35, 0.2–4.0 m, 40 m | Mean: xlsx; rest: Assumption | The vein pinches and swells; it can pinch below the mining width |
+| Vein width: mean, log-SD, min–max, range | 3.0 m, 0.35, 0.2–4.0 m, 40 m | Mean: xlsx high case; rest: Assumption | The smaller Fig. 15 block needs the wider vein to hold the 1,500-day plan (2.7 Mt of ore). The vein pinches and swells; it can pinch below the mining width |
 
 **Hard data**
 
 | Parameter | Value | Source | Reason |
 |---|---|---|---|
-| Number of samples | 300 | xlsx (150–350); Ref04 used 338 | |
+| Number of samples | 338 | Ref04 (xlsx range 150–350) | |
 | Minimum sample spacing | 3 m | Ref04, xlsx | |
 | Sample type | Workface samples only (drill core or channel at drift and bench faces) | Ref04 (338 samples, Fig. 15) | The paper's data set; no exploration or infill drilling is added |
-| Sample locations | A random level, a random position along strike and a random height within the 16 m level, inside the vein | Assumption | Scatters the samples over the whole vein, on both sides of the oxide/sulphide boundary, like Ref04 Fig. 15 |
-| Samples per face | 1–4, within ±10 m along strike and ±4 m vertically | Assumption | Consecutive faces of an advancing heading are sampled together, so samples come in small clusters |
-| Preferential sampling | A face is kept with probability (1 + 4p)/5, where p is the share of high-NaCN ground in its zone (0.10 oxide, 0.85 supergene, 0.48 primary) | Assumption | Problem zones are sampled up to 5× more often. The preference works at the scale of the zones, so cell declustering can correct it: raw mean 2.28, declustered 2.21, true 2.22 kg/t (Ref04: 2.53 and 2.26) |
+| Sample locations | A random level and a random position along strike, at the height of the level's drift, inside the vein | Assumption | Samples line up in rows over the whole vein, on both sides of the oxide/sulphide boundary, like Ref04 Fig. 15 |
+| Samples per face | 1–4, within ±10 m along strike and ±1 m vertically | Assumption | Consecutive faces of an advancing heading are sampled together, so samples come in small clusters |
+| Preferential sampling | A face is kept with probability (1 + 11p)/12, where p is the share of high-NaCN ground in its zone (0.25 oxide, 0.85 supergene, 0.48 primary) | Assumption | Problem zones are sampled up to 12× more often. The preference works at the scale of the zones, so cell declustering can correct it: raw mean 2.39, declustered 2.30, true 2.30 kg/t (Ref04: 2.53 and 2.26) |
 | Measurement noise | 0.10 kg/t | Assumption | Roll-test repeatability |
 
 **Declustering, variogram and SGS**
