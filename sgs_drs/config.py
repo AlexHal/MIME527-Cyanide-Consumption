@@ -74,18 +74,18 @@ class SyntheticGeologyConfig:
     vein_taper_fraction: float = 0.05            # width thins to zero over this last share of the outline
     # Paleo water table (Ref04 Fig. 15 dashed line): mean depth, undulation and fault throws.
     # A negative throw lifts the boundary east of the fault (as at about 780 m in Fig. 15).
-    water_table_depth: float = 240.0             # m below the top of the model (mid-block, as in Fig. 15)
+    water_table_depth: float = 240.0             # m below the top; no published depth, read off Ref04 Fig. 15/17 (mid-profile)
     water_table_wave_amplitude: float = 15.0     # m
     water_table_wave_length: float = 450.0       # m
     faults: Tuple[Tuple[float, float], ...] = ((180.0, -15.0), (450.0, 20.0), (760.0, -60.0), (1080.0, 35.0))
-    # Two zones as in Ref04 Fig. 15: oxide above the boundary, sulphide below. The supergene
-    # band of the three-zone option is switched off (thickness 0).
-    supergene_thickness: float = 0.0             # m, band below the water table
+    # Three zones as in Ref04 Fig. 3: oxide above the water table, a supergene Cu-sulphide band
+    # just below it, and the primary sulphide zone deeper.
+    supergene_thickness: float = 50.0            # m, band below the water table
     boundary_width: float = 4.0                  # m, sharpness of zone boundaries
-    # Share of high-NaCN (sulphide) ground in each zone: oxide above, sulphide below
-    p_high_oxide_zone: float = 0.0
-    p_high_supergene: float = 1.0
-    p_high_primary: float = 1.0
+    # Share of high-NaCN (Ore 1) ground in each zone
+    p_high_oxide_zone: float = 0.25              # sulphide relics; gives the ~30% sulphide Stage 1 feed of Ref04 Fig. 19a
+    p_high_supergene: float = 0.85               # chalcocite, covellite: strongly cyanicidal
+    p_high_primary: float = 0.48                 # chalcopyrite (not cyanicidal) mixed with bornite, rhodochrosite
     # Latent field that places the high-NaCN patches inside each zone
     facies_correlation_range: float = 70.0       # m (exponential covariance, practical range)
     facies_anisotropy_angle: float = 35.0        # deg, major axis dips 35 deg (Ref04 Table 3)
@@ -135,7 +135,7 @@ class HardDataConfig:
 
     n_samples: int = 338                       # Ref04: 338 (xlsx range 150-350)
     min_spacing: float = 3.0                   # m (Ref04)
-    preferential_sulphide_weight: float = 1.8  # sulphide faces 1.8x likelier to be sampled (gives Ref04's 58% sulphide samples)
+    preferential_sulphide_weight: float = 12.0 # faces in all-sulphide zones are 12x likelier to be sampled
     max_samples_per_face: int = 4              # 1-4 samples per sampled face
     face_spread: float = 10.0                  # m along strike around the face
     measurement_noise_sd: float = 0.10         # kg/t, roll-test repeatability
