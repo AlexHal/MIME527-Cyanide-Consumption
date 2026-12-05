@@ -75,8 +75,9 @@ class SyntheticGeologyConfig:
     # Paleo water table (Ref04 Fig. 15 dashed line): mean depth, undulation and fault throws.
     # A negative throw lifts the boundary east of the fault (as at about 780 m in Fig. 15).
     water_table_depth: float = 240.0             # m below the top; no published depth, read off Ref04 Fig. 15/17 (mid-profile)
-    water_table_wave_amplitude: float = 15.0     # m
-    water_table_wave_length: float = 450.0       # m
+    water_table_wave_amplitude: float = 12.0     # m, RMS of the irregular undulation
+    water_table_wave_length: float = 1200.0      # m, longest wavelength (shortest about 60 m)
+    fault_drag_width: float = 8.0                # m, each throw is taken up over a short drag zone
     faults: Tuple[Tuple[float, float], ...] = ((180.0, -15.0), (450.0, 20.0), (760.0, -60.0), (1080.0, 35.0))
     # Three zones as in Ref04 Fig. 3: oxide above the water table, a supergene Cu-sulphide band
     # just below it, and the primary sulphide zone deeper.

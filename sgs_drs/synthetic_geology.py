@@ -82,11 +82,25 @@ def vein_outline(grid: Grid, cfg: SyntheticGeologyConfig, rng: np.random.Generat
 
 
 def water_table_depth(x: np.ndarray, cfg: SyntheticGeologyConfig) -> np.ndarray:
-    """Depth of the paleo water table at strike position x: wave plus cumulative fault throw."""
+    """Depth of the paleo water table at strike position x: irregular undulation plus faults.
+
+    The undulation is a seeded sum of sine waves with wavelengths from
+    ``water_table_wave_length`` down to about 1/20 of it, amplitudes falling as 1/k^1.2
+    (a rough, natural-looking curve rather than one regular wave), scaled to an RMS of
+    ``water_table_wave_amplitude``. Each fault adds its throw over a short drag zone of
+    ``fault_drag_width`` instead of a perfectly vertical step.
+    """
     x = np.asarray(x, float)
-    depth = cfg.water_table_depth + cfg.water_table_wave_amplitude * np.sin(2 * np.pi * x / cfg.water_table_wave_length)
+    rng = make_rng(cfg.seed, 4)
+    k = np.arange(1, 21)
+    amp = k ** -1.2
+    amp *= cfg.water_table_wave_amplitude / np.sqrt(np.sum(amp ** 2) / 2)   # RMS = wave amplitude
+    phase = rng.uniform(0, 2 * np.pi, k.size)
+    wave = np.sum(amp[:, None] * np.sin(2 * np.pi * k[:, None] * x.ravel()[None, :] / cfg.water_table_wave_length
+                                        + phase[:, None]), axis=0).reshape(x.shape)
+    depth = cfg.water_table_depth + wave
     for fx, throw in cfg.faults:
-        depth = depth + np.where(x >= fx, throw, 0.0)
+        depth = depth + throw * 0.5 * (1 + np.tanh((x - fx) / cfg.fault_drag_width))
     return depth
 
 
