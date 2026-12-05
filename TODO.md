@@ -22,11 +22,15 @@ Checked against Ref04 (Órdenes et al. 2026), `MIME527_SGS-DRS_parameters.xlsx` 
 ## 4. Rerun with the final model
 
 - [x] **SGS cache bug.** The cache key held only config values, so the hard-data clipping (a code change) reused the old realizations (hard data error 0.31 kg/t). The key now also hashes the code that produces the realizations, and the full run stops if the hard data are not honoured.
-- [x] Run the tests.
-- [ ] `python -m sgs_drs full` (new hard data, so the SGS runs again, about 17 min; exports to `results/`).
-- [ ] Check that a realization recomputed from scratch equals the cached one (reproducibility on the final data).
-- [ ] `python -m sgs_drs benchmark` (the saved benchmark is from 3 Dec; its largest size now follows the config: 2,400 panel nodes + 64 data + 160 border nodes = 2,624 points). Run on an idle machine.
-- [ ] `python -m sgs_drs optimize` (the optimisation results in `results/` are from the old geometry).
+- [x] **Sample variograms unlike Ref04 Fig. 16.** The synthetic NaCN used 50-70 m exponential fields, so it reached the sill at 40-60 m in every direction. The truth now follows the Table 3 model (35°, 150/90 m), ranked per ore type and zone so Table 2 holds in every zone. `04_variograms.png` is drawn like Fig. 16c/d with the Ref04 points. Tests check Table 2, the zone order and the Table 3 variogram. Checked on the demo.
+- [x] **Mine plan too small for 1,500 days.** 2.71 Mt of ore, so Stage 2 ran out of ore around day 1,340 and policies were compared over different time windows. Alex chose: keep every xlsx value and change only the assumed gold model (Au log-mean 1.5, log-SD 0.5): 3.46 Mt at 5.0 g/t. A test checks the plan lasts 1,500 days, and the full run warns if a stage runs out of ore. Checked on the demo (no stage runs out).
+- [x] Run the tests (43 pass) and the demo.
+- [x] `python -m sgs_drs full`: 391 s, exported to `results/`. No stage runs out of ore (0 of 4,200 stage runs). Hard data error 2.4e-7 kg/t, χ² p = 0.996.
+- [x] Realizations 0 and 99 recomputed from scratch equal the cached ones exactly (single-threaded BLAS, as in the workers).
+- [x] `python -m sgs_drs benchmark` (largest size now follows the config: 2,400 + 64 + 160 = 2,624 points): 1.1 s vs. about 414 s, 362× faster.
+- [x] `python -m sgs_drs optimize`: Stage 1 best Y/X 100%, Stage 2 best Y/X 75% (both about 25% of campaigns with a stockout; the penalty is soft).
+- [x] **Fig. 10 showed savings that are only lower throughput.** NaCN per tonne is flat, so NaCN per year falls only because less ore is milled. `10_costs.png` now shows costs per tonne milled.
+- [x] **Ref04's 14% NaCN saving (xlsx reference 13–16%).** Ours is 11% per year at Stage 2, X = 8 kt, almost all from 10% lower throughput; NaCN per tonne falls 1.4%. In Ref04 it is 2.35 → 2.09 kg/t (−11%). Checked: the Table 4/5 doses follow NaCN ≈ 1.6 + 1.6 × sulphide share, and no mix of the Table 5 modes gives under 2.24 kg/t at Ref04's 2,446–2,491 t/d (2.13 at the very lowest if averaged by day). Ref04's other values (Y/X = 0 and 100%, and all of Stage 1) are within 0.02 kg/t of the reachable range. Keep the model; explain this in `RESULTS.md`.
 
 ## 5. Update the documents with the final numbers
 

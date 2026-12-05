@@ -355,18 +355,37 @@ def plot_tradeoff(df: pd.DataFrame, x_level: int, path: Path) -> Path:
 
 
 def plot_costs(df: pd.DataFrame, x_level: int, path: Path) -> Path:
-    d = df[df.x_level == x_level]
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=False)
-    items = (("nacn_cost_musd_per_yr", "NaCN cost"), ("recovery_loss_musd_per_yr", "Metal lost to lower recovery"),
-             ("lost_throughput_musd_per_yr", "Revenue deferred by lower throughput"))
-    for ax, (stage, ds) in zip(axes, d.groupby("stage")):
-        g = ds.groupby("y_over_x")[[c for c, _ in items]].mean()
-        for i, (c, lab) in enumerate(items):
-            ax.plot(g.index * 100, g[c], color=SERIES[i], marker="o", ms=4, label=lab)
-        ax.set_title(f"({'ab'[stage - 1]}) Stage {stage}, X = {ds.x.iloc[0] / 1000:.0f} kt", loc="left")
-        ax.set_xlabel("Trigger Y/X (%)")
-        ax.set_ylabel("USD M per year (mean)")
-    axes[0].legend(loc="upper left")
+    """The two costs the trigger changes, per tonne milled and per stage: NaCN bought, and
+    metal lost because all-sulphide contingency feed recovers less (Ref04 Table 1).
+
+    Per tonne, not per year: a policy that mills less also buys less NaCN per year, which
+    would look like a saving. Lower throughput itself is not shown in dollars: the ore is
+    milled later, not lost (throughput is in figures 08 and 09)."""
+    d = df[df.x_level == x_level].copy()
+    tonnes_per_yr = d.throughput_tpd * 365.0
+    d["nacn_usd_per_t"] = d.nacn_cost_musd_per_yr * 1e6 / tonnes_per_yr
+    d["recovery_loss_usd_per_t"] = d.recovery_loss_musd_per_yr * 1e6 / tonnes_per_yr
+    items = (("nacn_usd_per_t", "NaCN cost"),
+             ("recovery_loss_usd_per_t", "Metal lost to lower recovery\n(all-sulphide contingency feed)"))
+    fig, axes = plt.subplots(2, 2, figsize=(10, 6), sharex=True)
+    for col, (stage, ds) in enumerate(d.groupby("stage")):
+        g = ds.groupby("y_over_x")
+        for row, (c, lab) in enumerate(items):
+            ax = axes[row, col]
+            x = g[c].mean().index * 100
+            ax.fill_between(x, g[c].quantile(0.1), g[c].quantile(0.9), color=SERIES[row], alpha=0.18, lw=0,
+                            label="P10–P90 over realizations")
+            ax.plot(x, g[c].mean(), color=SERIES[row], marker="o", ms=4, label="mean")
+            ax.set_ylim(bottom=0)
+            ax.set_title(f"({'abcd'[2 * row + col]}) Stage {stage}, X = {ds.x.iloc[0] / 1000:.0f} kt: "
+                         f"{lab.splitlines()[0]}", loc="left", fontsize=10)
+            if col == 0:
+                ax.set_ylabel(f"{lab}\nUSD per tonne milled")
+            if row == 1:
+                ax.set_xlabel("Trigger Y/X (%)")
+            ax.legend(loc="lower left", fontsize=7)
+    fig.suptitle("Costs per tonne milled. Per year they would also fall just because less ore is milled; lower "
+                 "throughput defers revenue but loses no ore (see figures 08 and 09).", x=0.01, ha="left", fontsize=9)
     return _save(fig, path)
 
 
