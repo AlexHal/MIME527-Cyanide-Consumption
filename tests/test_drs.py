@@ -124,3 +124,20 @@ def test_level_order_blocks_top_down_levels_bottom_up():
     order = level_order(7, 3)
     assert order == [2, 1, 0, 5, 4, 3, 6]          # blocks top-down, levels bottom-up inside
     assert sorted(level_order(30, 3)) == list(range(30))
+
+
+def test_mine_plan_holds_the_full_horizon():
+    """The ore in the mine plan lasts the 1,500 days even at 97% of the productive regular
+    rates (A, then C), so no policy runs out of ore before the end of Stage 2."""
+    from sgs_drs.config import ProjectConfig
+    from sgs_drs.grid import Grid
+    from sgs_drs.mine_plan import build_mining_sequence
+    from sgs_drs.synthetic_geology import build_true_orebody
+    c = ProjectConfig()
+    grid = Grid(c.grid)
+    seq = build_mining_sequence(grid, build_true_orebody(grid, c.geology, c.variogram), c.mine)
+    ore = seq.tonnes[seq.is_ore].sum()
+    d = c.drs
+    need = 0.97 * (d.stage1.productive.throughput * d.stage2_start_day
+                   + d.stage2.productive.throughput * (d.horizon_days - d.stage2_start_day))
+    assert ore > need, (ore, need)

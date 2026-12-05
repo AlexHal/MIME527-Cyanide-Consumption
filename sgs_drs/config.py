@@ -101,8 +101,10 @@ class SyntheticGeologyConfig:
     sulphide_nacn_max: float = 5.61
     # Au / Ag grades (deterministic for all realizations, Ref04). Narrow-vein gold sits in
     # plunging ore shoots separated by low-grade vein, with a large short-scale component.
-    au_log_mean: float = 1.35                    # ln(g/t); median Au about 3.9 g/t
-    au_log_sd: float = 1.0                       # gives a coefficient of variation near 1.3
+    # Chosen so the Fig. 15 block holds Ref04's 50-month feeding plan: about 3.3 Mt of ore at
+    # the Ref04 throughputs (Tables 6-7). Ref04 gives no grades or tonnage for the block.
+    au_log_mean: float = 1.5                     # ln(g/t); median Au about 4.5 g/t
+    au_log_sd: float = 0.5                       # coefficient of variation near 0.55 (4 m blocks)
     shoot_range_major: float = 160.0             # m, along the shoot plunge
     shoot_range_minor: float = 35.0              # m, across the shoot
     shoot_plunge_deg: float = 60.0               # deg below horizontal, in the vein plane

@@ -73,6 +73,11 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
 
     df = run_experiment(cfg, n)
     df.to_csv(out / "kpi_runs.csv", index=False)
+    stage_days = {1: cfg.drs.stage2_start_day, 2: cfg.drs.horizon_days - cfg.drs.stage2_start_day}
+    short = int((df.days < df.stage.map(stage_days) - 1e-6).sum())
+    if short:
+        print(f"WARNING: the mine plan ran out of ore before the end of the stage in {short} of "
+              f"{len(df)} stage runs; those stages are shorter, so their KPIs are not comparable.")
     summ = report.policy_summary(df)
     summ.to_csv(out / "policy_summary.csv", index=False)
     report.write_markdown(summ, out / "policy_summary.md")
