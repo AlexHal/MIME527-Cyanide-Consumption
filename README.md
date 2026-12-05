@@ -75,9 +75,9 @@ Bench-and-fill (Ref04 Fig. 14). The sequence is fixed in advance and the same fo
 
 1. The vein is divided into mining blocks of three 16 m levels (48 m). Blocks are taken from the top down over the life of the mine, so production moves from the oxide zone into the deeper sulphides, as at El Peñón (Ref04 p. 4: losses grew "as deeper veins were brought into production"). Inside a block the levels are mined from the bottom up, because in bench-and-fill the fill of one lift is the floor of the next (Ref04 Fig. 14 and Fig. 18b).
 2. On each level, a 4 × 4 m tunnel (drift) is driven from the ramp at mid-strike out to both tips of the vein.
-3. The 16 m of vein above the drift is then blasted in 20 m slices (stopes), retreating from the tips back to the ramp.
+3. The 16 m of vein above the drift is then blasted in 16 m slices (stopes; Ref04 Fig. 14 shows 15 m), retreating from the tips back to the ramp.
 
-Gold grades are fixed, the same in every realization. A block is mined only if its gold-equivalent grade, after dilution, is at least 2.8 g/t AuEq. Thin vein is mined at least 1.2 m wide, and drifts are always 4 m wide, so both mix in barren wall rock. About 44% of the vein stays in the ground as sub-grade.
+Gold grades are fixed, the same in every realization. A block is mined only if its gold-equivalent grade, after dilution, is at least 2.8 g/t AuEq. Thin vein is mined at least 1.2 m wide, and drifts are always 4 m wide, so both mix in barren wall rock. About 27% of the stope blocks stay in the ground as sub-grade.
 
 The mined ore is grouped into **parcels** of about 2,000 t. For each parcel the SGS realization says how much is Ore 1 and how much is Ore 2. The parcels go to the DRS one at a time, in mining order.
 
@@ -332,7 +332,7 @@ synthetic vein ─► 338 fictitious samples ─► cell declustering ─► nor
 **Geostatistics**
 
 - **Fictitious data.** The hard data are sampled from a synthetic vein built to resemble El Peñón, as the brief allows. Gold sits in ore shoots plunging 60° (vein mean 6.4 g/t, CV 1.3; mined ore 7.8 g/t after the cutoff). The vein width pinches and swells around 2.8 m and thins toward the edges. Random fields use an exponential covariance (spectral method). As in Ref04 (338 samples, Fig. 15), all 338 samples are workface samples: short drill cores or channel samples taken at drift and bench faces and classified in situ. They lie in rows at the drift of each level, on both sides of the oxide/sulphide boundary, in clusters of 1–4 per sampled face. Faces in sulphide-rich zones are sampled more often; the declustered mean (2.30 kg/t) matches the true mean of the synthetic vein (2.30 kg/t), against a raw mean of 2.39 kg/t.
-- **Simple Kriging with context-supported means.** Each zone (oxide, supergene, primary) gets its own declustered normal-score mean, with the boundaries taken from the interpreted paleo water table. SK works on residuals from that mean, with the variogram sill rescaled to the residual variance. With one global mean the supergene band faded away from the samples; with zone means it shows as a faulted band in every realization. Ref04 used Ordinary Kriging; the brief requires SK. Set `SGSConfig.zone_means = False` for one global mean.
+- **Simple Kriging with context-supported means.** Each zone (oxide, supergene, primary) gets its own declustered normal-score mean. The zone boundaries come from the paleo water table, which in practice is interpreted from the in-situ classification of the samples (Ref04 Fig. 15). The model uses the synthetic water table itself, so it assumes this interpretation is correct. SK works on residuals from that mean, with the variogram sill rescaled to the residual variance. With one global mean the supergene band faded away from the samples; with zone means it shows as a faulted band in every realization. Ref04 used Ordinary Kriging; the brief requires SK. Set `SGSConfig.zone_means = False` for one global mean.
 - **Variogram.** Exactly Ref04 Table 3: nugget 0.15; spherical 0.31 with ranges 25/60 m; spherical 0.54 with ranges 150/90 m. Its two directions (azimuth 0°/dip 35° and azimuth 0°/dip 125°) lie in one north–south vertical plane, which for a north-striking vein is the long section. The model therefore uses a major axis 35° below strike and a minor axis at 125°. The anisotropy is mild, so the texture inside each zone is roundish.
 - **Expanding Cholesky.** Each panel keeps one Cholesky factor L. When a node is simulated it joins the conditioning data by appending one row to L, namely the vector y = L⁻¹k already computed for kriging. The SK mean is yᵀv and the variance C(0) − yᵀy. A panel costs O(P³/6) with P ≈ 2,600, instead of refactorising at every node.
 - **Neighbourhood.** Hard data within 150 m of the panel (at most 64), plus already-simulated nodes in a 12 m border strip of neighbouring panels, so panels join without seams.
@@ -344,7 +344,7 @@ synthetic vein ─► 338 fictitious samples ─► cell declustering ─► nor
 - **Dilution** is assumed to take the NaCN class of the vein it surrounds.
 - **Mode averages.** NaCN per mode comes from Ref04 Tables 4–5 (monthly averages). Ref04 notes that ignoring hourly variability may understate NaCN by 5–10%.
 - **Surge cap.** A mine surge is capped at 2× the mill rate and the pad at 2X; Ref04 lets the mine surge "to whatever level ensures regular downstream processing".
-- **Economic values** are assumptions, set in `EconomicsConfig`: Au USD 2,500/oz, Ag USD 30/oz; recoveries from Ref04 Table 1.
+- **Economic values** are assumptions, set in `EconomicsConfig`: Au USD 2,500/oz, Ag USD 30/oz (conservative, below 2025–26 market prices); recoveries are the means of Ref04 Table 1.
 
 **Other modelling choices**
 
@@ -425,7 +425,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Cutoff | 2.8 g/t AuEq, AuEq = Au + Ag/60 | Ref04, xlsx | |
 | Minimum mining width | 1.2 m | NI 43-101 minimum shape width, xlsx | Thinner vein is mined at 1.2 m, diluting the grade |
 | Ore 1 / Ore 2 threshold | 2.4 kg/t | xlsx (derived: midpoint of the Ref04 means) | |
-| Stope slice length | 20 m (5 nodes) | Assumption | Typical bench-and-fill stope panel |
+| Stope slice length | 16 m (4 nodes) | Ref04 Fig. 14 | Fig. 14 shows 15 m bench stopes; 16 m is the nearest multiple of the 4 m grid |
 | Ramp access | Mid-strike (x = 1,000 m) | Assumption | Each level's drift is developed from the access outward; stopes then retreat from both ends back toward the access |
 | Parcel size | About 2,000 t | Assumption | About one day of mill feed, fine enough to follow the geology |
 
@@ -447,8 +447,8 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Parameter | Value | Source | Reason |
 |---|---|---|---|
 | NaCN price | USD 2,500/t | Ref04, xlsx (1,800–3,000) | |
-| Au, Ag price | USD 2,500/oz, USD 30/oz | Assumption | Round values near recent prices; they only scale the $ KPIs |
-| Recoveries: regular / sulphide-only / oxide-only | Au 93 / 92 / 93%, Ag 86 / 80 / 86% | Ref04 Table 1 | |
+| Au, Ag price | USD 2,500/oz, USD 30/oz | Assumption | Conservative round values, below 2025–26 market prices; they only scale the $ KPIs |
+| Recoveries: regular / sulphide-only / oxide-only | Au 93.5 / 92.7 / 93.5%, Ag 85.7 / 84.0 / 85.7% | Ref04 Table 1 | Means of the oxide-only days (1–6) and the all-sulphide days (7–10). A regular blend is assumed to recover like the oxide feed the plant was designed for. Ag fell to 77% by day 10, so a long sulphide contingency may lose more than this mean |
 
 **3D views** (`Geometry3DConfig`): vein dip 70° and undulations are assumptions used only to draw `17_samples_3d.png`, `18_cross_section.png` and `19_sgs_views.png`. They do not affect the simulation.
 

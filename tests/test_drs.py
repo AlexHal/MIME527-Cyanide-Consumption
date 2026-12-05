@@ -1,7 +1,5 @@
 """Tests for the DRS: mass balance, time accounting and the (X, Y) policy rule."""
 
-import copy
-
 import numpy as np
 import pytest
 

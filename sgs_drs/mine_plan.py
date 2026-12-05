@@ -9,7 +9,7 @@ Mining sequence (Ref04 Fig. 14 and 18b), the same for every realization:
     counting upward).
   * On each level, the 4 x 4 m haulage drift (the bottom row of the level) is developed first,
     from the ramp access at mid-strike outward to both ends.
-  * The stopes (the 3 rows above the drift) are then blasted in 20 m slices that retreat
+  * The stopes (the 3 rows above the drift) are then blasted in 16 m slices that retreat
     from the two ends of the level back toward the access. Within a slice the benches are
     taken from the bottom up.
 
@@ -110,7 +110,7 @@ def build_mining_sequence(grid: Grid, truth: TrueOrebody, cfg: MineConfig) -> Mi
         # Drift: two headings from the access outward
         order.extend((k_drift * c.nx + drift_i).tolist())
         drift_flag.extend([True] * len(drift_i))
-        # Stopes: 20 m slices retreating from both ends toward the access, benches bottom-up
+        # Stopes: slices retreating from both ends toward the access, benches bottom-up
         for s in slice_order:
             i_lo = s * cfg.stope_length_nodes
             i_hi = min(i_lo + cfg.stope_length_nodes, c.nx)

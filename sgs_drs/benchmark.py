@@ -17,7 +17,6 @@ extrapolated to the panel size of the SGS (about 2,600 points) with a fitted pow
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd

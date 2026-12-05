@@ -76,11 +76,6 @@ def _nanmean0(a: np.ndarray) -> np.ndarray:
         return np.nanmean(a, axis=0)
 
 
-def _in_vein(setup, values: np.ndarray) -> np.ndarray:
-    """Blank (NaN) every node outside the vein outline, so maps show the vein's shape."""
-    return np.where(setup.truth.vein, values, np.nan)
-
-
 def _vein_outline(ax, setup, color=INK, lw=1.3) -> None:
     """Draw the vein outline (dotted) on a long-section map."""
     grid = setup.grid
@@ -789,8 +784,6 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
     node_tonnes[seq.nodes] = seq.tonnes
     ore1 = nacn >= cfg.mine.ore_type_threshold
     extent = (0, c.length, c.depth, 0)
-    xs = (np.arange(c.nx) + 0.5) * c.node_spacing
-    zs = (np.arange(c.nz) + 0.5) * c.node_spacing
     grey = ListedColormap(["#d4d4d4"])
     white = ListedColormap(["#ffffff"])
     time_cmap = plt.get_cmap("viridis").copy()
@@ -872,7 +865,8 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
     ax.set_title(f"(f) Order of excavation inside level {lv} ({lv * c.level_spacing:.0f}-"
                  f"{(lv + 1) * c.level_spacing:.0f} m deep), zoomed on the ramp. Step 1 (white arrows): the drift, "
                  "the bottom row, is driven from the ramp\nout to both ends. Step 2 (black arrows): the stopes above "
-                 "are blasted in 20 m slices retreating back to the ramp. Dark = first, yellow = last; "
+                 f"are blasted in {cfg.mine.stope_length_nodes * c.node_spacing:.0f} m slices retreating back to the ramp. "
+                 "Dark = first, yellow = last; "
                  "grey = left in place.", loc="left", fontsize=9)
     ax.set_xlabel("Along strike (m)")
     ax.set_ylabel("Depth (m)")

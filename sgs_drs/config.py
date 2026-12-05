@@ -20,7 +20,7 @@ from typing import Tuple
 class GridConfig:
     """2D long section of the vein: x = along strike, z = depth below the top level.
 
-    The vein is narrow (about 2 m), so it is represented by its plane. Nodes are 4 m apart,
+    The vein is narrow (about 3 m), so it is represented by its plane. Nodes are 4 m apart,
     which matches the 4 m x 4 m drift cross-section and the paper's 4 m re-block (Ref04).
     """
 
@@ -230,7 +230,8 @@ class MineConfig:
                                        # vein is mined at this width, diluting the grade
     ag_to_aueq_divisor: float = 60.0
     ore_type_threshold: float = 2.4    # kg/t NaCN: >= threshold is Ore 1 (sulphide) (xlsx)
-    stope_length_nodes: int = 5        # 20 m stope slices along strike
+    stope_length_nodes: int = 4        # 16 m stope slices along strike (Ref04 Fig. 14: 15 m stopes;
+                                       # 16 m is the nearest multiple of the 4 m grid)
     access_x: float = 600.0            # m, ramp access at mid-strike (vein centre)
     levels_per_block: int = 3          # 48 m mining blocks: taken top-down, levels bottom-up inside
     parcel_target_tonnes: float = 2000.0
@@ -246,7 +247,8 @@ class OperatingConfiguration:
 
     Regular mode: mill at ``throughput`` with ``sulphide_fraction`` of Ore 1 in the feed.
     Contingency mode: the likely stockout has happened, so the feed is a single ore type
-    at ``contingency_throughput``. Mine surging uses the regular columns.
+    at ``contingency_throughput``: all sulphide in the productive configurations (A, C),
+    all oxide in the recuperative ones (B, D). Mine surging uses the regular columns.
     """
 
     name: str
@@ -254,9 +256,7 @@ class OperatingConfiguration:
     sulphide_fraction: float          # share of Ore 1 (sulphide) in the regular feed
     nacn: float                       # kg/t, regular and mine surging
     contingency_throughput: float     # t/d
-    contingency_sulphide_fraction: float  # 1.0 = all sulphide, 0.0 = all oxide
     contingency_nacn: float           # kg/t
-    is_recuperative: bool
 
 
 @dataclass
@@ -269,8 +269,8 @@ class StageConfig:
 
 def default_stage1() -> StageConfig:
     return StageConfig(
-        productive=OperatingConfiguration("A", 2000, 0.20, 1.9, 1300, 1.0, 3.2, False),
-        recuperative=OperatingConfiguration("B", 1700, 0.45, 2.3, 850, 0.0, 1.6, True),
+        productive=OperatingConfiguration("A", 2000, 0.20, 1.9, 1300, 3.2),
+        recuperative=OperatingConfiguration("B", 1700, 0.45, 2.3, 850, 1.6),
         target_stock=5000.0,
         critical_ore2=0.75 * 5000.0,
     )
@@ -278,8 +278,8 @@ def default_stage1() -> StageConfig:
 
 def default_stage2() -> StageConfig:
     return StageConfig(
-        productive=OperatingConfiguration("C", 2750, 0.40, 2.3, 1790, 1.0, 3.2, False),
-        recuperative=OperatingConfiguration("D", 2340, 0.55, 2.5, 1170, 0.0, 1.6, True),
+        productive=OperatingConfiguration("C", 2750, 0.40, 2.3, 1790, 3.2),
+        recuperative=OperatingConfiguration("D", 2340, 0.55, 2.5, 1170, 1.6),
         target_stock=8000.0,
         critical_ore2=0.75 * 8000.0,
     )
@@ -320,17 +320,18 @@ class DRSConfig:
 @dataclass
 class EconomicsConfig:
     nacn_price: float = 2500.0          # USD/t NaCN (Ref04 baseline; xlsx range 1800-3000)
-    au_price: float = 2500.0            # USD/oz (assumption)
-    ag_price: float = 30.0              # USD/oz (assumption)
+    au_price: float = 2500.0            # USD/oz (assumption, conservative: below 2025-26 market prices)
+    ag_price: float = 30.0              # USD/oz (assumption, conservative)
     grams_per_oz: float = 31.1035
-    # Recoveries from Ref04 Table 1 (oxide days ~ 93% Au / 86% Ag;
-    # pure sulphide days ~ 92% Au / 80% Ag)
-    au_recovery_regular: float = 0.93
-    ag_recovery_regular: float = 0.86
-    au_recovery_sulphide_contingency: float = 0.92
-    ag_recovery_sulphide_contingency: float = 0.80
-    au_recovery_oxide_contingency: float = 0.93
-    ag_recovery_oxide_contingency: float = 0.86
+    # Recoveries: means of Ref04 Table 1. Oxide-only feed (days 1-6): Au 93.5%, Ag 85.7%.
+    # All-sulphide feed (days 7-10): Au 92.7%, Ag 84.0%. A regular blend is assumed to
+    # recover like the oxide feed the plant was designed for.
+    au_recovery_regular: float = 0.935
+    ag_recovery_regular: float = 0.857
+    au_recovery_sulphide_contingency: float = 0.927
+    ag_recovery_sulphide_contingency: float = 0.840
+    au_recovery_oxide_contingency: float = 0.935
+    ag_recovery_oxide_contingency: float = 0.857
 
 
 # --------------------------------------------------------------------------------------

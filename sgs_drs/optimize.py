@@ -35,11 +35,6 @@ def normal_cdf(z: float) -> float:
     return 0.5 * (1.0 + erf(z / sqrt(2.0)))
 
 
-def rbf_kernel(x1: float, x2: float, length_scale: float) -> float:
-    delta = x1 - x2
-    return exp(-0.5 * (delta * delta) / (length_scale * length_scale))
-
-
 def expected_improvement(mean: float, std: float, best_y: float, xi: float = 0.01) -> float:
     if std <= 1e-12:
         return max(best_y - mean - xi, 0.0)
