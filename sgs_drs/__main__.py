@@ -22,8 +22,7 @@ Two models (config.MODELS), picked with --model on every command except benchmar
 Outputs go to output/<command>-<model>-<dose>/ (e.g. output/full-contact-block/): figures
 (PNG), tables (CSV and markdown) and validation.json; the benchmark, which does not depend on
 the model or the dose, goes to output/benchmark/. SGS realizations are cached per model in
-output/sgs_realizations/<model>/ and reused by later runs. Only the main run (contact, block)
-updates the tracked results/ folder.
+output/sgs_realizations/<model>/ and reused by later runs.
 """
 
 from __future__ import annotations
@@ -39,20 +38,6 @@ from . import plots, report
 from .config import DEFAULT_MODEL, MODELS, ProjectConfig, model_config
 from .pipeline import (build_setup, parcels_for, plan_mine, policy_grid, realizations_path, run_experiment,
                        run_policy, run_sgs)
-
-
-def export_results(out: Path, dest: Path) -> None:
-    """Copy the figures and summary tables of a run into ``dest`` (tracked in git for the report)."""
-    import shutil
-
-    (dest / "figures").mkdir(parents=True, exist_ok=True)
-    for f in sorted((out / "figures").glob("*.png")):
-        shutil.copy2(f, dest / "figures" / f.name)
-    for name in ("policy_summary.csv", "policy_summary.md", "nacn_savings.csv", "nacn_savings.md",
-                 "nacn_dose_line.csv", "nacn_dose_line.md", "validation.json", "hard_data.csv", "kpi_runs.csv"):
-        if (out / name).exists():
-            shutil.copy2(out / name, dest / name)
-    print(f"Exported figures and tables to {dest.resolve()}")
 
 
 def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
@@ -145,7 +130,7 @@ def run_single(cfg: ProjectConfig, realization: int, yx: float, out: Path) -> No
     print(f"\nTrace plot: {path.resolve()}")
 
 
-def run_optimize(cfg: ProjectConfig, n_real: int, out: Path, export: bool = False) -> None:
+def run_optimize(cfg: ProjectConfig, n_real: int, out: Path) -> None:
     """Bayesian optimisation of Y/X for each stage at the base stockpile targets."""
     from .optimize import OptimizerSettings, optimize_trigger, save_results
 
@@ -165,11 +150,6 @@ def run_optimize(cfg: ProjectConfig, n_real: int, out: Path, export: bool = Fals
         b = r["best"]
         print(f"Stage {r['stage']}: best Y/X = {b['y_over_x']:.1%}, throughput {b['throughput_tpd']:.0f} t/d, "
               f"P(campaign stockout) {b['p_campaign_ore2_stockout']:.1%}, stockout days {b['ore2_stockout_days']:.1f}")
-    if export and n_real >= 20:
-        import shutil
-        Path("results/figures").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(out / "figures" / "21_optimization.png", Path("results/figures/21_optimization.png"))
-        shutil.copy2(out / "optimization_samples.csv", Path("results/optimization_samples.csv"))
 
 
 def run_benchmark_cmd(cfg: ProjectConfig, out: Path) -> None:
@@ -181,9 +161,6 @@ def run_benchmark_cmd(cfg: ProjectConfig, out: Path) -> None:
     df = run_benchmark(cfg)
     df.to_csv(out / "cholesky_benchmark.csv", index=False)
     plots.plot_cholesky_benchmark(df, out / "figures" / "22_cholesky_benchmark.png")
-    Path("results/figures").mkdir(parents=True, exist_ok=True)
-    df.to_csv(Path("results/cholesky_benchmark.csv"), index=False)
-    plots.plot_cholesky_benchmark(df, Path("results/figures/22_cholesky_benchmark.png"))
     print(df.round(4).to_string(index=False))
 
 
@@ -228,11 +205,10 @@ def main() -> None:
     default_dose = cfg.drs.nacn_dose
     cfg.drs.nacn_dose = getattr(args, "nacn", None) or default_dose
     out = Path(cfg.output_dir) / run_folder(args.cmd, cfg)
-    main_run = cfg.model == DEFAULT_MODEL and cfg.drs.nacn_dose == default_dose   # feeds results/
     if args.cmd == "demo":
         run_all(cfg, 3, out)
     elif args.cmd == "optimize":
-        run_optimize(cfg, args.realizations, out, export=main_run)
+        run_optimize(cfg, args.realizations, out)
     elif args.cmd == "benchmark":
         run_benchmark_cmd(cfg, out)
     elif args.cmd == "plan-compare":
@@ -247,10 +223,7 @@ def main() -> None:
             from .paper_compare import run_paper_compare
             run_paper_compare(cfg, args.realizations, out)
     elif args.cmd == "full":
-        n = args.realizations or cfg.sgs.n_realizations
-        run_all(cfg, n, out)
-        if n == cfg.sgs.n_realizations and main_run:
-            export_results(out, Path("results"))
+        run_all(cfg, args.realizations or cfg.sgs.n_realizations, out)
     else:
         out.mkdir(parents=True, exist_ok=True)
         run_single(cfg, args.realization, args.yx, out)

@@ -1,6 +1,6 @@
 # Results: SGS-DRS cyanide consumption study
 
-Final run: 100 SGS realizations × 21 operating policies × 2 stages (4,200 DRS runs), produced with `python -m sgs_drs full` on the `block-nacn` branch (916 s on 13 cores with a new SGS, of which 119 s for the DRS sweep). All numbers below come from [`results/`](results/): `policy_summary.csv`, `nacn_savings.csv`, `kpi_runs.csv`, `validation.json` and `optimization_samples.csv`. Figures are in [`results/figures/`](results/figures/). Why the results differ from Ref04 is discussed in [`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md).
+Final run: 100 SGS realizations × 21 operating policies × 2 stages (4,200 DRS runs), produced with `python -m sgs_drs full` on the `block-nacn` branch (916 s on 13 cores with a new SGS, of which 119 s for the DRS sweep). All numbers below come from that run's `policy_summary.csv`, `nacn_savings.csv`, `kpi_runs.csv`, `validation.json` and `optimization_samples.csv`, and the figures from its `figures/` folder. They were kept in `results/` at commit `b5bd0c5` (e.g. `git show b5bd0c5:results/policy_summary.csv`); that folder has since been removed. The model of that run is close to, but not the same as, model B (`contact`) of the current code, which also uses the Table 2 sample split and no surge or pad cap, so a new run gives different numbers (`output/full-contact-block/`). Why the results differ from Ref04 is discussed in [`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md).
 
 **Model (this branch's defaults).**
 - **Ore type by location.** Ore 1 (sulphide) is the ground below the oxide/sulphide contact (the supergene band and the primary zone), and Ore 2 (oxide) is the ground above it. The contact is the Ref04 Fig. 15 line, moved up 28 m (a calibration; see `WHY_RESULTS_DIFFER.md`, Section 2.3).
@@ -171,7 +171,7 @@ The Stage 2 drop of 3.8% (X = 8 kt) is the timing effect:
 
 In Stage 1 the NaCN per tonne rises slightly with the trigger (+0.8%), because B mills more of the sulphide pile.
 
-The doses are not on the line 1.6 + 1.6 × (Ore 1 share) that the Table 5 doses follow. Each run lies 0.44 kg/t below to 0.10 kg/t above it (`results/nacn_dose_line.md`), because 23% of the sulphide needs less than 2.4 kg/t, 18% of the oxide needs more, and the simulated oxide is low (Section 2). The Table 5 mode dose of the same runs is 0.16–0.19 kg/t higher than the NaCN of the ore milled (2.28 against 2.12 kg/t at Stage 2, Y/X = 0).
+The doses are not on the line 1.6 + 1.6 × (Ore 1 share) that the Table 5 doses follow. Each run lies 0.44 kg/t below to 0.10 kg/t above it (`nacn_dose_line.md`), because 23% of the sulphide needs less than 2.4 kg/t, 18% of the oxide needs more, and the simulated oxide is low (Section 2). The Table 5 mode dose of the same runs is 0.16–0.19 kg/t higher than the NaCN of the ore milled (2.28 against 2.12 kg/t at Stage 2, Y/X = 0).
 
 ### Keeping the throughput: the largest pad with a low trigger
 
@@ -259,7 +259,7 @@ Ref04 treats oxide (Ore 2) as the scarce ore and reports the all-oxide feed only
 3. **The trigger's price is the all-oxide feed.** In this plan sulphide is the short ore: the plant runs out of it 16% (Stage 1) and 23% (Stage 2) of the time even at Y/X = 0, and 26% and 40% at Y/X = 75%. Each recuperative campaign uses more sulphide than the plan supplies, so throughput falls.
 4. **Most of the benefit comes from a low trigger.** In Stage 1, Y/X = 25% already removes 82% of the Ore 2 stockout days (99 → 18) for 6.1% of throughput. Beyond 25% the Ore 2 stockouts hardly fall further, while the throughput keeps falling.
 5. **NaCN per tonne changes little.** From Y/X = 0 to 75% it rises 0.8% in Stage 1 and falls 3.8% in Stage 2. The Stage 2 fall comes from timing (a slower Stage 1 leaves Stage 2 on less sulphidic periods of the plan), not from the dose: from the same Stage 1 state it is 0.6%. The yearly NaCN saving (7% in Stage 1, 17% in Stage 2) follows the tonnes milled.
-6. **Optimised trigger.** Bayesian optimisation (`python -m sgs_drs optimize`, 20 realizations, `results/optimization_samples.csv`) maximises throughput while keeping the share of campaigns with an Ore 2 stockout at or below 25%, with the other stage at Y/X = 50% (Figure 22). The objective is a step function of Y/X (Section 4), so the optimum is an interval:
+6. **Optimised trigger.** Bayesian optimisation (`python -m sgs_drs optimize`, 20 realizations, `optimization_samples.csv`) maximises throughput while keeping the share of campaigns with an Ore 2 stockout at or below 25%, with the other stage at Y/X = 50% (Figure 22). The objective is a step function of Y/X (Section 4), so the optimum is an interval:
 
    | Stage | Best Y/X | Throughput | Campaigns with an Ore 2 stockout | Ore 2 stockout days |
    |---|---|---|---|---|
@@ -290,7 +290,7 @@ Ref04 treats oxide (Ore 2) as the scarce ore and reports the all-oxide feed only
 
 ## 8. Figures for the report
 
-Suggested numbering and captions. Files are in `results/figures/`.
+Suggested numbering and captions. Files are in the run's `figures/` folder (`results/figures/` at commit `b5bd0c5`).
 
 | Figure | File | Caption |
 |---|---|---|

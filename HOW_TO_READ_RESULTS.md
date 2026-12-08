@@ -1,10 +1,10 @@
 # How to read `policy_summary` and `nacn_savings`
 
-These two tables summarise the final run: 100 SGS realizations × 21 operating policies × 2 stages = 4,200 DRS runs (`python -m sgs_drs full`). Both are produced from `kpi_runs.csv`, which has one row per (realization, policy, stage).
+These two tables summarise the final run: 100 SGS realizations × 21 operating policies × 2 stages = 4,200 DRS runs (`python -m sgs_drs full`). Both are produced from `kpi_runs.csv`, which has one row per (realization, policy, stage). All three are in the run folder, e.g. `output/full-contact-block/`. The example numbers below are from the model B run described in `RESULTS.md`.
 
 **Reproducible.** Every random draw comes from fixed seeds: the synthetic geology and hard data use seed 20261201, and the SGS uses master seed 527 for each realization and panel. On 4 Dec 2026, realizations 0 and 99 recomputed from scratch equalled the cached ones exactly (maximum difference 0.0). The mine plan is fixed and does not depend on the realizations, as in Ref04.
 
-**One thing to know first.** In this model the ore type of a block is set by its position relative to the oxide/sulphide contact, and the contact is assumed known. Every parcel therefore has the same Ore 1 and Ore 2 tonnes in every realization, so throughput, stockouts, surge days and time in each mode are the same in all 100 realizations: their P10, P50 and P90 are equal. Only the NaCN per tonne, and the NaCN cost, vary across realizations.
+**One thing to know first.** In model B (`contact`) the ore type of a block is set by its position relative to the oxide/sulphide contact, and the contact is assumed known. Every parcel therefore has the same Ore 1 and Ore 2 tonnes in every realization, so throughput, stockouts, surge days and time in each mode are the same in all 100 realizations: their P10, P50 and P90 are equal. Only the NaCN per tonne, and the NaCN cost, vary across realizations. In model A (`threshold`) the ore type comes from the simulated NaCN (at least 2.4 kg/t is Ore 1), so the ore split, throughput and stockouts vary across realizations as well.
 
 ---
 

@@ -31,7 +31,7 @@ Run `python -m sgs_drs paper-compare -n 3 --workers 3` to reproduce the comparis
 accounting fixed; each sampling case reuses its SGS realizations for both surge settings.
 Stage 1 uses Y/X=0, and the Stage 2 policy pair starts from the same saved state within
 each scenario. These are three-realization diagnostics, not a replacement for the
-historical 100-realization results in `results/`.
+historical 100-realization results (kept in `results/` at commit `b5bd0c5`).
 
 | Stage 2 scenario, X = 8 kt | Throughput at Y/X = 0 / 75% (t/d) | Block NaCN at Y/X = 0 / 75% (kg/t) |
 |---|---:|---:|

@@ -4,7 +4,7 @@ MIME 527 term project (Fall 2026). Sequential Gaussian Simulation (SGS) is integ
 
 - Brief and rubric: `2026 - Term Project - Description and Rubric.pdf`
 - Parameter values and their sources: `MIME527_SGS-DRS_parameters.xlsx`, mirrored in [`sgs_drs/config.py`](sgs_drs/config.py)
-- Results for the report: [`RESULTS.md`](RESULTS.md) and the figures and tables in [`results/`](results/)
+- Results: every run writes its figures and tables to `output/<command>-<model>-<dose>/` (see Quick start); [`RESULTS.md`](RESULTS.md) is the write-up of one earlier full run
 - Why the results differ from Ref04: [`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)
 - `Mining-Project/` is the earlier stockpile DRS, kept for reference only
 
@@ -30,8 +30,7 @@ the `sgs-drs` branch. The only differences are DRS bug fixes made since, such as
 zero-length campaign at day 1,500, which changes some campaign and surge counts by one.
 On model B, throughput is closer to Ref04, but stockpile accumulation is much larger than
 its description, and the NaCN reduction is still not reproduced (see
-[`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)). The tracked `results/` folder is updated
-only by the main run (`full`, model `contact`, dose `block`).
+[`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)).
 
 ## Quick start
 
@@ -53,7 +52,7 @@ python run_all_options.py -n 100      # every command, both models, both doses (
 python -m pytest tests
 ```
 
-How to read the result tables: [`results/HOW_TO_READ_RESULTS.md`](results/HOW_TO_READ_RESULTS.md).
+How to read the result tables: [`HOW_TO_READ_RESULTS.md`](HOW_TO_READ_RESULTS.md).
 
 In Python, `model_config("threshold")` or `model_config("contact")` from `sgs_drs.config` gives the full configuration of a model.
 
@@ -208,7 +207,7 @@ Results are summarised across the 100 realizations as P10/P50/P90 and mean, the 
 
 ## How to read the figures
 
-All figures are in `output/full/figures/`, with copies in `results/figures/`.
+The figures of a run are in its `figures/` folder, e.g. `output/full-contact-block/figures/`.
 
 **Geostatistics**
 
@@ -308,7 +307,7 @@ The engine is split like Mining-Project, one file per job:
 | [`assignment_execution.py`](sgs_drs/drs/assignment_execution.py) | action for each event, start of a campaign | `assignment_execution.py` |
 | [`rate_configuration.py`](sgs_drs/drs/rate_configuration.py) | mode switches and the (X, Y) rule | `rate_configuration.py` |
 
-**Execution graph.** `results/figures/00_drs_execution_graph.png` shows (a) the call flow of one run and (b) the operating modes and the events that switch them. The same flow as a diagram:
+**Execution graph.** `00_drs_execution_graph.png` (in the `figures/` folder of any `demo` or `full` run) shows (a) the call flow of one run and (b) the operating modes and the events that switch them. The same flow as a diagram:
 
 ```mermaid
 flowchart TD
