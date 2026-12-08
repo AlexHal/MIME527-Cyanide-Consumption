@@ -152,6 +152,30 @@ def test_block_nacn_stays_within_parcel_range(yx):
         assert p.nacn.min() <= r["nacn_block_kgpt"] <= p.nacn.max()
 
 
+@pytest.mark.parametrize("yx", [0.0, 0.75])
+def test_nacn_dose_switch_only_changes_the_headline(yx):
+    """nacn_dose = "block" charges the SGS block NaCN of the feed; the run itself is unchanged."""
+    import copy
+
+    p = make_parcels()
+    _, res, cfg = run(yx, parcels=p)
+    mode_rows = run_kpis(res, cfg, EconomicsConfig())
+    cfg_b = copy.deepcopy(cfg)
+    cfg_b.nacn_dose = "block"
+    block_rows = run_kpis(res, cfg_b, EconomicsConfig())
+    for m, b in zip(mode_rows, block_rows):
+        assert m["nacn_kgpt"] == pytest.approx(m["nacn_mode_kgpt"])
+        assert b["nacn_kgpt"] == pytest.approx(b["nacn_block_kgpt"])
+        assert b["nacn_cost_musd_per_yr"] == pytest.approx(
+            m["nacn_cost_musd_per_yr"] * b["nacn_block_kgpt"] / m["nacn_mode_kgpt"])
+        for k in m:
+            if k not in ("nacn_kgpt", "nacn_t", "nacn_cost_musd_per_yr"):
+                assert m[k] == b[k] or (m[k] != m[k] and b[k] != b[k]), k     # NaN == NaN
+    cfg_b.nacn_dose = "blocks"
+    with pytest.raises(ValueError):
+        run_kpis(res, cfg_b, EconomicsConfig())
+
+
 def test_level_order_blocks_top_down_levels_bottom_up():
     order = level_order(7, 3)
     assert order == [2, 1, 0, 5, 4, 3, 6]          # blocks top-down, levels bottom-up inside

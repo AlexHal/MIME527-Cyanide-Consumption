@@ -7,6 +7,8 @@
     python -m sgs_drs optimize             # Bayesian optimisation of Y/X per stage (20 realizations)
     python -m sgs_drs plan-compare         # legacy plan vs Ref04 Fig. 18b reconstruction (3 realizations)
     python -m sgs_drs plan-compare -n 100  # the same on 100 realizations
+    python -m sgs_drs demo --nacn block    # any command: charge the SGS block NaCN of the feed
+                                           # instead of the Table 5 mode doses (output/<command>-block/)
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
 SGS realizations are cached in output/ and reused by later runs.
@@ -91,7 +93,7 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
     line.to_csv(out / "nacn_dose_line.csv", index=False)
     report.write_markdown(line, out / "nacn_dose_line.md")
     for stage in (1, 2):
-        plots.plot_kpi_vs_policy(df, stage, fig / f"08_stage{stage}_kpis.png")
+        plots.plot_kpi_vs_policy(df, stage, fig / f"08_stage{stage}_kpis.png", cfg.drs.nacn_dose)
     plots.plot_tradeoff(df, 1, fig / "09_tradeoff.png")
     plots.plot_costs(df, 1, fig / "10_costs.png")
     plots.plot_mode_shares(df, 1, fig / "11_mode_shares.png")
@@ -190,11 +192,16 @@ def main() -> None:
     s.add_argument("--yx", type=float, default=0.75)
     for p in (f, sub.choices["demo"], s, o):
         p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
+    for p in (f, sub.choices["demo"], s, o, pc):
+        p.add_argument("--nacn", choices=("mode", "block"), default="mode",
+                       help="NaCN dose charged to the feed: Ref04 Table 5 mode doses (default) or the "
+                            "SGS block values of the ore fed (outputs go to output/<command>-block/)")
     args = ap.parse_args()
 
     cfg = ProjectConfig()
     cfg.experiment.n_workers = getattr(args, "workers", 0)
-    out = Path(cfg.output_dir) / args.cmd
+    cfg.drs.nacn_dose = getattr(args, "nacn", "mode")
+    out = Path(cfg.output_dir) / (args.cmd if cfg.drs.nacn_dose == "mode" else f"{args.cmd}-{cfg.drs.nacn_dose}")
     if args.cmd == "demo":
         run_all(cfg, 3, out)
     elif args.cmd == "optimize":
@@ -207,7 +214,7 @@ def main() -> None:
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)
-        if n == cfg.sgs.n_realizations:
+        if n == cfg.sgs.n_realizations and cfg.drs.nacn_dose == "mode":
             export_results(out, Path("results"))
     else:
         out.mkdir(parents=True, exist_ok=True)

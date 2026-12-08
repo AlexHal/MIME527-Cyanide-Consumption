@@ -26,7 +26,7 @@ import pandas as pd
 from .config import ProjectConfig
 from .drs import MiningSystemDRS
 from .grid import Grid
-from .kpi import stage_kpis
+from .kpi import nacn_kg, stage_kpis
 from .mine_plan import ParcelTable, build_mining_sequence, build_parcels, route_ore1
 from .pipeline import Setup, build_setup, run_sgs
 from .ref04_plan import (FIG19A_SULPHIDE_KT, FIG19A_TOTAL_KT, FIG19B_KGPT, N_PERIODS, Ref04Plan, build_plan_parcels,
@@ -140,11 +140,11 @@ def pair_rows(setup: Setup, v: PlanVariant, routing: str, r: int, runs: dict, s:
         led = res.ledger
         for stage, sc, x, y in ((1, st1, s.x1, s.yx1), (2, st2, s.x2, yx)):
             tot = res.stages[stage]
-            k = stage_kpis(tot, sc.productive.name, sc.recuperative.name, cfg.economics)
+            k = stage_kpis(tot, sc.productive.name, sc.recuperative.name, cfg.economics, cfg.drs.nacn_dose)
             periods = range(0, n1) if stage == 1 else range(n1, led.n)
             k.update(_timing(led, periods))
             k.update(plan=v.name, routing=routing, realization=r, stage=stage, x=x, y_over_x=y, stage2_y_over_x=yx,
-                     nacn_kg=tot.nacn_mode_kg, nacn_block_kg=tot.nacn_block_kg,
+                     nacn_kg=nacn_kg(tot, cfg.drs.nacn_dose), nacn_mode_kg=tot.nacn_mode_kg, nacn_block_kg=tot.nacn_block_kg,
                      nacn_block_cost_musd_per_yr=tot.nacn_block_kg / 1000 * cfg.economics.nacn_price * 365 / tot.days / 1e6,
                      campaigns_productive=tot.events.get("campaign_productive", 0),
                      campaigns_recuperative=tot.events.get("campaign_recuperative", 0),
@@ -162,10 +162,11 @@ def pair_rows(setup: Setup, v: PlanVariant, routing: str, r: int, runs: dict, s:
                 m[f"{mode}_days"] = d[p]
             milled = led.withdrawals[p].sum()
             m.update(milled_t=milled, throughput_tpd=milled / cfg.drs.period_days, waste_t=led.waste[p],
+                     nacn_kg=nacn_kg(led, cfg.drs.nacn_dose)[p],
                      nacn_mode_kg=led.nacn_mode_kg[p], nacn_block_kg=led.nacn_block_kg[p],
                      nacn_mode_kgpt=led.nacn_mode_kg[p] / milled if milled > 0 else np.nan,
                      nacn_block_kgpt=led.nacn_block_kg[p] / milled if milled > 0 else np.nan,
-                     nacn_cost_musd_per_yr=led.nacn_mode_kg[p] / 1000 * cfg.economics.nacn_price * 365
+                     nacn_cost_musd_per_yr=nacn_kg(led, cfg.drs.nacn_dose)[p] / 1000 * cfg.economics.nacn_price * 365
                      / cfg.drs.period_days / 1e6)
             monthly.append(m)
     return rows, monthly
@@ -180,6 +181,7 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
         "throughput_tpd": g.throughput_tpd.mean(),
         "nacn_kgpt_pooled": g.nacn_kg.sum() / g.processed_t.sum(),
         "nacn_kgpt_mean_of_runs": g.nacn_kgpt.mean(),
+        "nacn_mode_kgpt_pooled": g.nacn_mode_kg.sum() / g.processed_t.sum(),
         "nacn_block_kgpt_pooled": g.nacn_block_kg.sum() / g.processed_t.sum(),
         "nacn_cost_musd_per_yr": g.nacn_cost_musd_per_yr.mean(),
         "nacn_block_cost_musd_per_yr": g.nacn_block_cost_musd_per_yr.mean(),
@@ -424,7 +426,7 @@ def run_plan_compare(cfg: ProjectConfig, n_real: int, out: Path, sensitivity: bo
     fig = out / "figures"
     plan_plots.plot_placements(setup, variants, fig / "p1_panel_placements.png")
     plan_plots.plot_fig19_feed(feed, fig / "p2_planned_feed_vs_fig19a.png")
-    plan_plots.plot_fig19b(feed, mon, fig / "p3_nacn_profile_vs_fig19b.png")
+    plan_plots.plot_fig19b(feed, mon, fig / "p3_nacn_profile_vs_fig19b.png", cfg.drs.nacn_dose)
     plan_plots.plot_monthly_chain(mon, fig / "p4_monthly_chain.png")
     plan_plots.plot_traces(traces, cfg.drs.stage2_start_day, fig / "p5_traces_realization0.png")
     print(f"Done in {time.time() - t0:.0f} s. Outputs in {out.resolve()}")

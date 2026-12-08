@@ -366,6 +366,12 @@ class DRSConfig:
     # mill keeps its regular blend (and rate, up to max_surge_factor); the contingency feed is
     # used only once the pad is full.
     surge_on_likely_stockout: bool = False
+    # NaCN dose charged to the feed (headline nacn_kgpt and cost):
+    #   "mode"  (Ref04, used in every result): the fixed dose of the operating mode, Tables 4-5
+    #   "block" (not in Ref04): the SGS NaCN of the blocks actually fed, i.e. the tonnage-weighted
+    #           NaCN of the pile contents drawn by the mill. The mode then sets only the mill rate
+    #           and the blend. Both are always accumulated; this only picks the headline.
+    nacn_dose: str = "mode"
 
 
 # --------------------------------------------------------------------------------------

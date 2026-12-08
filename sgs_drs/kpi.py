@@ -2,8 +2,9 @@
 
 Tonnage:   ore and waste excavated, ore processed (by ore type), throughput (t/d over all
            days including shutdowns, as in Ref04 Tables 6-7)
-Cyanide:   kg/t from the mode averages (headline, Ref04 method) and from the simulated
-           block values (secondary), plus the annual NaCN cost
+Cyanide:   kg/t from the mode averages (Ref04 method) and from the simulated block values;
+           DRSConfig.nacn_dose picks which one is the headline (nacn_kgpt, nacn_t and the
+           annual NaCN cost)
 Modes:     share of time in each mode of the productive and recuperative configurations
 Stockout:  number of Ore 2 (critical) and Ore 1 stockouts, days in contingency, share of
            campaigns with an Ore 2 stockout, and mine-surge events and days
@@ -46,14 +47,24 @@ def _mode_shares(tot: StageTotals, productive_name: str, recuperative_name: str)
     return out
 
 
+NACN_DOSES = ("mode", "block")
+
+
+def nacn_kg(tot, nacn_dose: str):
+    """kg NaCN charged to the feed: mode averages (Ref04 Tables 4-5) or SGS block values."""
+    if nacn_dose not in NACN_DOSES:
+        raise ValueError(f"nacn_dose must be one of {NACN_DOSES}, got {nacn_dose!r}")
+    return tot.nacn_mode_kg if nacn_dose == "mode" else tot.nacn_block_kg
+
+
 def stage_kpis(tot: StageTotals, productive_name: str, recuperative_name: str,
-               econ: EconomicsConfig) -> dict[str, float]:
+               econ: EconomicsConfig, nacn_dose: str = "mode") -> dict[str, float]:
     """All KPIs for one stage of one run."""
     days = max(tot.days, 1e-12)
     processed = float(tot.processed.sum())
     safe_t = max(processed, 1e-12)
     per_year = 365.0 / days
-    nacn_t = tot.nacn_mode_kg / 1000.0
+    nacn_t = nacn_kg(tot, nacn_dose) / 1000.0
     oz = econ.grams_per_oz
     revenue = (tot.au_recovered_g / oz) * econ.au_price + (tot.ag_recovered_g / oz) * econ.ag_price
     recovery_loss = (tot.au_recovery_loss_g / oz) * econ.au_price + (tot.ag_recovery_loss_g / oz) * econ.ag_price
@@ -70,7 +81,8 @@ def stage_kpis(tot: StageTotals, productive_name: str, recuperative_name: str,
         "processed_ore2_t": float(tot.processed[1]),
         "feed_sulphide_fraction": float(tot.processed[0]) / safe_t,
         "throughput_tpd": processed / days,
-        "nacn_kgpt": tot.nacn_mode_kg / safe_t,
+        "nacn_kgpt": nacn_t * 1000.0 / safe_t,               # headline, per nacn_dose
+        "nacn_mode_kgpt": tot.nacn_mode_kg / safe_t,
         "nacn_block_kgpt": tot.nacn_block_kg / safe_t,
         "nacn_t": nacn_t,
         "nacn_cost_musd_per_yr": nacn_t * econ.nacn_price * per_year / 1e6,
@@ -108,6 +120,6 @@ def run_kpis(result: DRSResult, drs_cfg: DRSConfig, econ: EconomicsConfig) -> li
         if tot.days <= 0:
             continue
         row = {"stage": stage}
-        row.update(stage_kpis(tot, st_cfg.productive.name, st_cfg.recuperative.name, econ))
+        row.update(stage_kpis(tot, st_cfg.productive.name, st_cfg.recuperative.name, econ, drs_cfg.nacn_dose))
         rows.append(row)
     return rows

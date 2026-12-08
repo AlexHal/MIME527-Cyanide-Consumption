@@ -319,9 +319,10 @@ def _band(ax, df, x, y, col, label):
     ax.plot(p50.index * 100, p50, color=col, marker="o", ms=4, label=label)
 
 
-def plot_kpi_vs_policy(df: pd.DataFrame, stage: int, path: Path) -> Path:
+def plot_kpi_vs_policy(df: pd.DataFrame, stage: int, path: Path, nacn_dose: str = "mode") -> Path:
     d = df[df.stage == stage]
-    metrics = (("throughput_tpd", "Throughput (t/d)"), ("nacn_kgpt", "NaCN, mode averages (kg/t)"),
+    nacn_lab = "NaCN, mode averages (kg/t)" if nacn_dose == "mode" else "NaCN, SGS block values (kg/t)"
+    metrics = (("throughput_tpd", "Throughput (t/d)"), ("nacn_kgpt", nacn_lab),
                ("time_ore2_stockout", "Time in Ore 2 stockout (share)"),
                ("p_campaign_ore2_stockout", "Campaigns with an Ore 2 stockout (share)"))
     fig, axes = plt.subplots(2, 2, figsize=(10, 6.2), sharex=True)

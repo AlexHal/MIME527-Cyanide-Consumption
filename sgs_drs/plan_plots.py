@@ -154,7 +154,7 @@ def plot_fig19_feed(feed: pd.DataFrame, path: Path) -> Path:
     return _save(fig, path)
 
 
-def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path) -> Path:
+def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path, nacn_dose: str = "mode") -> Path:
     """(a) tonnage-weighted SGS NaCN of the planned ore per period, P10/P50/P90 over
     realizations (Fig. 19b); (b) the plant's mode-based dose per elapsed period."""
     fig, axes = plt.subplots(2, 1, figsize=(12, 7), sharex=True)
@@ -178,14 +178,14 @@ def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path) -> Path:
         for yx, ls in ((0.0, "-"), (0.75, "--")):
             m = monthly[(monthly.plan == plan) & (monthly.routing == "threshold") &
                         np.isclose(monthly.stage2_y_over_x, yx)]
-            g = m.groupby("period").apply(lambda d: d.nacn_mode_kg.sum() / d.milled_t.sum())
+            g = m.groupby("period").apply(lambda d: d.nacn_kg.sum() / d.milled_t.sum())
             ax.plot(g.index, g.values, color=PLAN_COLOR[plan], ls=ls, lw=1.3,
                     label=f"{plan}, Stage 2 Y/X {yx:.0%}")
     ax.axvline(26.5, color=INK2, lw=0.8, ls=":")
     ax.set_ylabel("kg/t")
     ax.set_xlabel("Period (planned in a, elapsed in b)")
-    ax.set_title("(b) Plant dose from the operating modes (Tables 4-5), pooled over realizations, by elapsed period",
-                 loc="left")
+    src = "the operating modes (Tables 4-5)" if nacn_dose == "mode" else "the SGS block values of the feed"
+    ax.set_title(f"(b) Plant dose from {src}, pooled over realizations, by elapsed period", loc="left")
     ax.legend(fontsize=7.5, ncol=2)
     return _save(fig, path)
 
