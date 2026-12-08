@@ -1,5 +1,11 @@
 """Command-line entry point.
 
+Two models (config.MODELS), picked with --model on every command except benchmark:
+    contact    (B, default) ore type by location relative to the Ref04 Fig. 15 contact,
+               two-front plan, SGS by domain, Table 2 sample split, no surge or pad cap
+    threshold  (A) ore type from the simulated NaCN >= 2.4 kg/t, high/low-NaCN patches,
+               one staggered plan, one SGS domain, surge capped at 2x and pad at 2X
+
     python -m sgs_drs demo                 # 3 realizations, full policy sweep (about 2 minutes)
     python -m sgs_drs full                 # 100 realizations (cfg.sgs.n_realizations), cached after the first run
     python -m sgs_drs full -n 20           # any other number of realizations
@@ -10,10 +16,14 @@
     python -m sgs_drs paper-compare -n 3  # isolate Table 2 sampling and uncapped surge changes
     python -m sgs_drs paper-compare --plots-only  # redraw its figures from the saved tables
     python -m sgs_drs demo --nacn mode     # any command: charge the Table 5 mode doses instead of the
-                                           # SGS block NaCN of the feed (output/<command>-mode/)
+                                           # SGS block NaCN of the feed
+    python -m sgs_drs full --model threshold   # any command: run model A instead of model B
 
-Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
-SGS realizations are cached in output/ and reused by later runs.
+Outputs go to output/<command>-<model>-<dose>/ (e.g. output/full-contact-block/): figures
+(PNG), tables (CSV and markdown) and validation.json; the benchmark, which does not depend on
+the model or the dose, goes to output/benchmark/. SGS realizations are cached per model in
+output/sgs_realizations/<model>/ and reused by later runs. Only the main run (contact, block)
+updates the tracked results/ folder.
 """
 
 from __future__ import annotations
@@ -26,8 +36,9 @@ from pathlib import Path
 import numpy as np
 
 from . import plots, report
-from .config import ProjectConfig
-from .pipeline import build_setup, parcels_for, plan_mine, policy_grid, run_experiment, run_policy, run_sgs
+from .config import DEFAULT_MODEL, MODELS, ProjectConfig, model_config
+from .pipeline import (build_setup, parcels_for, plan_mine, policy_grid, realizations_path, run_experiment,
+                       run_policy, run_sgs)
 
 
 def export_results(out: Path, dest: Path) -> None:
@@ -75,8 +86,8 @@ def run_all(cfg: ProjectConfig, n: int, out: Path) -> None:
           f"KS mean {val['ks_mean']:.3f}, chi-square median {val['chi2_median']:.2f} "
           f"(p = {val['chi2_p_median']:.2f}), realization mean {val['realization_mean_avg']:.2f} kg/t")
     if val["hard_data_max_abs_error_kgpt"] > 1e-3:
-        raise RuntimeError("The realizations do not honour the hard data: the SGS cache in "
-                           f"{cfg.output_dir}/ is stale. Delete sgs_realizations_*.npz and rerun.")
+        raise RuntimeError("The realizations do not honour the hard data: the SGS cache "
+                           f"{realizations_path(cfg)} is stale. Delete it and rerun.")
 
     df = run_experiment(cfg, n)
     df.to_csv(out / "kpi_runs.csv", index=False)
@@ -130,11 +141,11 @@ def run_single(cfg: ProjectConfig, realization: int, yx: float, out: Path) -> No
         print(f"\nStage {k['stage']}:")
         for key, v in k.items():
             print(f"  {key:32s} {v:,.4g}" if isinstance(v, (int, float)) else f"  {key:32s} {v}")
-    path = plots.plot_trace(result.trace, cfg.drs.stage2_start_day, out / "trace.png")
+    path = plots.plot_trace(result.trace, cfg.drs.stage2_start_day, out / "figures" / "trace.png")
     print(f"\nTrace plot: {path.resolve()}")
 
 
-def run_optimize(cfg: ProjectConfig, n_real: int, out: Path) -> None:
+def run_optimize(cfg: ProjectConfig, n_real: int, out: Path, export: bool = False) -> None:
     """Bayesian optimisation of Y/X for each stage at the base stockpile targets."""
     from .optimize import OptimizerSettings, optimize_trigger, save_results
 
@@ -149,15 +160,15 @@ def run_optimize(cfg: ProjectConfig, n_real: int, out: Path) -> None:
         print(f"Optimising Y/X for stage {stage} on {n_real} realizations...")
         results.append(optimize_trigger(cfg, parcels, stage, settings))
     save_results(results, out)
-    plots.plot_optimization(results, out / "21_optimization.png")
+    plots.plot_optimization(results, out / "figures" / "21_optimization.png")
     for r in results:
         b = r["best"]
         print(f"Stage {r['stage']}: best Y/X = {b['y_over_x']:.1%}, throughput {b['throughput_tpd']:.0f} t/d, "
               f"P(campaign stockout) {b['p_campaign_ore2_stockout']:.1%}, stockout days {b['ore2_stockout_days']:.1f}")
-    if n_real >= 20:
+    if export and n_real >= 20:
         import shutil
         Path("results/figures").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(out / "21_optimization.png", Path("results/figures/21_optimization.png"))
+        shutil.copy2(out / "figures" / "21_optimization.png", Path("results/figures/21_optimization.png"))
         shutil.copy2(out / "optimization_samples.csv", Path("results/optimization_samples.csv"))
 
 
@@ -169,11 +180,16 @@ def run_benchmark_cmd(cfg: ProjectConfig, out: Path) -> None:
     print("Cholesky benchmark (refactorising is timed up to 1,200 points, then extrapolated)...")
     df = run_benchmark(cfg)
     df.to_csv(out / "cholesky_benchmark.csv", index=False)
-    plots.plot_cholesky_benchmark(df, out / "22_cholesky_benchmark.png")
+    plots.plot_cholesky_benchmark(df, out / "figures" / "22_cholesky_benchmark.png")
     Path("results/figures").mkdir(parents=True, exist_ok=True)
     df.to_csv(Path("results/cholesky_benchmark.csv"), index=False)
     plots.plot_cholesky_benchmark(df, Path("results/figures/22_cholesky_benchmark.png"))
     print(df.round(4).to_string(index=False))
+
+
+def run_folder(cmd: str, cfg: ProjectConfig) -> str:
+    """Output folder of a run: <command>-<model>-<dose>; the benchmark depends on neither."""
+    return cmd if cmd == "benchmark" else f"{cmd}-{cfg.model}-{cfg.drs.nacn_dose}"
 
 
 def main() -> None:
@@ -189,30 +205,34 @@ def main() -> None:
     pc = sub.add_parser("plan-compare", help="paired runs: legacy plan vs the Ref04 Fig. 18b reconstruction")
     pc.add_argument("-n", "--realizations", type=int, default=3)
     pc.add_argument("--no-sensitivity", action="store_true", help="only the legacy plan and the main reconstruction")
-    paper = sub.add_parser("paper-compare", help="compare previous sampling/caps with Ref04-aligned settings")
+    paper = sub.add_parser("paper-compare", help="compare unstratified/Table 2 sampling and capped/uncapped surge")
     paper.add_argument("-n", "--realizations", type=int, default=3)
     paper.add_argument("--plots-only", action="store_true",
-                       help="redraw the figures from the tables already in output/paper-compare[-mode]/")
+                       help="redraw the figures from the tables already in output/paper-compare-<model>-<dose>/")
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
-    for p in (f, sub.choices["demo"], s, o, paper):
+    for p in (f, sub.choices["demo"], s, o, pc, paper):
+        p.add_argument("--model", choices=tuple(MODELS), default=DEFAULT_MODEL,
+                       help=f"model preset (config.MODELS, default {DEFAULT_MODEL}): 'contact' = ore type by "
+                            "location (B), 'threshold' = ore type from the SGS NaCN >= 2.4 kg/t (A)")
         p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
     for p in (f, sub.choices["demo"], s, o, pc, paper):
         p.add_argument("--nacn", choices=("mode", "block"), default=None,
                        help="NaCN dose charged to the feed: the SGS block values of the ore fed (default) "
-                            "or the Ref04 Table 5 mode doses (outputs go to output/<command>-mode/)")
+                            "or the Ref04 Table 5 mode doses")
     args = ap.parse_args()
 
-    cfg = ProjectConfig()
+    cfg = model_config(getattr(args, "model", None) or DEFAULT_MODEL)
     cfg.experiment.n_workers = getattr(args, "workers", 0)
     default_dose = cfg.drs.nacn_dose
     cfg.drs.nacn_dose = getattr(args, "nacn", None) or default_dose
-    out = Path(cfg.output_dir) / (args.cmd if cfg.drs.nacn_dose == default_dose else f"{args.cmd}-{cfg.drs.nacn_dose}")
+    out = Path(cfg.output_dir) / run_folder(args.cmd, cfg)
+    main_run = cfg.model == DEFAULT_MODEL and cfg.drs.nacn_dose == default_dose   # feeds results/
     if args.cmd == "demo":
         run_all(cfg, 3, out)
     elif args.cmd == "optimize":
-        run_optimize(cfg, args.realizations, out)
+        run_optimize(cfg, args.realizations, out, export=main_run)
     elif args.cmd == "benchmark":
         run_benchmark_cmd(cfg, out)
     elif args.cmd == "plan-compare":
@@ -229,7 +249,7 @@ def main() -> None:
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)
-        if n == cfg.sgs.n_realizations and cfg.drs.nacn_dose == default_dose:
+        if n == cfg.sgs.n_realizations and main_run:
             export_results(out, Path("results"))
     else:
         out.mkdir(parents=True, exist_ok=True)

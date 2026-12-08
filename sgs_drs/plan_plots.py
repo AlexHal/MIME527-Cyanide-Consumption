@@ -14,9 +14,9 @@ from .ref04_plan import (FIG19A_SULPHIDE_KT, FIG19A_TOTAL_KT, FIG19B_KGPT, N_COL
                          fig15_contact_level, synthetic_contact_depth)
 
 PLAN_COLOR = {"fronts": SERIES[1], "ref04": SERIES[0], "legacy": SERIES[2]}
-PLAN_LABEL = {"fronts": "two fronts (Fig. 15 contact, Fig. 19a shares)", "ref04": "reconstruction (Fig. 18b)",
+PLAN_LABEL = {"fronts": "two fronts (model contact, Fig. 19a shares)", "ref04": "reconstruction (Fig. 18b)",
               "legacy": "legacy plan (nominal periods)"}
-MAIN = "zone"                      # routing shown in the per-plan panels (by location)
+MAIN = "zone"                      # default routing of the per-plan panels; run_plan_compare passes the model's
 
 
 def _plans(df: pd.DataFrame) -> list[str]:
@@ -135,14 +135,14 @@ def matplotlib_cmap():
 
 
 def plot_fig19_feed(feed: pd.DataFrame, path: Path) -> Path:
-    """Planned ore per period vs Ref04 Fig. 19a (total and sulphide)."""
+    """Planned ore per period vs Ref04 Fig. 19a (total and sulphide), zone and threshold routing."""
     per = np.arange(1, N_PERIODS + 1)
     fig, axes = plt.subplots(2, 1, figsize=(12, 7.5), sharex=True)
     for ax, (col, ref, title) in zip(axes, (("ore_t", FIG19A_TOTAL_KT, "Total ore per period"),
                                             ("ore1_t", FIG19A_SULPHIDE_KT, "Ore 1 (sulphide / high-demand) per period"))):
         ax.bar(per, ref, color=REF_COLOR, width=0.8, label="Ref04 Fig. 19a (read off, +-1 kt)")
         for plan in _plans(feed):
-            f = feed[(feed.plan == plan) & (feed.routing == MAIN) & (feed.period <= N_PERIODS)]
+            f = feed[(feed.plan == plan) & (feed.routing == "zone") & (feed.period <= N_PERIODS)]
             f = f.groupby("period")[col].median()
             lab = PLAN_LABEL[plan]
             ax.plot(f.index, f.values / 1e3, color=PLAN_COLOR[plan], marker="o", ms=3, lw=1.6,
@@ -165,13 +165,14 @@ def plot_fig19_feed(feed: pd.DataFrame, path: Path) -> Path:
     return _save(fig, path)
 
 
-def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path, nacn_dose: str = "mode") -> Path:
+def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path, nacn_dose: str = "mode",
+                routing: str = MAIN) -> Path:
     """(a) tonnage-weighted SGS NaCN of the planned ore per period, P10/P50/P90 over
     realizations (Fig. 19b); (b) the plant's mode-based dose per elapsed period."""
     fig, axes = plt.subplots(2, 1, figsize=(12, 7), sharex=True)
     ax = axes[0]
     for plan in _plans(feed):
-        f = feed[(feed.plan == plan) & (feed.routing == MAIN) & (feed.period <= N_PERIODS)]
+        f = feed[(feed.plan == plan) & (feed.routing == routing) & (feed.period <= N_PERIODS)]
         q = f.groupby("period").nacn_kgpt.quantile([0.1, 0.5, 0.9]).unstack()
         ax.plot(q.index, q[0.5], color=PLAN_COLOR[plan], lw=1.6, label=f"{plan}: median")
         ax.plot(q.index, q[0.1], color=PLAN_COLOR[plan], lw=0.9, ls="--", label=f"{plan}: P10 / P90")
@@ -186,7 +187,7 @@ def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path, nacn_dose
     ax = axes[1]
     for plan in _plans(monthly):
         for yx, ls in ((0.0, "-"), (0.75, "--")):
-            m = monthly[(monthly.plan == plan) & (monthly.routing == MAIN) &
+            m = monthly[(monthly.plan == plan) & (monthly.routing == routing) &
                         np.isclose(monthly.stage2_y_over_x, yx)]
             g = m.groupby("period").apply(lambda d: d.nacn_kg.sum() / d.milled_t.sum())
             ax.plot(g.index, g.values, color=PLAN_COLOR[plan], ls=ls, lw=1.3,
@@ -200,8 +201,8 @@ def plot_fig19b(feed: pd.DataFrame, monthly: pd.DataFrame, path: Path, nacn_dose
     return _save(fig, path)
 
 
-def plot_monthly_chain(monthly: pd.DataFrame, path: Path) -> Path:
-    """Chain from feed to cost by elapsed period (mean over realizations, zone routing)."""
+def plot_monthly_chain(monthly: pd.DataFrame, path: Path, routing: str = MAIN) -> Path:
+    """Chain from feed to cost by elapsed period (mean over realizations, one routing)."""
     rows = [("arrivals_ore1_t", "Ore 1 (sulphide) mined, t"), ("closing_ore2_t", "Ore 2 (oxide) pile at period end, t"),
             ("contingency_days", "Contingency days"), ("surge_days", "Mine surge days"),
             ("nacn_cost_musd_per_yr", "NaCN cost, M$/yr (annualized)")]
@@ -209,7 +210,7 @@ def plot_monthly_chain(monthly: pd.DataFrame, path: Path) -> Path:
     for ax, (col, title) in zip(axes, rows):
         for plan in _plans(monthly):
             for yx, ls in ((0.0, "-"), (0.75, "--")):
-                m = monthly[(monthly.plan == plan) & (monthly.routing == MAIN) &
+                m = monthly[(monthly.plan == plan) & (monthly.routing == routing) &
                             np.isclose(monthly.stage2_y_over_x, yx)]
                 g = m.groupby("period")[col].mean()
                 ax.plot(g.index, g.values, color=PLAN_COLOR[plan], ls=ls, lw=1.3, label=f"{plan}, Stage 2 Y/X {yx:.0%}")
@@ -220,9 +221,9 @@ def plot_monthly_chain(monthly: pd.DataFrame, path: Path) -> Path:
     return _save(fig, path)
 
 
-def plot_traces(traces: dict, stage2_start: float, path: Path) -> Path:
-    """Pile levels of realization 0 (zone routing) per plan, Y/X 0% vs 75%."""
-    keys = [(p, MAIN) for p in PLAN_COLOR if (p, MAIN) in traces]
+def plot_traces(traces: dict, stage2_start: float, path: Path, routing: str = MAIN) -> Path:
+    """Pile levels of realization 0 (one routing) per plan, Y/X 0% vs 75%."""
+    keys = [(p, routing) for p in PLAN_COLOR if (p, routing) in traces]
     fig, axes = plt.subplots(len(keys), 2, figsize=(13, 3.2 * len(keys)), sharex=True, sharey=True, squeeze=False)
     for i, key in enumerate(keys):
         for j, yx in enumerate(sorted(traces[key])):
@@ -234,7 +235,7 @@ def plot_traces(traces: dict, stage2_start: float, path: Path) -> Path:
             ax.plot(t, o1, color=SULPHIDE, lw=0.9, label="Ore 1 (sulphide) pile")
             ax.plot(t, o2, color=OXIDE, lw=0.9, label="Ore 2 (oxide) pile")
             ax.axvline(stage2_start, color=INK2, lw=0.8, ls=":")
-            ax.set_title(f"{key[0]}, Stage 2 Y/X {yx:.0%} (realization 0, zone routing)", loc="left")
+            ax.set_title(f"{key[0]}, Stage 2 Y/X {yx:.0%} (realization 0, {routing} routing)", loc="left")
             ax.set_ylabel("t")
     axes[0, 0].legend(fontsize=7.5)
     for ax in axes[-1]:

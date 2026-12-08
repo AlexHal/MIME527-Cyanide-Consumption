@@ -176,18 +176,69 @@ _SGS_SOURCES = ("grid.py", "synthetic_geology.py", "hard_data.py", "declustering
                 "variogram.py", "kriging.py", "sgs.py", "random_utils.py", "pipeline.py")
 
 
-def realizations_path(cfg: ProjectConfig) -> Path:
-    """Cache file for the SGS realizations, named with a fingerprint of every setting that
-    changes them (grid, synthetic geology, hard data, declustering, variogram, SGS) and of
-    the code that produces them, so a changed setting or a code change never reuses a stale
-    cache."""
+def _sgs_key(cfg: ProjectConfig) -> str:
     sgs = copy.deepcopy(cfg.sgs)
     sgs.n_realizations = 0
-    key = repr((cfg.grid, cfg.geology, cfg.hard_data, cfg.decluster, cfg.variogram, sgs))
+    return repr((cfg.grid, cfg.geology, cfg.hard_data, cfg.decluster, cfg.variogram, sgs))
+
+
+def realizations_path(cfg: ProjectConfig) -> Path:
+    """Cache file for the SGS realizations: output/sgs_realizations/<model>/sgs_<digest>.npz.
+
+    The folder is the model preset (config.MODELS), so the two models never share a file.
+    The digest is a fingerprint of every setting that changes the realizations (grid,
+    synthetic geology, hard data, declustering, variogram, SGS) and of the code that produces
+    them, so a changed setting (e.g. the other sampling of paper-compare) or a code change
+    never reuses a stale cache."""
     here = Path(__file__).parent
     code = "".join((here / name).read_text(encoding="utf-8") for name in _SGS_SOURCES)
-    digest = hashlib.sha1((key + code).encode()).hexdigest()[:10]
-    return Path(cfg.output_dir) / f"sgs_realizations_{digest}.npz"
+    digest = hashlib.sha1((_sgs_key(cfg) + code).encode()).hexdigest()[:10]
+    return Path(cfg.output_dir) / "sgs_realizations" / cfg.model / f"sgs_{digest}.npz"
+
+
+def load_realizations(path: Path, cfg: ProjectConfig) -> np.ndarray:
+    """Read a cache file and check that it belongs to this model and these settings."""
+    with np.load(path) as z:
+        nacn = z["nacn"]
+        model = str(z["model"]) if "model" in z.files else None
+        digest = str(z["digest"]) if "digest" in z.files else None
+    n_nodes = cfg.grid.nx * cfg.grid.nz
+    if model != cfg.model or digest != path.stem.removeprefix("sgs_") or nacn.ndim != 2 or nacn.shape[1] != n_nodes:
+        raise RuntimeError(f"{path} does not hold realizations of model {cfg.model!r} with these settings "
+                           f"(file: model {model!r}, digest {digest!r}, shape {nacn.shape}); delete it and rerun")
+    return nacn
+
+
+def _save_realizations(path: Path, cfg: ProjectConfig, nacn: np.ndarray) -> None:
+    """Write the cache atomically (temporary file, then rename), with the model name and
+    digest inside and a JSON note of the settings next to it. If another process saved more
+    realizations of the same settings meanwhile, its file is kept (realization i always has
+    the same seed, so both hold the same values)."""
+    import json
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    digest = path.stem.removeprefix("sgs_")
+    tmp = path.with_name(f"{path.stem}.tmp{os.getpid()}.npz")
+    np.savez_compressed(tmp, nacn=nacn, model=np.array(cfg.model), digest=np.array(digest))
+    if path.exists() and len(load_realizations(path, cfg)) >= len(nacn):
+        tmp.unlink()
+        return
+    for attempt in range(10):
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:            # Windows: a reader still has the old file open
+            if attempt == 9:
+                raise
+            time.sleep(1.0)
+    g, h = cfg.geology, cfg.hard_data
+    note = {"model": cfg.model, "digest": digest, "n_realizations": int(len(nacn)),
+            "saved": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "ore_type_model": g.ore_type_model, "contact": g.contact, "contact_shift_m": g.contact_shift,
+            "oxide_sample_fraction": h.oxide_sample_fraction, "n_samples": h.n_samples,
+            "sgs_domains": cfg.sgs.domains, "zone_means": cfg.sgs.zone_means, "master_seed": cfg.sgs.master_seed,
+            "settings": _sgs_key(cfg)}
+    path.with_suffix(".json").write_text(json.dumps(note, indent=2), encoding="utf-8")
 
 
 def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np.ndarray:
@@ -199,7 +250,7 @@ def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np
     path = realizations_path(cfg)
     have = np.zeros((0, cfg.grid.nx * cfg.grid.nz), np.float32)
     if path.exists():
-        have = np.load(path)["nacn"]
+        have = load_realizations(path, cfg)
     if len(have) >= n_realizations:
         return have[:n_realizations]
     todo = list(range(len(have), n_realizations))
@@ -214,8 +265,7 @@ def run_sgs(cfg: ProjectConfig, n_realizations: int, verbose: bool = True) -> np
             if verbose:
                 print(f"  realization {r:3d} done ({done}/{len(todo)}, {time.time() - t0:6.0f} s)", flush=True)
     allr = np.concatenate([have, out])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, nacn=allr)
+    _save_realizations(path, cfg, allr)
     return allr
 
 
@@ -287,7 +337,7 @@ _REALIZATIONS: np.ndarray | None = None
 def _init_drs_worker(cfg: ProjectConfig, real_path: str, n: int) -> None:
     global _SETUP, _REALIZATIONS
     _SETUP = build_setup(cfg)
-    _REALIZATIONS = np.load(real_path)["nacn"][:n]
+    _REALIZATIONS = load_realizations(Path(real_path), cfg)[:n]
     plan_mine(_SETUP, _REALIZATIONS)
 
 
@@ -318,7 +368,4 @@ def run_experiment(cfg: ProjectConfig, n_realizations: int, verbose: bool = True
             rows.extend(r_rows)
     if verbose:
         print(f"  DRS sweep done in {time.time() - t0:.0f} s", flush=True)
-    df = pd.DataFrame(rows)
-    out = Path(cfg.output_dir) / "kpi_runs.csv"
-    df.to_csv(out, index=False)
-    return df
+    return pd.DataFrame(rows)      # the caller saves it in its run folder

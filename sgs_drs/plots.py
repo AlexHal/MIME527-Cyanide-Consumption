@@ -230,7 +230,9 @@ def plot_sgs_maps(setup, reals: np.ndarray, path: Path) -> Path:
         (reals[0], "Realization 0", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
         (reals[1], "Realization 1", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
         (_nanmean0(reals), f"E-type (mean of {len(reals)})", VALUE_CMAP, (0, 5.6), "NaCN (kg/t)"),
-        ((reals >= thr).mean(axis=0), f"P(NaCN ≥ {thr} kg/t), i.e. Ore 1", PROB_CMAP, (0, 1),
+        ((reals >= thr).mean(axis=0),
+         f"P(NaCN ≥ {thr} kg/t)" + (", i.e. Ore 1" if setup.cfg.mine.ore_routing == "threshold" else ""),
+         PROB_CMAP, (0, 1),
          "Probability"),
     ]
     fig, axes = plt.subplots(2, 2, figsize=(13, 7.2), gridspec_kw={"hspace": 0.28, "wspace": 0.28})
@@ -826,7 +828,10 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
     is_ore_node[seq.nodes[seq.is_ore]] = True
     node_tonnes = np.zeros(grid.n_nodes)
     node_tonnes[seq.nodes] = seq.tonnes
-    ore1 = nacn >= cfg.mine.ore_type_threshold
+    from .mine_plan import route_ore1
+    ore1 = route_ore1(nacn, setup.truth, cfg.mine.ore_routing, cfg.mine.ore_type_threshold)
+    ore1_rule = {"threshold": f"NaCN ≥ {cfg.mine.ore_type_threshold:g} kg/t", "zone": "below the contact",
+                 "facies": "high-NaCN facies"}.get(cfg.mine.ore_routing, cfg.mine.ore_routing)
     extent = (0, c.length, c.depth, 0)
     grey = ListedColormap(["#d4d4d4"])
     white = ListedColormap(["#ffffff"])
@@ -854,8 +859,10 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
     ax.annotate("ramp access", (cfg.mine.access_x, 0), xytext=(4, -12), textcoords="offset points", color=INK,
                 fontsize=8)
     ax.set_title("(a) Day each block was mined in one DRS run. Light grey = below cutoff, left in place; "
-                 "white = not reached in 1,500 days.\n48 m blocks are taken from the top down, each mined from the bottom up; the orange line marks "
-                 "how deep mining had reached when Stage 2 began.", loc="left", fontsize=9)
+                 "white = not reached in 1,500 days.\n"
+                 + ("48 m blocks are taken from the top down, each mined from the bottom up" if cfg.mine.plan == "legacy"
+                    else "An oxide front above the contact and a sulphide front below it, mixed per period")
+                 + "; the orange line marks how deep mining had reached when Stage 2 began.", loc="left", fontsize=9)
     ax.set_xlabel("Along strike (m)")
     ax.set_ylabel("Depth (m)")
     ax.grid(False)
@@ -879,7 +886,7 @@ def plot_mining_progress(setup, nacn: np.ndarray, parcel_start: np.ndarray, path
         ax.set_ylabel("Depth (m)")
         ax.grid(False)
     handles = [matplotlib.patches.Patch(color=col, label=lab) for col, lab in
-               ((SERIES[0], "Ore 2 mined (low NaCN, critical)"), (SERIES[1], "Ore 1 mined (high NaCN)"),
+               ((SERIES[0], "Ore 2 mined (critical)"), (SERIES[1], f"Ore 1 mined ({ore1_rule})"),
                 ("#7a7a7a", "drift waste mined"), ("#eeeeee", "not mined yet, or left in place"))]
     fig.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 0.695), frameon=False, fontsize=8)
 

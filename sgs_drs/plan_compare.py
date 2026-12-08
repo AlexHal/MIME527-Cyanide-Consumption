@@ -36,7 +36,7 @@ from .ref04_plan import (FIG19A_SULPHIDE_KT, FIG19A_TOTAL_KT, FIG19B_KGPT, N_PER
 from .report import fixed_mode_bounds
 from .synthetic_geology import build_true_orebody
 
-ROUTINGS = ("zone", "threshold")      # by location (main) / SGS NaCN >= 2.4 kg/t
+ROUTINGS = ("zone", "threshold")      # by location (model contact) / SGS NaCN >= 2.4 kg/t (model threshold)
 TRACE_PLANS = ("fronts", "legacy", "ref04")
 
 
@@ -62,8 +62,10 @@ def make_variants(setup: Setup, sensitivity: bool = True) -> list[PlanVariant]:
     cfg = setup.cfg
     args = (setup.grid, setup.truth, cfg.geology, cfg.mine, cfg.ref04_plan, cfg.drs)
     fronts = setup.fronts if setup.fronts is not None else fronts_plan_for(cfg, legacy_sequence(setup), setup.truth)
-    out = [PlanVariant("fronts", fronts, "two fronts: Fig. 15 contact, Fig. 19a shares (main)"),
-           PlanVariant("legacy", None, "legacy plan, one top-down front (control)"),
+    main = " (main)"
+    out = [PlanVariant("fronts", fronts, f"two fronts: model contact, Fig. 19a shares"
+                                         f"{main if cfg.mine.plan == 'fronts' else ''}"),
+           PlanVariant("legacy", None, f"legacy plan, one top-down front{main if cfg.mine.plan == 'legacy' else ''}"),
            PlanVariant("ref04", build_ref04_plan(*args), "Fig. 18b reconstruction")]
     if sensitivity:
         main = cfg.ref04_plan.placement
@@ -436,9 +438,10 @@ def run_plan_compare(cfg: ProjectConfig, n_real: int, out: Path, sensitivity: bo
 
     fig = out / "figures"
     plan_plots.plot_placements(setup, variants, fig / "p1_panel_placements.png")
+    routing = cfg.mine.ore_routing                  # the model's routing in the per-plan figures
     plan_plots.plot_fig19_feed(feed, fig / "p2_planned_feed_vs_fig19a.png")
-    plan_plots.plot_fig19b(feed, mon, fig / "p3_nacn_profile_vs_fig19b.png", cfg.drs.nacn_dose)
-    plan_plots.plot_monthly_chain(mon, fig / "p4_monthly_chain.png")
-    plan_plots.plot_traces(traces, cfg.drs.stage2_start_day, fig / "p5_traces_realization0.png")
+    plan_plots.plot_fig19b(feed, mon, fig / "p3_nacn_profile_vs_fig19b.png", cfg.drs.nacn_dose, routing)
+    plan_plots.plot_monthly_chain(mon, fig / "p4_monthly_chain.png", routing)
+    plan_plots.plot_traces(traces, cfg.drs.stage2_start_day, fig / "p5_traces_realization0.png", routing)
     print(f"Done in {time.time() - t0:.0f} s. Outputs in {out.resolve()}")
     return {"summary": summ, "pairs": df, "monthly": mon, "feed": feed, "bounds": bounds, "mass_balance": mb}

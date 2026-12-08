@@ -475,3 +475,56 @@ class ProjectConfig:
     experiment: ExperimentConfig = field(default_factory=ExperimentConfig)
     geometry3d: Geometry3DConfig = field(default_factory=Geometry3DConfig)
     output_dir: str = "output"
+    # Name of the model preset (MODELS below). It labels the output folders and the SGS
+    # cache; the settings themselves are in the sub-configs. The defaults above are "contact".
+    model: str = "contact"
+
+
+# --------------------------------------------------------------------------------------
+# Model presets
+# --------------------------------------------------------------------------------------
+# Two models of how the ore type (Ore 1 / Ore 2) arises and how the mine reaches it. Both use
+# the same grid, variogram (Ref04 Table 3), NaCN statistics (Table 2), DRS logic, policies
+# and economics; they differ only in the settings below.
+#
+#   A "threshold" (the sgs-drs branch): high- and low-NaCN patches in every geological zone,
+#     split by the synthetic paleo water table; preferential sampling without ore-type
+#     quotas; one SGS domain with zone means; one staggered top-down mine plan; a block is
+#     Ore 1 when its simulated NaCN is >= 2.4 kg/t, so the ore split changes with the
+#     realization; mine surge capped at 2x the mill rate and stockpile pad at 2X.
+#   B "contact" (the paper-alignment branch, default): the ore type is the location, oxide
+#     above the Ref04 Fig. 15 contact (moved up 28 m) and sulphide below it; Table 2 sample
+#     split (143 oxide / 195 sulphide); oxide and sulphide simulated as separate SGS domains;
+#     two-front mine plan at the Fig. 19a sulphide shares; routing by location, so the ore
+#     split is the same in every realization; no surge or pad cap (Ref04 publishes none).
+MODELS: dict[str, dict[str, dict[str, object]]] = {
+    "threshold": {
+        "geology": {"ore_type_model": "patches", "contact": "synthetic", "contact_shift": 0.0},
+        "hard_data": {"oxide_sample_fraction": None},
+        "sgs": {"domains": "none"},
+        "mine": {"plan": "legacy", "ore_routing": "threshold"},
+        "drs": {"max_surge_factor": 2.0, "stockpile_capacity_factor": 2.0},
+    },
+    "contact": {
+        "geology": {"ore_type_model": "zone", "contact": "fig15", "contact_shift": -28.0},
+        "hard_data": {"oxide_sample_fraction": 143 / 338},
+        "sgs": {"domains": "contact"},
+        "mine": {"plan": "fronts", "ore_routing": "zone"},
+        "drs": {"max_surge_factor": None, "stockpile_capacity_factor": None},
+    },
+}
+DEFAULT_MODEL = "contact"
+
+
+def model_config(model: str = DEFAULT_MODEL) -> ProjectConfig:
+    """A ProjectConfig with the settings of model preset ``model`` ("threshold" or "contact")."""
+    if model not in MODELS:
+        raise ValueError(f"unknown model {model!r}; choose from {tuple(MODELS)}")
+    cfg = ProjectConfig(model=model)
+    for section, values in MODELS[model].items():
+        sub = getattr(cfg, section)
+        for name, value in values.items():
+            if not hasattr(sub, name):
+                raise AttributeError(f"{section} has no setting {name!r}")
+            setattr(sub, name, value)
+    return cfg

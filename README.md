@@ -8,13 +8,30 @@ MIME 527 term project (Fall 2026). Sequential Gaussian Simulation (SGS) is integ
 - Why the results differ from Ref04: [`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)
 - `Mining-Project/` is the earlier stockpile DRS, kept for reference only
 
-On `paper-alignment`, workface sampling matches Ref04 Table 2's **143 oxide / 195
-sulphide** counts, and the DRS allows the uncapped mine surge described on p. 14.
-The previous 2x mine-rate and 2X storage limits remain optional engineering assumptions.
-The controlled comparison and unresolved discrepancies are documented at the start of
-[`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md). Throughput is closer to Ref04, but
-stockpile accumulation is much larger than its description and the NaCN reduction is
-still not reproduced. The tracked `results/` files are historical, not new-default runs.
+## Two models
+
+The code holds two models of how the ore type (Ore 1 sulphide / Ore 2 oxide) arises and how
+the mine reaches it. Pick one with `--model` on any command (`config.MODELS`,
+`config.model_config`). Both use the same grid, variogram (Ref04 Table 3), NaCN statistics
+(Table 2), DRS logic, policies and economics.
+
+| | Model A: `threshold` (the `sgs-drs` branch) | Model B: `contact` (default, `paper-alignment`) |
+|---|---|---|
+| Ore type of a block | simulated NaCN ≥ 2.4 kg/t, so it changes with the realization | location: below the oxide/sulphide contact is Ore 1, the same in every realization |
+| Synthetic geology | high- and low-NaCN patches in every zone | oxide above the contact, sulphide below it |
+| Oxide/sulphide contact | synthetic wavy, faulted paleo water table | Ref04 Fig. 15 line, moved up 28 m |
+| Workface samples | preferential, no ore-type quota | Table 2 split, 143 oxide / 195 sulphide |
+| SGS | one domain, SK mean per geological zone | oxide and sulphide simulated as separate domains |
+| Mine plan | one staggered top-down front | two fronts at the Fig. 19a sulphide shares |
+| Mine surge / stockpile pad | capped at 2× the mill rate / 2X | no cap (Ref04 p. 14 publishes none) |
+
+Model A run on this code gives the same SGS realizations, hard data, throughput and NaCN as
+the `sgs-drs` branch. The only differences are DRS bug fixes made since, such as no
+zero-length campaign at day 1,500, which changes some campaign and surge counts by one.
+On model B, throughput is closer to Ref04, but stockpile accumulation is much larger than
+its description, and the NaCN reduction is still not reproduced (see
+[`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)). The tracked `results/` folder is updated
+only by the main run (`full`, model `contact`, dose `block`).
 
 ## Quick start
 
@@ -27,24 +44,22 @@ python -m sgs_drs demo                # 3 realizations, about 1 min; use this fo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 1-2 min after the full run)
 python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (under 1 min)
-python -m sgs_drs plan-compare -n 3   # legacy plan vs Ref04 Fig. 18b reconstruction, paired runs (about 30 s); output/plan-compare/
-python -m sgs_drs paper-compare -n 3  # isolate sampling and surge changes; output/paper-compare/ (tables and figures/)
+python -m sgs_drs plan-compare -n 3   # two-front, legacy and Ref04 Fig. 18b plans, paired runs (about 30 s)
+python -m sgs_drs paper-compare -n 3  # isolate the sampling and surge-cap changes
 python -m sgs_drs paper-compare --plots-only  # redraw the paper-compare figures from the saved tables
-python -m sgs_drs demo --nacn mode    # any command: charge the Table 5 mode doses, not the SGS block NaCN of the feed; output/<command>-mode/
+python -m sgs_drs demo --nacn mode    # any command: charge the Table 5 mode doses, not the SGS block NaCN of the feed
+python -m sgs_drs full --model threshold   # any command: model A instead of model B
+python run_all_options.py -n 100      # every command, both models, both doses (benchmark first, then the models in parallel)
 python -m pytest tests
 ```
 
 How to read the result tables: [`results/HOW_TO_READ_RESULTS.md`](results/HOW_TO_READ_RESULTS.md).
 
-To restore the previous sampling and engineering limits programmatically:
+In Python, `model_config("threshold")` or `model_config("contact")` from `sgs_drs.config` gives the full configuration of a model.
 
-```python
-cfg.hard_data.oxide_sample_fraction = None
-cfg.drs.max_surge_factor = 2.0
-cfg.drs.stockpile_capacity_factor = 2.0
-```
+Outputs go to `output/<command>-<model>-<dose>/`, e.g. `output/full-contact-block/` or `output/plan-compare-threshold-mode/`. Each holds its tables and a `figures/` folder. The benchmark depends on neither the model nor the dose and goes to `output/benchmark/`. `run_all_options.py` also writes each command's console output to `output/logs/`.
 
-Outputs go to `output/<command>/`. The SGS realizations are cached in `output/`, so later runs only redo the DRS (about 2 min). The cache file name is a fingerprint of the settings and of the code that produces the realizations, so changing the geology, data, variogram or SGS settings, or that code, starts a fresh simulation. The full run also stops if the realizations do not honour the hard data.
+The SGS realizations are cached per model in `output/sgs_realizations/<model>/sgs_<fingerprint>.npz`, so later runs only redo the DRS (about 2 min). The fingerprint covers the settings and the code that produce the realizations, so changing the geology, data, variogram or SGS settings, or that code, starts a fresh simulation. Each file stores its model name and fingerprint, which are checked when it is read, and has a `.json` note of its settings next to it. Files are written to a temporary name and then renamed, so the two models (or two runs of one model) can run at the same time without sharing or corrupting a cache. The full run also stops if the realizations do not honour the hard data.
 
 ---
 
@@ -346,7 +361,7 @@ synthetic vein ─► 338 fictitious samples ─► cell declustering ─► nor
 
 | Module | What it does |
 |---|---|
-| `config.py` | All parameters, with sources |
+| `config.py` | All parameters, with sources, and the two model presets (`MODELS`, `model_config`) |
 | `grid.py` | 1,200 m × 480 m long section, 4 m nodes, 15 panels of 2,400 nodes, 30 levels of 16 m |
 | `synthetic_geology.py` | The fictitious "truth": vein outline, NaCN zones, Au/Ag grades, vein width |
 | `hard_data.py` | 338 workface samples, as in Ref04, preferentially in sulphide-rich zones |
@@ -364,7 +379,9 @@ synthetic vein ─► 338 fictitious samples ─► cell declustering ─► nor
 | `pipeline.py` | Setup, parallel cached SGS, parallel DRS sweep |
 | `optimize.py` | Bayesian optimisation of Y/X |
 | `report.py`, `plots.py` | Tables, validation and figures |
-| `__main__.py` | Command line (`demo`, `full`, `single`) |
+| `__main__.py` | Command line (`demo`, `full`, `single`, `optimize`, `benchmark`, `plan-compare`, `paper-compare`; `--model`, `--nacn`) |
+| `paper_compare.py`, `paper_plots.py` | Sampling and surge-cap comparison and its figures |
+| `../run_all_options.py` | Every command on both models and both doses |
 
 ---
 
