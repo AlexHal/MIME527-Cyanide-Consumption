@@ -3,13 +3,15 @@
 This module stands in for reality. The SGS never sees these fields, only the samples drawn
 from them (hard_data.py). Keeping the truth lets us check the SGS realizations against it.
 
-NaCN zoning (after Ref04 Fig. 3), three zones split by a wavy, fault-offset paleo water table:
-  * oxide zone above the water table: mostly low NaCN (Ore 2)
-  * supergene band just below it: strongly cyanicidal Cu sulphides, mostly Ore 1
-  * primary sulphide zone deeper: mixed, chalcopyrite (not cyanicidal) interleaved with
-    bornite strands and rhodochrosite (cyanicidal)
-Zone boundaries are sharp and step across faults. Inside each zone a correlated latent
-field decides which patches are high-NaCN, so each zone keeps strands of the other type.
+NaCN zoning (after Ref04 Fig. 3), three zones split by the paleo water table (the oxide/
+sulphide contact, from Ref04 Fig. 15 by default):
+  * oxide zone above the contact
+  * supergene band just below it (chalcocite, covellite)
+  * primary sulphide zone deeper (chalcopyrite, with bornite strands and rhodochrosite)
+ore_type_model "zone" (default): the ore type is the location, oxide above the contact and
+sulphide below it, and the NaCN of each follows Ref04 Table 2 (so low-NaCN sulphide and
+high-NaCN oxide both occur). ore_type_model "patches" (earlier model): inside each zone a
+correlated latent field picks high-NaCN patches, so each zone keeps strands of the other type.
 The NaCN fields have the spatial structure measured at El Penon (Ref04 Table 3: nugget and
 two spherical structures, major axis dipping 35 deg), so the samples show a variogram like
 Ref04 Fig. 16.
@@ -112,8 +114,43 @@ def vein_outline(grid: Grid, cfg: SyntheticGeologyConfig, rng: np.random.Generat
     return edge_distance > 0, edge_distance
 
 
+# Ref04 Fig. 15 dashed oxide/sulphide contact (the boundary of the in-situ mineralogical
+# classification; not the present-day water table). Centres of the visible dashes, digitized
+# from the embedded figure image (axis fit residuals <= 3.2 m North, <= 1.1 m Level; dash
+# thickness about 5 m of Level). Gaps where sample dots hide the line (North 233-330,
+# 434-533, 638-697, 697-772) are interpolated; inside 697-772 the drawn line steps up steeply
+# near North 750-770, so linear interpolation there is uncertain by up to about 40 m.
+FIG15_CONTACT = np.array([
+    (-8.9, 243.1), (26.5, 243.6), (61.6, 244.9), (95.4, 253.1), (129.8, 262.5), (164.5, 265.7),
+    (199.3, 260.1), (233.3, 251.0), (330.5, 214.3), (365.7, 211.1), (400.5, 211.9), (433.8, 223.0),
+    (533.2, 237.7), (567.5, 230.3), (602.8, 227.0), (637.8, 232.0), (697.3, 256.1), (772.3, 305.7),
+    (807.5, 305.8), (845.3, 302.8), (878.5, 300.5), (913.6, 298.1), (948.5, 295.5), (983.5, 291.5),
+    (1018.8, 287.6), (1053.5, 283.8), (1087.5, 279.0), (1123.2, 272.5), (1158.1, 268.0), (1189.4, 260.3)])
+
+
+def fig15_contact_level(north: np.ndarray) -> np.ndarray:
+    """Level (m) of the Fig. 15 contact at each North (m), linear between digitized points."""
+    return np.interp(north, FIG15_CONTACT[:, 0], FIG15_CONTACT[:, 1])
+
+
 def water_table_depth(x: np.ndarray, cfg: SyntheticGeologyConfig) -> np.ndarray:
-    """Depth of the paleo water table at strike position x: irregular undulation plus faults.
+    """Depth (m below the grid top) of the oxide/sulphide contact at strike position x.
+
+    contact "fig15": the Ref04 Fig. 15 line at depth = contact_level_datum - Level.
+    contact "synthetic": see _synthetic_water_table_depth. Both are moved by contact_shift.
+    """
+    x = np.asarray(x, float)
+    if cfg.contact == "fig15":
+        depth = cfg.contact_level_datum - fig15_contact_level(x)
+    elif cfg.contact == "synthetic":
+        depth = _synthetic_water_table_depth(x, cfg)
+    else:
+        raise ValueError(f"unknown contact {cfg.contact!r}")
+    return depth + cfg.contact_shift
+
+
+def _synthetic_water_table_depth(x: np.ndarray, cfg: SyntheticGeologyConfig) -> np.ndarray:
+    """Depth of the synthetic paleo water table at strike position x: irregular undulation plus faults.
 
     The undulation is a seeded sum of sine waves with wavelengths from
     ``water_table_wave_length`` down to about 1/20 of it, amplitudes falling as 1/k^1.2
@@ -136,10 +173,15 @@ def water_table_depth(x: np.ndarray, cfg: SyntheticGeologyConfig) -> np.ndarray:
 
 
 def high_nacn_probability(x: np.ndarray, z: np.ndarray, cfg: SyntheticGeologyConfig) -> np.ndarray:
-    """Share of high-NaCN ground by zone, with sharp (logistic) boundaries between zones."""
+    """Share of high-NaCN (Ore 1) ground by zone, with sharp (logistic) boundaries between
+    zones. ore_type_model "zone": 0 above the contact, 1 below it."""
     wt = water_table_depth(x, cfg)
     w = cfg.boundary_width
     below_wt = expit((z - wt) / w)                                # 0 above, 1 below
+    if cfg.ore_type_model == "zone":
+        return below_wt
+    if cfg.ore_type_model != "patches":
+        raise ValueError(f"unknown ore_type_model {cfg.ore_type_model!r}")
     below_sg = expit((z - wt - cfg.supergene_thickness) / w)      # 1 in the primary zone
     in_supergene = below_wt - below_sg
     return (cfg.p_high_oxide_zone * (1 - below_wt) + cfg.p_high_supergene * in_supergene
@@ -150,7 +192,8 @@ def high_nacn_probability(x: np.ndarray, z: np.ndarray, cfg: SyntheticGeologyCon
 class TrueOrebody:
     """All synthetic fields on the grid (flat arrays, one value per node)."""
 
-    is_sulphide: np.ndarray   # bool: high-NaCN (Ore 1) ground
+    is_sulphide: np.ndarray   # bool: Ore 1 ground (below the contact for ore_type_model "zone",
+                              # the high-NaCN patches for "patches")
     nacn: np.ndarray          # kg/t
     au: np.ndarray            # g/t, undiluted
     ag: np.ndarray            # g/t, undiluted
@@ -184,16 +227,19 @@ def build_true_orebody(grid: Grid, cfg: SyntheticGeologyConfig, vario: Variogram
                          for s in vario.structures),
         major_angle_deg=vario.major_angle_deg)
     latent = variogram_random_field(grid, rng, continuous)
-    is_high = ndtr(latent) > 1.0 - p_high
     wt = water_table_depth(grid.x, cfg)
     zone = np.where(grid.z < wt, 0, np.where(grid.z < wt + cfg.supergene_thickness, 1, 2))
+    # "zone": the ore type is the location (sharp contact); "patches": the latent field
+    is_high = zone >= 1 if cfg.ore_type_model == "zone" else ndtr(latent) > 1.0 - p_high
 
     # --- NaCN within each facies: follows the latent field (correlation rho) plus a Table 3
     # field with its nugget, so values change gradually toward a facies boundary. Ranked
     # within each facies and zone, so the oxide and sulphide values follow Table 2 in every
     # zone (a global ranking would give the few sulphide patches of the oxide zone only the
     # highest values, and the supergene zone only the lowest).
-    rho = cfg.nacn_facies_correlation
+    # The patches model ties the values to its facies field (rho, tuned so the patches plus
+    # values give Table 3); the zone model has no patches, so its values are the Table 3 field.
+    rho = cfg.nacn_facies_correlation if cfg.ore_type_model == "patches" else 0.0
     other = variogram_random_field(grid, rng, vario)
     w = _normal_scores_within(rho * latent + np.sqrt(1 - rho ** 2) * other, 3 * is_high + zone)
     nacn = np.where(

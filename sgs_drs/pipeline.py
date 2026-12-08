@@ -24,11 +24,24 @@ from .drs import MiningSystemDRS
 from .grid import Grid
 from .hard_data import generate_hard_data
 from .kpi import run_kpis
-from .mine_plan import BlendTargets, MiningSequence, ParcelTable, build_mining_sequence, build_parcels
+from .fronts_plan import FrontsPlan, build_fronts_plan
+from .mine_plan import BlendTargets, MiningSequence, ParcelTable, build_mining_sequence, build_parcels, route_ore1
 from .normal_score import NormalScoreTransform
-from .sgs import SGSInputs, prepare_inputs, simulate_realization, zone_sk_means
+from .sgs import SGSInputs, prepare_inputs, simulate_domains, simulate_realization, zone_sk_means
 from .synthetic_geology import TrueOrebody, build_true_orebody
 from .variogram import VariogramModel, scaled_variogram
+
+
+@dataclass
+class SGSDomain:
+    """One SGS domain with a hard boundary (SGSConfig.domains = "contact")."""
+
+    name: str
+    nodes: np.ndarray                   # bool per grid node: in this domain
+    data: np.ndarray                    # bool per hard datum: in this domain
+    decl: DeclusterResult
+    transform: NormalScoreTransform
+    inputs: SGSInputs
 
 
 @dataclass
@@ -43,7 +56,9 @@ class Setup:
     transform: NormalScoreTransform
     vario: VariogramModel
     sgs_inputs: SGSInputs
-    sequence: MiningSequence
+    sequence: MiningSequence            # the plan of the main runs (cfg.mine.plan)
+    fronts: FrontsPlan | None = None    # the same plan with its periods, if cfg.mine.plan = "fronts"
+    sgs_domains: list[SGSDomain] | None = None   # SGSConfig.domains = "contact"; else sgs_inputs is used
 
 
 def build_setup(cfg: ProjectConfig) -> Setup:
@@ -59,6 +74,9 @@ def build_setup(cfg: ProjectConfig) -> Setup:
                                      tail_max=max(g.oxide_nacn_max, g.sulphide_nacn_max))
     vario = VariogramModel(cfg.variogram)
     node_mean, vario_sk = None, vario
+    domains = sgs_domains(cfg, grid, truth, hard, vario) if cfg.sgs.domains == "contact" else None
+    if cfg.sgs.domains not in ("contact", "none"):
+        raise ValueError(f"unknown SGS domains {cfg.sgs.domains!r}")
     if cfg.sgs.zone_means:
         # The zones come from the paleo water table, which is interpreted from drilling and
         # mapping (Ref04: such features are identified early); here we use the synthetic one.
@@ -72,7 +90,59 @@ def build_setup(cfg: ProjectConfig) -> Setup:
                             active=None if cfg.sgs.simulate_full_rectangle else truth.vein,
                             node_mean=node_mean)
     sequence = build_mining_sequence(grid, truth, cfg.mine)
-    return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence)
+    fronts = None
+    if cfg.mine.plan == "fronts":
+        if cfg.mine.blend_plan:
+            raise ValueError("mine.blend_plan replans the legacy sequence; use it with mine.plan = 'legacy'")
+        fronts = fronts_plan_for(cfg, sequence, truth)
+        sequence = fronts.sequence(cfg.mine.parcel_target_tonnes)
+    elif cfg.mine.plan != "legacy":
+        raise ValueError(f"unknown mine plan {cfg.mine.plan!r}")
+    return Setup(cfg, grid, truth, hard, decl, transform, vario, inputs, sequence, fronts, domains)
+
+
+def sgs_domains(cfg: ProjectConfig, grid: Grid, truth: TrueOrebody, hard: pd.DataFrame,
+                vario: VariogramModel) -> list[SGSDomain]:
+    """Oxide and sulphide domains split at the mapped contact (truth.zone: the contact is
+    interpreted from mapping and drilling, as Ref04 Fig. 15 draws it). Each domain is
+    declustered and transformed on its own data, with tails at its Ref04 Table 2 range, and
+    uses the Table 3 variogram."""
+    g = cfg.geology
+    if g.ore_type_model != "zone":
+        raise ValueError("SGS domains 'contact' need the zone geology; use sgs.domains = 'none'")
+    hx, hz, v = hard["x"].to_numpy(), hard["z"].to_numpy(), hard["nacn"].to_numpy()
+    data_zone = truth.zone[grid.node_at(hx, hz)]
+    base = np.ones(grid.n_nodes, bool) if cfg.sgs.simulate_full_rectangle else truth.vein
+    out = []
+    for k, (name, nodes, data, lo, hi) in enumerate((
+            ("oxide", truth.zone == 0, data_zone == 0, g.oxide_nacn_min, g.oxide_nacn_max),
+            ("sulphide", truth.zone >= 1, data_zone >= 1, g.sulphide_nacn_min, g.sulphide_nacn_max))):
+        if data.sum() < 10:
+            raise ValueError(f"only {int(data.sum())} hard data in the {name} domain")
+        dec = decluster(np.column_stack([hx[data], hz[data]]), v[data], cfg.decluster)
+        tr = NormalScoreTransform(v[data], dec.weights, tail_min=lo, tail_max=hi)
+        inp = prepare_inputs(grid, hx[data], hz[data], v[data], tr, vario, cfg.sgs, active=base & nodes)
+        inp.stream = k + 1
+        out.append(SGSDomain(name, nodes, data, dec, tr, inp))
+    return out
+
+
+def simulate_setup(setup: Setup, realization: int) -> np.ndarray:
+    """One SGS realization (kg/t per node) with the setup's domains."""
+    if setup.sgs_domains:
+        return simulate_domains([d.inputs for d in setup.sgs_domains], realization)
+    return simulate_realization(setup.sgs_inputs, realization)
+
+
+def fronts_plan_for(cfg: ProjectConfig, legacy: MiningSequence, truth: TrueOrebody) -> FrontsPlan:
+    """The two-front plan (fronts_plan.py) on the blocks of the legacy sequence."""
+    from .ref04_plan import FIG19A_SULPHIDE_KT, FIG19A_TOTAL_KT, period_capacity
+
+    n1 = int(round(cfg.drs.stage2_start_day / cfg.drs.period_days))
+    cap = period_capacity(cfg.drs, cfg.mine.plan_capacity, cfg.ref04_plan.max_periods)
+    share = FIG19A_SULPHIDE_KT / FIG19A_TOTAL_KT
+    after = FIG19A_SULPHIDE_KT[n1:].sum() / FIG19A_TOTAL_KT[n1:].sum()
+    return build_fronts_plan(legacy, truth.zone >= 1, cap, share, after)
 
 
 def _workers(cfg: ProjectConfig, n_tasks: int) -> int:
@@ -98,7 +168,7 @@ def _init_worker(cfg: ProjectConfig) -> None:
 
 def _simulate_one(realization: int) -> tuple[int, np.ndarray]:
     assert _SETUP is not None
-    return realization, simulate_realization(_SETUP.sgs_inputs, realization).astype(np.float32)
+    return realization, simulate_setup(_SETUP, realization).astype(np.float32)
 
 
 # Modules whose code changes the realizations (from the synthetic orebody to the SGS itself).
@@ -183,7 +253,9 @@ def plan_mine(setup: Setup, reals: np.ndarray) -> None:
 
 
 def parcels_for(setup: Setup, nacn: np.ndarray) -> ParcelTable:
-    return build_parcels(setup.sequence, setup.grid, nacn, setup.cfg.mine.ore_type_threshold)
+    m = setup.cfg.mine
+    ore1 = route_ore1(nacn, setup.truth, m.ore_routing, m.ore_type_threshold)
+    return build_parcels(setup.sequence, setup.grid, nacn, m.ore_type_threshold, ore1=ore1)
 
 
 def policy_grid(cfg: ProjectConfig) -> list[dict]:

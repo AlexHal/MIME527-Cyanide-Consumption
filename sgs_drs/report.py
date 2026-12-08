@@ -179,25 +179,49 @@ def chi_square_histogram(sample: np.ndarray, ref_values: np.ndarray, ref_weights
 
 
 def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
-    """Checks that the realizations honour the data, the histogram and the variogram."""
+    """Checks that the realizations honour the data, the histogram and the variogram.
+
+    With SGS domains (a hard boundary at the contact) the reference histogram is each
+    domain's declustered data, weighted by the domain's share of the vein, and the normal
+    scores and variograms are taken in each domain with its own transform (averaged by vein
+    share). Without domains: the declustered data and the global transform.
+    """
     hd = setup.hard
-    nodes, data_scores = setup.sgs_inputs.hard_nodes, setup.sgs_inputs.hard_scores
-    data_values = setup.transform.back(data_scores)
-    honour = float(np.max(np.abs(reals[:, nodes] - data_values[None, :])))
-    vein = setup.truth.vein                      # only nodes inside the vein are simulated
-    reals = reals[:, vein]
-    ks = [ks_statistic(r, hd.nacn.to_numpy(), setup.decl.weights) for r in reals]
-    chi = [chi_square_histogram(r, hd.nacn.to_numpy(), setup.decl.weights) for r in reals]
-    scores = setup.transform.forward(reals)
-    rng = np.random.default_rng(0)
-    sub_v = rng.choice(reals.shape[1], 1500, replace=False)
-    sub = np.flatnonzero(vein)[sub_v]
-    xy = setup.grid.xy[sub]
+    vein = setup.truth.vein                      # only nodes inside the vein are mined
+    doms = getattr(setup, "sgs_domains", None)
+    if doms:
+        honour = max(float(np.max(np.abs(reals[:, d.inputs.hard_nodes]
+                                         - d.transform.back(d.inputs.hard_scores)[None, :]))) for d in doms)
+        ref_w = np.zeros(len(hd))
+        parts = []
+        for d in doms:
+            share = float((vein & d.nodes).sum() / vein.sum())
+            ref_w[d.data] = d.decl.weights / d.decl.weights.sum() * share
+            parts.append((d.name, vein & d.nodes, d.transform, share, d.decl.declustered_mean))
+    else:
+        nodes, data_scores = setup.sgs_inputs.hard_nodes, setup.sgs_inputs.hard_scores
+        honour = float(np.max(np.abs(reals[:, nodes] - setup.transform.back(data_scores)[None, :])))
+        ref_w = setup.decl.weights
+        parts = [("vein", vein, setup.transform, 1.0, setup.decl.declustered_mean)]
+    rv = reals[:, vein]
+    ks = [ks_statistic(r, hd.nacn.to_numpy(), ref_w) for r in rv]
+    chi = [chi_square_histogram(r, hd.nacn.to_numpy(), ref_w) for r in rv]
     ang = setup.cfg.variogram.major_angle_deg
-    vg = []
-    for r in scores[:n_variogram]:
-        lags, gam, cnt = experimental_variogram(xy, r[sub_v], ang, lag=15, n_lags=10)
-        vg.append(gam)
+    vg_parts, ns_mean, ns_var, per_domain = [], 0.0, 0.0, {}
+    for name, mask, tr, share, dmean in parts:
+        idx = np.flatnonzero(mask)
+        scores = tr.forward(reals[:, idx])
+        ns_mean += share * float(scores.mean())
+        ns_var += share * float(scores.var(axis=1).mean())
+        sub_v = np.random.default_rng(0).choice(len(idx), min(1500, len(idx)), replace=False)
+        xy = setup.grid.xy[idx[sub_v]]
+        vg = []
+        for r in scores[:n_variogram]:
+            lags, gam, cnt = experimental_variogram(xy, r[sub_v], ang, lag=15, n_lags=10)
+            vg.append(gam)
+        vg_parts.append((share, np.nanmean(vg, axis=0)))
+        per_domain[name] = {"vein_share": share, "realization_mean": float(reals[:, idx].mean()),
+                            "truth_mean": float(setup.truth.nacn[idx].mean()), "declustered_data_mean": float(dmean)}
     h = lags
     model = setup.vario.gamma_from_offsets(h * np.cos(np.deg2rad(ang)), h * np.sin(np.deg2rad(ang)))
     return {
@@ -211,18 +235,19 @@ def sgs_validation(setup, reals: np.ndarray, n_variogram: int = 5) -> dict:
         "chi2_dof": int(np.median([c[1] for c in chi])),
         "chi2_p_median": float(np.median([c[2] for c in chi])),
         "chi2_share_p_above_0_05": float(np.mean([c[2] > 0.05 for c in chi])),
-        "declustered_data_mean": float(setup.decl.declustered_mean),
+        "declustered_data_mean": float(sum(p[3] * p[4] for p in parts)),
         "naive_data_mean": float(setup.decl.naive_mean),
-        "realization_mean_avg": float(reals.mean()),
+        "realization_mean_avg": float(rv.mean()),
         "truth_mean": float(setup.truth.nacn[vein].mean()),
-        "normal_score_mean_avg": float(scores.mean()),
-        "normal_score_var_avg": float(scores.var(axis=1).mean()),
-        "sulphide_fraction_avg": float((reals >= setup.cfg.mine.ore_type_threshold).mean()),
+        "normal_score_mean_avg": ns_mean,
+        "normal_score_var_avg": ns_var,
+        "share_at_or_above_threshold_avg": float((rv >= setup.cfg.mine.ore_type_threshold).mean()),
         "sulphide_fraction_truth": float(setup.truth.is_sulphide[vein].mean()),
         "variogram_lags_m": [round(float(x), 1) for x in h],
         "variogram_model": [round(float(x), 3) for x in model],
-        "variogram_realizations_mean": [round(float(x), 3) for x in np.nanmean(vg, axis=0)],
+        "variogram_realizations_mean": [round(float(x), 3) for x in sum(w * g for w, g in vg_parts)],
         "declustering_cell_m": float(setup.decl.best_cell_size),
+        "domains": per_domain,
     }
 
 

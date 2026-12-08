@@ -39,7 +39,7 @@ import pandas as pd
 from .config import DRSConfig, MineConfig, Ref04PlanConfig, SyntheticGeologyConfig
 from .grid import Grid
 from .mine_plan import BlockModel, ParcelTable, build_block_model, level_order
-from .synthetic_geology import TrueOrebody, water_table_depth
+from .synthetic_geology import FIG15_CONTACT, TrueOrebody, fig15_contact_level, water_table_depth  # noqa: F401
 
 # ---------------------------------------------------------------------- Ref04 sources
 # Fig. 18b, rows top to bottom, W = waste in the authors' orebody (reference only)
@@ -91,18 +91,8 @@ FIG19B_KGPT = {
         2.71, 2.50, 2.69, 2.73, 2.26, 2.68, 2.70, 2.66, 2.69, 2.74, 2.58, 2.82, 2.25, 2.38, 2.33, 2.30]),
 }
 
-# Ref04 Fig. 15 dashed oxide/sulphide contact (the boundary of the in-situ mineralogical
-# classification; not the present-day water table). Centres of the visible dashes, digitized
-# from the embedded figure image (axis fit residuals <= 3.2 m North, <= 1.1 m Level; dash
-# thickness about 5 m of Level). Gaps where sample dots hide the line (North 233-330,
-# 434-533, 638-697, 697-772) are interpolated; inside 697-772 the drawn line steps up steeply
-# near North 750-770, so linear interpolation there is uncertain by up to about 40 m.
-FIG15_CONTACT = np.array([
-    (-8.9, 243.1), (26.5, 243.6), (61.6, 244.9), (95.4, 253.1), (129.8, 262.5), (164.5, 265.7),
-    (199.3, 260.1), (233.3, 251.0), (330.5, 214.3), (365.7, 211.1), (400.5, 211.9), (433.8, 223.0),
-    (533.2, 237.7), (567.5, 230.3), (602.8, 227.0), (637.8, 232.0), (697.3, 256.1), (772.3, 305.7),
-    (807.5, 305.8), (845.3, 302.8), (878.5, 300.5), (913.6, 298.1), (948.5, 295.5), (983.5, 291.5),
-    (1018.8, 287.6), (1053.5, 283.8), (1087.5, 279.0), (1123.2, 272.5), (1158.1, 268.0), (1189.4, 260.3)])
+# Ref04 Fig. 15 contact: FIG15_CONTACT, digitized in synthetic_geology.py (the geology uses it).
+
 
 
 def fig18b() -> np.ndarray:
@@ -111,9 +101,6 @@ def fig18b() -> np.ndarray:
     return np.array([[0 if v == "W" else int(v) for v in r] for r in rows], int)
 
 
-def fig15_contact_level(north: np.ndarray) -> np.ndarray:
-    """Level (m) of the Fig. 15 contact at each North (m), linear between digitized points."""
-    return np.interp(north, FIG15_CONTACT[:, 0], FIG15_CONTACT[:, 1])
 
 
 def level_of_depth(z, datum: float):

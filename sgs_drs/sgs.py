@@ -49,6 +49,7 @@ class SGSInputs:
     cov_table: NodeCovarianceTable
     active: np.ndarray              # bool per node: inside the vein (the simulation domain)
     node_mean: np.ndarray           # SK mean of each node in normal-score units
+    stream: int = 0                 # random stream of a domain (0: the single-domain streams)
 
 
 def prepare_inputs(grid: Grid, x: np.ndarray, z: np.ndarray, nacn: np.ndarray,
@@ -149,9 +150,21 @@ def simulate_realization(inp: SGSInputs, realization: int) -> np.ndarray:
     scores[inp.hard_nodes] = inp.hard_scores
     is_hard[inp.hard_nodes] = True
 
-    order_rng = make_rng(inp.cfg.master_seed, realization, 0)
+    extra = (inp.stream,) if inp.stream else ()          # independent streams per domain
+    order_rng = make_rng(inp.cfg.master_seed, realization, 0, *extra)
     panel_order = fisher_yates_shuffle(np.arange(grid.n_panels), order_rng)
     for panel in panel_order:
-        rng = make_rng(inp.cfg.master_seed, realization, 1 + int(panel))
+        rng = make_rng(inp.cfg.master_seed, realization, 1 + int(panel), *extra)
         simulate_panel(inp, int(panel), scores, is_hard, rng)
     return inp.transform.back(scores)
+
+
+def simulate_domains(inputs: list[SGSInputs], realization: int) -> np.ndarray:
+    """One realization over several domains with hard boundaries: each domain is simulated
+    with its own data, transform and random streams on its own nodes (``active``), then the
+    domains are merged. Nodes in no domain stay NaN."""
+    out = np.full(inputs[0].grid.n_nodes, np.nan)
+    for inp in inputs:
+        v = simulate_realization(inp, realization)
+        out[inp.active] = v[inp.active]
+    return out

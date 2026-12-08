@@ -51,15 +51,17 @@ class GridConfig:
 class SyntheticGeologyConfig:
     """Parameters of the fictitious orebody from which the hard data and grades come.
 
-    NaCN zoning follows the profile in Ref04 Fig. 3, with three zones separated by a wavy,
-    fault-offset paleo water table:
-      * oxide zone above the water table: mostly low NaCN, a few sulphide relics
-      * supergene band just below it (chalcocite/covellite): strongly cyanicidal
-      * primary sulphide zone deeper: mixed, because chalcopyrite is not cyanicidal but
-        bornite strands and rhodochrosite are (Ref04 Fig. 6 and Discussion)
-    Zone boundaries are sharp (a few metres) and step across faults, so a drift can pass
-    from oxide to sulphide within metres, as described at El Penon.
-    NaCN statistics per ore type follow Ref04 Table 2.
+    NaCN zoning follows the profile in Ref04 Fig. 3: oxide zone above the paleo water table,
+    supergene band (chalcocite/covellite) just below it, primary sulphide zone deeper.
+
+    ore_type_model "zone" (default): the ore type is the location. Everything above the
+    contact is oxide, everything below it (supergene band and primary zone) is sulphide; no
+    oxide lies deeper. NaCN follows Ref04 Table 2 per ore type (oxide 1.61 +- 0.84, sulphide
+    3.22 +- 1.08 kg/t), so sulphide can need little NaCN (Table 2 minimum 0.63 kg/t, e.g.
+    chalcopyrite) and oxide a lot (maximum 3.49 kg/t).
+    ore_type_model "patches" (the earlier model): high- and low-NaCN patches in every zone, in
+    the shares p_high_*; the ore type is then the high-NaCN facies, not the location.
+    NaCN within each zone has the Ref04 Table 3 spatial structure.
     """
 
     seed: int = 20261201
@@ -72,7 +74,21 @@ class SyntheticGeologyConfig:
     vein_shape_exponent: float = 6.0             # 2 = ellipse, larger = boxier
     vein_outline_roughness: float = 0.03         # relative amplitude of the ragged edge
     vein_taper_fraction: float = 0.05            # width thins to zero over this last share of the outline
-    # Paleo water table (Ref04 Fig. 15 dashed line): mean depth, undulation and fault throws.
+    ore_type_model: str = "zone"                 # "zone" | "patches" (see the docstring)
+    # Oxide/sulphide contact (paleo water table, top of the supergene band):
+    #   "fig15": the dashed line digitized from Ref04 Fig. 15 (Level, m), placed on the grid
+    #            with Level = contact_level_datum - depth (no published datum: grid top = Level 600,
+    #            the same assumption as Ref04PlanConfig.level_datum)
+    #   "synthetic": the wavy, fault-offset line below (water_table_depth, waves and faults)
+    contact: str = "fig15"
+    contact_level_datum: float = 600.0           # m, Level of the grid top (must equal Ref04PlanConfig.level_datum)
+    # m, added to the contact depth (+ = deeper). Ref04 gives the contact's shape (Fig. 15) but
+    # no datum for our grid, so its height is a free assumption. -28 m (calibration): the vein
+    # then holds the sulphide and oxide ore that the Fig. 19a shares need over P1-P50 at the
+    # nameplate tonnage (fronts plan: >= 1,121 kt sulphide and >= 2,305 kt oxide; -25 to -29 m
+    # works). At 0 m the sulphide front runs out in P42.
+    contact_shift: float = -28.0
+    # Paleo water table for contact = "synthetic": mean depth, undulation and fault throws.
     # A negative throw lifts the boundary east of the fault (as at about 780 m in Fig. 15).
     water_table_depth: float = 240.0             # m below the top; no published depth, read off Ref04 Fig. 15/17 (mid-profile)
     water_table_wave_amplitude: float = 12.0     # m, RMS of the irregular undulation
@@ -83,7 +99,7 @@ class SyntheticGeologyConfig:
     # just below it, and the primary sulphide zone deeper.
     supergene_thickness: float = 50.0            # m, band below the water table
     boundary_width: float = 4.0                  # m, sharpness of zone boundaries
-    # Share of high-NaCN (Ore 1) ground in each zone
+    # Share of high-NaCN (Ore 1) ground in each zone (ore_type_model "patches" only)
     p_high_oxide_zone: float = 0.15              # sulphide relics; Stage 1 feed about 30% sulphide (Ref04 Figs. 19a, 22: about 28-30%)
     p_high_supergene: float = 0.85               # chalcocite, covellite: strongly cyanicidal
     p_high_primary: float = 0.42                 # chalcopyrite (not cyanicidal) mixed with bornite, rhodochrosite;
@@ -203,8 +219,15 @@ class SGSConfig:
     """
 
     sk_mean: float = 0.0               # global SK mean in normal-score space (declustered N(0,1))
-    # Context-supported means: one declustered SK mean per geological zone (oxide, supergene,
-    # primary), with the zone boundaries taken from the interpreted paleo water table.
+    # Simulation domains:
+    #   "contact" (default; needs SyntheticGeologyConfig.ore_type_model = "zone"): a hard boundary
+    #     at the mapped oxide/sulphide contact. The oxide and the sulphide domain are each
+    #     declustered, normal-score transformed (tails at their Table 2 range) and simulated
+    #     with only their own data, then merged. The usual treatment of a sharp, known contact.
+    #   "none": one domain for the whole vein (the earlier setting, with zone_means)
+    domains: str = "contact"
+    # Context-supported means (domains = "none" only): one declustered SK mean per geological
+    # zone (oxide, supergene, primary), with the zone boundaries taken from the paleo water table.
     zone_means: bool = True
     # Simulate the whole model rectangle (True) or only the nodes inside the vein outline.
     # Only vein nodes are ever sampled or mined either way.
@@ -244,6 +267,15 @@ class MineConfig:
                                        # "productive": hold the A / C blend (20% / 40%), which starves
                                        # B and D of sulphide (tested: further from Ref04)
     parcel_target_tonnes: float = 2000.0
+    # Mine plan of the main runs: "fronts" (fronts_plan.py: an oxide front above the contact
+    # and a sulphide front below it, mixed per period in the Fig. 19a sulphide shares) or
+    # "legacy" (one staggered top-down front, build_mining_sequence)
+    plan: str = "fronts"
+    plan_capacity: str = "nameplate"   # ore per period of the "fronts" plan: "nameplate" or "fig19"
+    # Which pile each block goes to: "zone" (by location: below the contact is Ore 1),
+    # "threshold" (SGS NaCN >= ore_type_threshold) or "facies" (synthetic Ore 1 ground; the
+    # same as "zone" when SyntheticGeologyConfig.ore_type_model = "zone")
+    ore_routing: str = "zone"
 
 
 @dataclass
@@ -367,11 +399,11 @@ class DRSConfig:
     # used only once the pad is full.
     surge_on_likely_stockout: bool = False
     # NaCN dose charged to the feed (headline nacn_kgpt and cost):
-    #   "mode"  (Ref04, used in every result): the fixed dose of the operating mode, Tables 4-5
-    #   "block" (not in Ref04): the SGS NaCN of the blocks actually fed, i.e. the tonnage-weighted
+    #   "mode"  (Ref04 method): the fixed dose of the operating mode, Tables 4-5
+    #   "block" (default): the SGS NaCN of the blocks actually fed, i.e. the tonnage-weighted
     #           NaCN of the pile contents drawn by the mill. The mode then sets only the mill rate
     #           and the blend. Both are always accumulated; this only picks the headline.
-    nacn_dose: str = "mode"
+    nacn_dose: str = "block"
 
 
 # --------------------------------------------------------------------------------------

@@ -159,6 +159,7 @@ def test_nacn_dose_switch_only_changes_the_headline(yx):
 
     p = make_parcels()
     _, res, cfg = run(yx, parcels=p)
+    cfg.nacn_dose = "mode"
     mode_rows = run_kpis(res, cfg, EconomicsConfig())
     cfg_b = copy.deepcopy(cfg)
     cfg_b.nacn_dose = "block"
@@ -210,6 +211,8 @@ def test_etype_plan_reorders_but_keeps_every_block():
     from sgs_drs.mine_plan import BlendTargets, build_mining_sequence
     from sgs_drs.synthetic_geology import build_true_orebody
     c = ProjectConfig()
+    # The E-type plan (off) was built for the patches geology and threshold routing
+    c.geology.ore_type_model, c.geology.contact, c.geology.contact_shift = "patches", "synthetic", 0.0
     grid = Grid(c.grid)
     truth = build_true_orebody(grid, c.geology, c.variogram)
     p_ore1 = (truth.nacn >= c.mine.ore_type_threshold).astype(float)   # a sharp "E-type" for the test

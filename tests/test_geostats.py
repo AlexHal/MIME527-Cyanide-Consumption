@@ -165,10 +165,17 @@ def test_expanding_cholesky_matches_refactorising():
 
 
 # ------------------------------------------------------------------ synthetic truth
-@pytest.fixture(scope="module")
-def truth():
-    from sgs_drs.synthetic_geology import build_true_orebody
+def patches_config() -> ProjectConfig:
+    """The earlier geology: high/low-NaCN patches in every zone, synthetic contact."""
     c = ProjectConfig()
+    c.geology.ore_type_model, c.geology.contact, c.geology.contact_shift = "patches", "synthetic", 0.0
+    return c
+
+
+@pytest.fixture(scope="module", params=["zone", "patches"])
+def truth(request):
+    from sgs_drs.synthetic_geology import build_true_orebody
+    c = ProjectConfig() if request.param == "zone" else patches_config()
     grid = Grid(c.grid)
     return c, grid, build_true_orebody(grid, c.geology, c.variogram)
 
@@ -176,6 +183,20 @@ def truth():
 def test_synthetic_nacn_follows_table2_in_every_zone(truth):
     c, _, t = truth
     g = c.geology
+    if g.ore_type_model == "zone":
+        # The ore type is the location: oxide above the contact, sulphide below it, each
+        # with its Table 2 statistics, so low-NaCN sulphide and high-NaCN oxide both occur.
+        assert np.array_equal(t.is_sulphide, t.zone >= 1)
+        ox, sul = t.vein & (t.zone == 0), t.vein & (t.zone >= 1)
+        assert t.nacn[ox].mean() == pytest.approx(g.oxide_nacn_mean, abs=0.05)
+        assert t.nacn[ox].std() == pytest.approx(g.oxide_nacn_sd, abs=0.1)
+        for z in (1, 2):
+            assert t.nacn[t.vein & (t.zone == z)].mean() == pytest.approx(g.sulphide_nacn_mean, abs=0.1)
+        assert t.nacn[sul].std() == pytest.approx(g.sulphide_nacn_sd, abs=0.1)
+        assert t.nacn[ox].min() >= g.oxide_nacn_min and t.nacn[ox].max() <= g.oxide_nacn_max
+        assert t.nacn[sul].min() >= g.sulphide_nacn_min and t.nacn[sul].max() <= g.sulphide_nacn_max
+        assert (t.nacn[sul] < 2.4).mean() > 0.1 and (t.nacn[ox] >= 2.4).mean() > 0.1
+        return
     means = []
     for z in range(3):                                    # oxide, supergene, primary
         m = t.vein & (t.zone == z)
@@ -186,15 +207,20 @@ def test_synthetic_nacn_follows_table2_in_every_zone(truth):
 
 
 def test_synthetic_nacn_has_the_table3_variogram(truth):
-    """Normal scores of the true NaCN follow the Ref04 Table 3 model up to about 100 m."""
+    """Normal scores of the true NaCN follow the Ref04 Table 3 model up to about 100 m: over the
+    whole vein for the patches model; inside each ore-type domain for the zone model, whose
+    sharp step at the contact sits in the SGS zone means, not in the variogram."""
     from sgs_drs.normal_score import NormalScoreTransform
     from sgs_drs.variogram import experimental_variogram
     c, grid, t = truth
-    sub = np.random.default_rng(0).choice(np.flatnonzero(t.vein), 4000, replace=False)
-    scores = NormalScoreTransform(t.nacn[sub], np.ones(len(sub))).forward(t.nacn[sub])
+    domains = [t.vein] if c.geology.ore_type_model == "patches" else [t.vein & (t.zone == 0), t.vein & (t.zone >= 1)]
     model = VariogramModel(c.variogram)
-    for angle in (c.variogram.major_angle_deg, c.variogram.major_angle_deg + 90):
-        lags, gam, _ = experimental_variogram(grid.xy[sub], scores, angle, lag=25, n_lags=4, bandwidth=1e9)
-        r = np.deg2rad(angle)
-        expected = model.gamma_from_offsets(lags * np.cos(r), lags * np.sin(r))
-        assert np.all(np.abs(gam - expected) < 0.2), (angle, gam, expected)
+    for dom in domains:
+        idx = np.flatnonzero(dom)
+        sub = np.random.default_rng(0).choice(idx, min(4000, len(idx)), replace=False)
+        scores = NormalScoreTransform(t.nacn[sub], np.ones(len(sub))).forward(t.nacn[sub])
+        for angle in (c.variogram.major_angle_deg, c.variogram.major_angle_deg + 90):
+            lags, gam, _ = experimental_variogram(grid.xy[sub], scores, angle, lag=25, n_lags=4, bandwidth=1e9)
+            r = np.deg2rad(angle)
+            expected = model.gamma_from_offsets(lags * np.cos(r), lags * np.sin(r))
+            assert np.all(np.abs(gam - expected) < 0.2), (angle, gam, expected)

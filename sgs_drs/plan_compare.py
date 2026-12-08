@@ -1,4 +1,4 @@
-"""Paired comparison: legacy plan vs the Ref04 Fig. 18b reconstruction, threshold vs facies routing.
+"""Paired comparison of mine plans (two fronts, legacy, Ref04 Fig. 18b reconstruction), zone vs threshold routing.
 
 For every (plan, routing, realization) the same orebody, Au/Ag and SGS realization are used.
 Stage 1 runs once (X = 5,000 t, Y/X = 0); the DRS is paused at the end of the last Stage 1
@@ -28,14 +28,16 @@ from .drs import MiningSystemDRS
 from .grid import Grid
 from .kpi import nacn_kg, stage_kpis
 from .mine_plan import ParcelTable, build_mining_sequence, build_parcels, route_ore1
-from .pipeline import Setup, build_setup, run_sgs
+from .fronts_plan import FrontsPlan
+from .pipeline import Setup, build_setup, fronts_plan_for, run_sgs
 from .ref04_plan import (FIG19A_SULPHIDE_KT, FIG19A_TOTAL_KT, FIG19B_KGPT, N_PERIODS, Ref04Plan, build_plan_parcels,
                          build_ref04_plan, contact_offsets, fig18b, nominal_periods, period_capacity, planned_feed,
                          synthetic_contact_depth)
 from .report import fixed_mode_bounds
 from .synthetic_geology import build_true_orebody
 
-ROUTINGS = ("threshold", "facies")
+ROUTINGS = ("zone", "threshold")      # by location (main) / SGS NaCN >= 2.4 kg/t
+TRACE_PLANS = ("fronts", "legacy", "ref04")
 
 
 @dataclass
@@ -51,7 +53,7 @@ class PlanVariant:
     """One mine plan of the comparison (legacy, or a reconstruction with its settings)."""
 
     name: str
-    plan: Ref04Plan | None          # None: legacy plan (setup.sequence)
+    plan: Ref04Plan | FrontsPlan | None   # None: legacy plan (legacy_sequence)
     label: str = ""
 
 
@@ -59,8 +61,10 @@ class PlanVariant:
 def make_variants(setup: Setup, sensitivity: bool = True) -> list[PlanVariant]:
     cfg = setup.cfg
     args = (setup.grid, setup.truth, cfg.geology, cfg.mine, cfg.ref04_plan, cfg.drs)
-    out = [PlanVariant("legacy", None, "legacy plan (control)"),
-           PlanVariant("ref04", build_ref04_plan(*args), "Fig. 18b reconstruction (main)")]
+    fronts = setup.fronts if setup.fronts is not None else fronts_plan_for(cfg, legacy_sequence(setup), setup.truth)
+    out = [PlanVariant("fronts", fronts, "two fronts: Fig. 15 contact, Fig. 19a shares (main)"),
+           PlanVariant("legacy", None, "legacy plan, one top-down front (control)"),
+           PlanVariant("ref04", build_ref04_plan(*args), "Fig. 18b reconstruction")]
     if sensitivity:
         main = cfg.ref04_plan.placement
         for p in ("above", "crossing", "below"):
@@ -80,11 +84,18 @@ def make_variants(setup: Setup, sensitivity: bool = True) -> list[PlanVariant]:
     return out
 
 
+def legacy_sequence(setup: Setup):
+    """The legacy plan (one staggered top-down front), whatever cfg.mine.plan is."""
+    if getattr(setup, "_legacy", None) is None:
+        setup._legacy = build_mining_sequence(setup.grid, setup.truth, setup.cfg.mine)
+    return setup._legacy
+
+
 def variant_parcels(setup: Setup, v: PlanVariant, nacn: np.ndarray, routing: str) -> ParcelTable:
     cfg = setup.cfg
     ore1 = route_ore1(nacn, setup.truth, routing, cfg.mine.ore_type_threshold)
     if v.plan is None:
-        return build_parcels(setup.sequence, setup.grid, nacn, cfg.mine.ore_type_threshold, ore1=ore1)
+        return build_parcels(legacy_sequence(setup), setup.grid, nacn, cfg.mine.ore_type_threshold, ore1=ore1)
     return build_plan_parcels(v.plan, setup.grid, nacn, ore1, cfg.mine.parcel_target_tonnes)
 
 
@@ -93,7 +104,7 @@ def variant_blocks(setup: Setup, v: PlanVariant) -> tuple[np.ndarray, np.ndarray
     if v.plan is not None:
         p = v.plan
         return p.nodes, p.tonnes, p.is_ore, p.period
-    s = setup.sequence
+    s = legacy_sequence(setup)
     cap = period_capacity(setup.cfg.drs, setup.cfg.ref04_plan.capacity, setup.cfg.ref04_plan.max_periods)
     return s.nodes, s.tonnes, s.is_ore, nominal_periods(s.tonnes, s.is_ore, cap)
 
@@ -245,7 +256,7 @@ def width_sensitivity(cfg: ProjectConfig, widths=(3.0, 2.0, 1.2)) -> pd.DataFram
             "panel_ore_kt": panel.ore_t.sum() / 1e3,
             "planned_ore_P1_P26_Mt": pf.ore_t[:n1].sum() / 1e6,
             "planned_ore_P27_P50_Mt": pf.ore_t[n1:N_PERIODS].sum() / 1e6,
-            "planned_sulphide_share_P27_P50_facies": pf.ore1_t[n1:N_PERIODS].sum() / max(pf.ore_t[n1:N_PERIODS].sum(), 1),
+            "planned_ore1_share_P27_P50": pf.ore1_t[n1:N_PERIODS].sum() / max(pf.ore_t[n1:N_PERIODS].sum(), 1),
             "last_period_at_capacity": int(np.flatnonzero(full)[-1] + 1) if full.any() else 0,
             "last_period_with_ore": int(pf.period[pf.ore_t > 0].max()),
         })
@@ -310,7 +321,7 @@ def placement_table(setup: Setup, variants: list[PlanVariant]) -> pd.DataFrame:
             "contact_depth_min_m": float(wt.min()), "contact_depth_max_m": float(wt.max()),
             "panel_out_of_vein_nodes": int(pu.n_out_of_vein.sum()),
             "overlapping_node_assignments": int(len(p.nodes) - len(np.unique(p.nodes))),
-            "panel_ore_t": float(t[ore].sum()), "panel_ore_sulphide_share_facies": float(t[ore & sulph].sum() / t[ore].sum()),
+            "panel_ore_t": float(t[ore].sum()), "panel_ore1_share": float(t[ore & sulph].sum() / t[ore].sum()),
             "panel_dev_waste_t": float(t[~ore].sum()), "panel_left_in_place_t": float(pu[pu.kind == "stope"].waste_t.sum()),
             "numbered_stopes_whole_unit_waste": int(((~pu.ref_w) & (pu.kind == "stope") & ~pu.mined).sum()),
             "paper_W_cells_synthetic_ore": int((w_cells.ore_t > 0).sum()),
@@ -325,7 +336,7 @@ def placement_table(setup: Setup, variants: list[PlanVariant]) -> pd.DataFrame:
 def fig19_comparison(feed: pd.DataFrame) -> pd.DataFrame:
     """Planned feed per period vs Fig. 19a (tonnes, sulphide share) and Fig. 19b (median NaCN kg/t).
 
-    Threshold routing uses the median over realizations of each period's value; facies routing has one value.
+    Each period's value is the median over realizations (zone routing: the same tonnes in every realization).
     Stage means are tonnage-weighted over the periods (Fig. 19a tonnes for the reference)."""
     per = np.arange(1, N_PERIODS + 1)
     ref_share = np.divide(FIG19A_SULPHIDE_KT, FIG19A_TOTAL_KT, out=np.full(N_PERIODS, np.nan), where=FIG19A_TOTAL_KT > 0)
@@ -391,7 +402,7 @@ def run_plan_compare(cfg: ProjectConfig, n_real: int, out: Path, sensitivity: bo
     for v in variants:
         nodes, t, ore, per = variant_blocks(setup, v)
         for routing in ROUTINGS:
-            for r in (range(n_real) if routing == "threshold" else [0]):
+            for r in range(n_real):
                 nacn = reals[r].astype(float)
                 ore1 = route_ore1(nacn, setup.truth, routing, cfg.mine.ore_type_threshold)
                 pf = planned_feed(nodes, t, ore, per, ore1, nacn)
@@ -409,11 +420,11 @@ def run_plan_compare(cfg: ProjectConfig, n_real: int, out: Path, sensitivity: bo
         for v in variants:
             for routing in ROUTINGS:
                 parcels = variant_parcels(setup, v, nacn, routing)
-                runs = run_pair(setup, parcels, s, record_trace=(r == 0 and v.name in ("legacy", "ref04")))
+                runs = run_pair(setup, parcels, s, record_trace=(r == 0 and v.name in TRACE_PLANS))
                 kr, mr = pair_rows(setup, v, routing, r, runs, s)
                 rows += kr
                 monthly += mr
-                if r == 0 and v.name in ("legacy", "ref04"):
+                if r == 0 and v.name in TRACE_PLANS:
                     traces[(v.name, routing)] = {yx: res.trace for yx, (_, res) in runs.items()}
         print(f"  realization {r}: done ({time.time() - t0:.0f} s)", flush=True)
     df = pd.DataFrame(rows)
