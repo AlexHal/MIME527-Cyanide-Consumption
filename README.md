@@ -18,6 +18,7 @@ python -m sgs_drs demo                # 3 realizations, about 1 min; use this fo
 python -m sgs_drs single --yx 0.75    # one realization and one policy; prints every KPI
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 1-2 min after the full run)
 python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (under 1 min)
+python -m sgs_drs plan-compare -n 3   # legacy plan vs Ref04 Fig. 18b reconstruction, paired runs (about 30 s); output/plan-compare/
 python -m pytest tests                # 49 tests
 ```
 

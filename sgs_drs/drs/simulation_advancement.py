@@ -43,6 +43,11 @@ def advance(sim: MiningSystemDRS, dt: float, r: Rates) -> None:
         out_attr[i] = ((sim.content[i] + inflow[i] * in_attr[i]) / mass
                        if mass > MIN_MIX_TONNES else in_attr[i])
     sim.last_attr = out_attr.copy()
+    if sim.ledger is not None:
+        f = np.asarray(r.feed_fraction)
+        sim.ledger.record(sim.t, dt, sim.piles.copy(), rate, r.mine * np.array([f1, 1 - f1]), r.mill * f,
+                          r.mill * f.sum() * r.nacn_mode, (r.mill * f) @ out_attr[:, NACN],
+                          r.mine * waste_ratio(sim), sim.mode, sim.planned_period)
     sim.piles = np.maximum(sim.piles + rate * dt, 0.0)
     sim.content = out_attr * sim.piles[:, None]
     sim.parcel_left -= mined

@@ -46,7 +46,7 @@ from .assignment_execution import handle_event
 from .get_rate import compute_rates
 from .initialization import initialize
 from .simulation_advancement import advance
-from .state import CONTINGENCY, ORE1, ORE2, REGULAR, SHUTDOWN, DRSResult, StageTotals
+from .state import CONTINGENCY, EPS, ORE1, ORE2, REGULAR, SHUTDOWN, DRSResult, PeriodLedger, StageTotals
 from .threshold_characterization import next_event
 
 
@@ -57,11 +57,16 @@ class MiningSystemDRS:
     each taking this object.
     """
 
-    def __init__(self, parcels: ParcelTable, cfg: DRSConfig, econ: EconomicsConfig, record_trace: bool = False):
+    def __init__(self, parcels: ParcelTable, cfg: DRSConfig, econ: EconomicsConfig, record_trace: bool = False,
+                 record_ledger: bool = False):
         self.p = parcels
         self.cfg = cfg
         self.econ = econ
         self.record = record_trace
+        n_periods = int(np.ceil(cfg.horizon_days / cfg.period_days - 1e-9))
+        self.ledger = PeriodLedger(n_periods, cfg.period_days) if record_ledger else None
+        self._initialized = False
+        self._pending_event: str | None = None   # event held back by run(until_stage2=True)
 
         # --- state ---
         self.t = 0.0
@@ -124,9 +129,36 @@ class MiningSystemDRS:
     def frac1(self) -> float:
         return float(self.p.frac_ore1[self.parcel]) if self.parcel < self.p.n else 0.0
 
+    @property
+    def planned_period(self) -> int | None:
+        """Planned period of the current parcel (None if the plan has no periods)."""
+        if self.p.period is None or self.parcel >= self.p.n:
+            return None
+        return int(self.p.period[self.parcel])
+
+    @property
+    def remaining_plan_tonnes(self) -> float:
+        """Ore of the mine plan not yet mined (rest of the current parcel and later parcels)."""
+        if self.parcel >= self.p.n:
+            return 0.0
+        return float(max(self.parcel_left, 0.0) + self.p.tonnes[self.parcel + 1:].sum())
+
     # ------------------------------------------------------------------ main loop
-    def run(self, max_events: int = 1_000_000) -> DRSResult:
-        initialize(self)
+    def run(self, max_events: int = 1_000_000, until_stage2: bool = False) -> DRSResult | None:
+        """Run to the horizon and return the result.
+
+        ``until_stage2=True`` stops at the end of the last Stage 1 shutdown, just before the
+        stage switch, and returns None. The model can then be copied (copy.deepcopy) and each
+        copy given its own Stage 2 policy (``cfg.stage2``) before ``run()`` continues it, so
+        Stage 2 policies start from the same state: both piles, the current partial parcel and
+        the rest of the mine plan.
+        """
+        if not self._initialized:
+            initialize(self)
+            self._initialized = True
+        if self._pending_event is not None:
+            event, self._pending_event = self._pending_event, None
+            handle_event(self, event)
         n = 0
         while not self.finished and n < max_events:
             if self.record:
@@ -134,10 +166,17 @@ class MiningSystemDRS:
             r = compute_rates(self)
             dt, event = next_event(self, r)
             advance(self, dt, r)
+            if (until_stage2 and event == "campaign_timer" and self.mode == SHUTDOWN and self.stage == 1
+                    and self.t >= self.cfg.stage2_start_day - EPS):
+                self._pending_event = event
+                return None
             handle_event(self, event)
             n += 1
         if self.record:
             self.trace.append((self.t, self.stage, self.state_name, *self.piles))
         if n >= max_events:
             raise RuntimeError("DRS did not finish: possible zero-time event loop.")
-        return DRSResult(self.totals, self.t, self.parcel, self.trace if self.record else None, self.parcel_start)
+        if self.ledger is not None:
+            self.ledger.close(self.t, self.piles)
+        return DRSResult(self.totals, self.t, self.parcel, self.trace if self.record else None, self.parcel_start,
+                         self.ledger)

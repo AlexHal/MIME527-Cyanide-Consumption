@@ -76,6 +76,63 @@ def nacn_dose_line(df: pd.DataFrame, drs_cfg) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _min_mode_dose(modes: list[tuple[str, float, float]], throughput: float, availability: float):
+    """Least NaCN (kg per calendar day) to mill ``throughput`` t per calendar day with the fixed
+    modes (name, max t/d while running, kg/t), running at most ``availability`` of the time.
+    Linear programme in tonnes q_m and time shares s_m: q_m <= R_m s_m, sum s_m <= a."""
+    from scipy.optimize import linprog
+
+    n = len(modes)
+    rate = np.array([m[1] for m in modes])
+    dose = np.array([m[2] for m in modes])
+    c = np.r_[dose, np.zeros(n)]
+    a_ub = np.vstack([np.hstack([np.eye(n), -np.diag(rate)]), np.r_[np.zeros(n), np.ones(n)][None, :]])
+    b_ub = np.r_[np.zeros(n), availability]
+    a_eq = np.r_[np.ones(n), np.zeros(n)][None, :]
+    res = linprog(c, A_ub=a_ub, b_ub=b_ub, A_eq=a_eq, b_eq=[throughput], bounds=[(0, None)] * (2 * n), method="highs")
+    if not res.success:
+        return np.nan, None
+    return float(res.fun), res.x
+
+
+def fixed_mode_bounds(stage, throughput: float, availability: float) -> dict:
+    """Lowest mode-based NaCN per tonne the fixed modes of one stage allow at a throughput.
+
+    Modes (as implemented in drs/get_rate.py): regular and surge at the configuration's
+    regular rate and dose (C 2,750 t/d at 2.3, D 2,340 t/d at 2.5 kg/t), all-sulphide
+    contingency at the productive contingency column (1,790 t/d, 3.2) and all-oxide contingency
+    at the recuperative one (1,170 t/d, 1.6). Any mode may run below its maximum rate.
+
+    pooled_min_kgpt: total NaCN / total tonnes of any operation averaging ``throughput`` t per
+      calendar day, running at most ``availability`` of the days (29/30: one shutdown day).
+    across_run_mean_min_kgpt: the weaker bound for a simple mean of per-run kg/t over runs whose
+      mean throughput is ``throughput`` (runs with positive throughput): the lower convex
+      envelope of the per-run minimum, so some runs can sit at low throughput on all-oxide.
+    Both follow from the fixed modes only, independent of the mine plan. They do not bound the
+    SGS block-demand KPI (nacn_block_kgpt), the yearly cost, or Ref04's Table 7 arithmetic.
+    """
+    p, r = stage.productive, stage.recuperative
+    modes = [(f"{p.name} regular / surge", p.throughput, p.nacn), (f"{r.name} regular / surge", r.throughput, r.nacn),
+             ("all-sulphide contingency", p.contingency_throughput, p.contingency_nacn),
+             ("all-oxide contingency", r.contingency_throughput, r.contingency_nacn)]
+    kg, x = _min_mode_dose(modes, throughput, availability)
+    t_max = availability * max(m[1] for m in modes)
+    grid = np.linspace(t_max / 2000, t_max, 2000)
+    f = np.array([_min_mode_dose(modes, t, availability)[0] / t for t in grid])
+    lo, hi = grid <= throughput + 1e-9, grid >= throughput - 1e-9
+    tl, fl, th, fh = grid[lo], f[lo], grid[hi], f[hi]
+    w = (throughput - tl[:, None]) / np.maximum(th[None, :] - tl[:, None], 1e-12)
+    env = np.where(th[None, :] - tl[:, None] > 1e-9, fl[:, None] + w * (fh[None, :] - fl[:, None]),
+                   np.minimum(fl[:, None], fh[None, :]))
+    return {
+        "throughput_tpd": throughput, "availability": availability,
+        "modes": [{"mode": m[0], "max_tpd": m[1], "kgpt": m[2]} for m in modes],
+        "pooled_min_kgpt": kg / throughput,
+        "pooled_min_mix_tpd": {m[0]: float(q) for m, q in zip(modes, x[:len(modes)])},
+        "across_run_mean_min_kgpt": float(env.min()),
+    }
+
+
 def ks_statistic(sample: np.ndarray, ref_values: np.ndarray, ref_weights: np.ndarray) -> float:
     """Kolmogorov-Smirnov distance between a sample's CDF and a weighted reference CDF."""
     o = np.argsort(ref_values)

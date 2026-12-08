@@ -246,6 +246,44 @@ class MineConfig:
     parcel_target_tonnes: float = 2000.0
 
 
+@dataclass
+class Ref04PlanConfig:
+    """Reconstruction of the Ref04 Fig. 18b schedule (ref04_plan.py). Not used by the legacy
+    plan; ``python -m sgs_drs plan-compare`` runs both.
+
+    Datum: Ref04 Fig. 15 gives Level (m, up) from 100 to 600 and North 0-1,200 m; the model
+    grid has depth z (m, down) from its top. Assumed: grid top z = 0 is Level ``level_datum``,
+    so Level = level_datum - z (600 -> the grid covers Levels 120-600). North = model x.
+    """
+
+    level_datum: float = 600.0          # Level (m) of the grid top; assumption, no published datum
+    # Panel of Fig. 18b: 15 columns x 6 lifts (each lift: a stope row above a drift row)
+    panel_center_x: float = 600.0       # m; centred on the ramp access (MineConfig.access_x), so
+                                        # Fig. 18b's access column 8 is the ramp
+    placement: str = "crossing"         # "crossing" | "above" | "below" the synthetic contact, or "manual"
+    panel_top_level: float = 0.0        # Level of the panel top for placement = "manual"
+    column_nodes: int = 4               # 16 m columns (Fig. 14: 15 m stopes; nearest 4 m multiple)
+    stope_rows: int = 3                 # 12 m stope above a 4 m drift = one 16 m level (legacy grid);
+                                        # 4 gives 16 m stopes + 4 m drift = 20 m lifts
+    drift_rows: int = 1                 # 4 m x 4 m development (Fig. 14)
+    # Ore/waste decision: "cell" (each 4 m node, the legacy rule) or "unit" (one decision per
+    # physically mined stope or drift segment, on its tonnage-weighted diluted AuEq)
+    cutoff_unit: str = "cell"
+    # Planned ore per period for the inferred part of the schedule: "nameplate" (productive
+    # regular rate x campaign days: A 2,000 x 29 in P1-P26, C 2,750 x 29 from P27) or "fig19"
+    # (Ref04 Fig. 19a totals; a calibration, labelled as such)
+    capacity: str = "nameplate"
+    # Order of delivery inside a period: "round_robin" (one mining unit from each active
+    # heading in turn), "heading" (drain each heading before the next) or "blend" (the
+    # period's ore delivered as one uniform mix)
+    delivery_order: str = "round_robin"
+    # Access of the rest of the section on the levels the panel crosses: "panel" (the panel is
+    # on the ramp, so those levels open only when the panel's drift reaches its edge, P19-P35)
+    # or "independent" (those levels have their own access and keep the legacy timing)
+    remainder_access: str = "panel"
+    max_periods: int = 400              # inferred periods are numbered on past P50 until the plan is empty
+
+
 
 # --------------------------------------------------------------------------------------
 # Discrete Rate Simulation
@@ -310,6 +348,7 @@ class DRSConfig:
     stage1: StageConfig = field(default_factory=default_stage1)
     stage2: StageConfig = field(default_factory=default_stage2)
     stage2_start_day: float = 780.0        # start of P27 (26 periods of 30 days)
+    period_days: float = 30.0              # one Ref04 period: 29-day campaign + 1-day shutdown
     horizon_days: float = 1500.0           # 50 periods (Ref04)
     campaign_days: float = 29.0            # Ref04
     shutdown_days: float = 1.0             # Ref04
@@ -388,6 +427,7 @@ class ProjectConfig:
     variogram: VariogramConfig = field(default_factory=VariogramConfig)
     sgs: SGSConfig = field(default_factory=SGSConfig)
     mine: MineConfig = field(default_factory=MineConfig)
+    ref04_plan: Ref04PlanConfig = field(default_factory=Ref04PlanConfig)
     drs: DRSConfig = field(default_factory=DRSConfig)
     economics: EconomicsConfig = field(default_factory=EconomicsConfig)
     experiment: ExperimentConfig = field(default_factory=ExperimentConfig)

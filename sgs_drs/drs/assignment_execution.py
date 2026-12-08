@@ -27,6 +27,8 @@ def start_campaign(sim: MiningSystemDRS) -> None:
         fill_to(sim, sim.stage_cfg.target_stock)
     sim.recuperative = policy_says_recuperative(sim)
     sim.totals[sim.stage].add_event("campaign_recuperative" if sim.recuperative else "campaign_productive")
+    if sim.ledger is not None:
+        sim.ledger.config[sim.ledger.index(sim.t)] = sim.op.name
     sim.campaign_timer = 0.0
     sim._campaign_stockout = False
     resume(sim)

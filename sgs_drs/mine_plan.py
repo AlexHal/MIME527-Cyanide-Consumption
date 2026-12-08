@@ -250,20 +250,40 @@ class ParcelTable:
     au: np.ndarray               # (n, 2) tonnage-weighted diluted Au by ore type, g/t
     ag: np.ndarray               # (n, 2) tonnage-weighted diluted Ag by ore type, g/t
     level: np.ndarray            # mining level of the parcel
+    period: np.ndarray | None = None   # planned period (1 = P1) of each parcel, if the plan has periods
 
     @property
     def n(self) -> int:
         return len(self.tonnes)
 
 
-def build_parcels(seq: MiningSequence, grid: Grid, nacn: np.ndarray, ore_type_threshold: float) -> ParcelTable:
-    """Aggregate one realization's ore blocks into parcels (tonnage-weighted)."""
+def route_ore1(nacn: np.ndarray, truth: TrueOrebody, routing: str, ore_type_threshold: float) -> np.ndarray:
+    """Which nodes go to the Ore 1 (high-demand) pile.
+
+    "threshold": the SGS NaCN of the node is at or above ``ore_type_threshold`` (2.4 kg/t), so
+    the routing changes with the realization. "facies": the synthetic high-demand facies
+    (``truth.is_sulphide``), i.e. perfect knowledge of that label, the same in every realization.
+    The NaCN attribute of the ore stays the continuous SGS value either way.
+    """
+    if routing == "threshold":
+        return np.asarray(nacn) >= ore_type_threshold
+    if routing == "facies":
+        return truth.is_sulphide.copy()
+    raise ValueError(f"unknown routing {routing!r}")
+
+
+def build_parcels(seq: MiningSequence, grid: Grid, nacn: np.ndarray, ore_type_threshold: float,
+                  ore1: np.ndarray | None = None) -> ParcelTable:
+    """Aggregate one realization's ore blocks into parcels (tonnage-weighted).
+
+    ``ore1`` (bool per node) overrides the threshold routing, e.g. with the facies routing.
+    """
     n = seq.n_parcels
     ore = seq.is_ore
     pid = seq.parcel_id[ore]
     nodes = seq.nodes[ore]
     t = seq.tonnes[ore]
-    is1 = nacn[nodes] >= ore_type_threshold
+    is1 = ore1[nodes] if ore1 is not None else nacn[nodes] >= ore_type_threshold
 
     tonnes = np.bincount(pid, weights=t, minlength=n)
     nacn_m = np.zeros((n, 2))

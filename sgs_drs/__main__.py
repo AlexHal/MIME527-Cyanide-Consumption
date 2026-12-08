@@ -5,6 +5,8 @@
     python -m sgs_drs full -n 20           # any other number of realizations
     python -m sgs_drs single --yx 0.75     # one realization, one policy, prints KPIs and a trace plot
     python -m sgs_drs optimize             # Bayesian optimisation of Y/X per stage (20 realizations)
+    python -m sgs_drs plan-compare         # legacy plan vs Ref04 Fig. 18b reconstruction (3 realizations)
+    python -m sgs_drs plan-compare -n 100  # the same on 100 realizations
 
 Outputs go to output/<command>/: figures (PNG), tables (CSV and markdown) and validation.json.
 SGS realizations are cached in output/ and reused by later runs.
@@ -180,6 +182,9 @@ def main() -> None:
     o = sub.add_parser("optimize", help="Bayesian optimisation of Y/X per stage")
     o.add_argument("-n", "--realizations", type=int, default=20)
     sub.add_parser("benchmark", help="time the expanding Cholesky factor against refactorising")
+    pc = sub.add_parser("plan-compare", help="paired runs: legacy plan vs the Ref04 Fig. 18b reconstruction")
+    pc.add_argument("-n", "--realizations", type=int, default=3)
+    pc.add_argument("--no-sensitivity", action="store_true", help="only the legacy plan and the main reconstruction")
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
@@ -196,6 +201,9 @@ def main() -> None:
         run_optimize(cfg, args.realizations, out)
     elif args.cmd == "benchmark":
         run_benchmark_cmd(cfg, out)
+    elif args.cmd == "plan-compare":
+        from .plan_compare import run_plan_compare
+        run_plan_compare(cfg, args.realizations, out, sensitivity=not args.no_sensitivity)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)

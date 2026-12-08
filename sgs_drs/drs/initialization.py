@@ -31,6 +31,8 @@ def fill_to(sim: MiningSystemDRS, target: float) -> None:
         f = np.array([sim.frac1, 1 - sim.frac1])
         sim.piles += take * f
         sim.content += take * f[:, None] * parcel_attributes(sim)
+        if sim.ledger is not None:
+            sim.ledger.add_fill(sim.t, take * f, sim.planned_period)
         sim.parcel_left -= take
         tot.ore_mined += take
         tot.waste_mined += take * waste_ratio(sim)
@@ -42,4 +44,6 @@ def initialize(sim: MiningSystemDRS) -> None:
     fill_to(sim, sim.cfg.stage1.target_stock)
     sim.recuperative = policy_says_recuperative(sim)
     sim.totals[1].add_event("campaign_recuperative" if sim.recuperative else "campaign_productive")
+    if sim.ledger is not None:
+        sim.ledger.config[0] = sim.op.name
     sim.mode = REGULAR
