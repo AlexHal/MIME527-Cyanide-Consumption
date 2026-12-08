@@ -1,6 +1,6 @@
 # Why our results differ from Ref04
 
-This note explains why the model does not reproduce the main result of Órdenes et al. (2026) (Ref04), and what part of the gap comes from our model and what part comes from the paper itself.
+This note explains why the model does not reproduce the main result of Órdenes et al. (2026) (Ref04), which parts of the gap come from our modelling choices, and which come from details that a journal paper cannot fully report.
 
 The main result of Ref04 is the Stage 2 saving. Going from Y/X = 0% to 75% (Table 7, X = 8 kt):
 - throughput falls only 3.9% (2,590 → 2,488 t/d)
@@ -8,9 +8,9 @@ The main result of Ref04 is the Stage 2 saving. Going from Y/X = 0% to 75% (Tabl
 - the yearly NaCN cost falls 12.5–15.6% (Table 8)
 
 In short:
-1. **Our orebody is not the paper's orebody.** Ref04 used the real El Peñón data and geology. We rebuilt a vein from the paper's figures and tables, so every geological feature the paper does not give in numbers is an assumption.
-2. **The paper's mine plan is not published.** Only one panel (Fig. 18b, from P19) and the monthly ore-type profile (Fig. 19a) are given.
-3. **The paper's own numbers do not close.** With the paper's throughputs, neither the Table 5 dose of each mode nor the NaCN of the ore actually milled can give 2.09 kg/t (Section 3). This gap does not depend on the orebody, so no orebody we build can reproduce it.
+1. **Our orebody is not the El Peñón orebody.** Ref04 worked with the real mine data and geology. We rebuilt a vein from the paper's figures and tables, so every geological feature that is not given in numbers is our assumption.
+2. **The full mine plan is not part of the paper.** It shows one panel (Fig. 18b, from P19) and the monthly ore-type profile (Fig. 19a).
+3. **How the Table 7 NaCN values were computed is not described in enough detail to rebuild.** Section 3 shows that the two dose methods we can build from the published tables cannot reach 2.09 kg/t at Ref04's throughputs, on any orebody. Ref04's Arena model very likely contains details that a paper of this length cannot report, and our reconstruction is missing them.
 
 ---
 
@@ -79,11 +79,11 @@ A sharp contact makes the feed cleaner than at El Peñón. Ref04's switching bac
 
 ---
 
-## 3. The paper's own numbers do not close
+## 3. What our dose models can reach
 
-These checks use only numbers printed in Ref04, so they hold for any orebody.
+These checks use only the numbers published in Ref04, so they hold for any orebody we could build. They test our two readings of the dose, not the paper.
 
-### 3.1 The Table 5 doses cannot give 2.09 kg/t
+### 3.1 Dose from the Table 5 modes (Model 1)
 
 The Table 5 modes of Stage 2 charge:
 
@@ -94,11 +94,11 @@ The Table 5 modes of Stage 2 charge:
 | C contingency (all sulphide) | 1,790 | 3.2 |
 | D contingency (all oxide) | 1,170 | 1.6 |
 
-To mill 2,488 t/d, with 1 shutdown day in 30, the cheapest mix of these modes is C regular plus a little all-oxide contingency. It gives **2.26 kg/t** (`output/plan-compare/checks.json`, `fixed_mode_bounds`), so 2.09 kg/t is out of reach. Ref04's own Fig. 23 mode times, put through Table 5, give 2.40 kg/t.
+To mill 2,488 t/d, with 1 shutdown day in 30, the lowest dose any mix of these modes can give is **2.26 kg/t** (C regular plus a little all-oxide contingency; `output/plan-compare/checks.json`, `fixed_mode_bounds`). If Ref04's Fig. 23 mode times are put through Table 5 in the same way, they give 2.40 kg/t. Ref04's 2.09 kg/t therefore comes from a dose calculation that is more detailed than the monthly mode averages we use.
 
-### 3.2 The NaCN of the ore milled cannot give 2.09 kg/t either
+### 3.2 Dose from the NaCN of the ore milled (Model 2)
 
-If the dose is the NaCN of the ore actually milled (Model 2), the plant can only lower its kg/t by not milling high-NaCN ore. Over Stage 2 (720 days):
+If the dose is the NaCN of the ore actually milled, the plant can only lower its kg/t by leaving high-NaCN ore unmilled. Over Stage 2 (720 days):
 - at 2,590 t/d the plant mills 1,865 kt at 2.35 kg/t
 - at 2,488 t/d it mills 1,791 kt, i.e. 73 kt less (3.9%)
 
@@ -110,26 +110,26 @@ Assume the 73 kt left unmilled is all high-NaCN ore:
 | 5.61 kg/t (highest sample, Table 2) | 2.22 | −5.7% |
 | Ref04 Table 7 | 2.09 | −11% |
 
-The stockpiles cannot hide the rest. Even a full 2X pad (16 kt) is 0.9% of the Stage 2 ore. With a fixed mine plan, the ore milled over a stage is the ore mined, minus what is left on the pad. The policy only changes when each tonne is milled and how far into the plan the plant gets.
+The stockpiles cannot absorb the rest. Even a full 2X pad (16 kt) is 0.9% of the Stage 2 ore. With one fixed mine plan, the ore milled over a stage is the ore mined minus what is left on the pad. In our DRS the policy only changes when each tonne is milled and how far into the plan the plant gets.
 
-Hence the Table 7 drop at near-constant throughput cannot come from a mass balance of one fixed plan. The paper does not show how its Table 7 NaCN was computed, so we cannot rebuild it. This is the main reason neither model reproduces the saving.
+Hence, with either dose method, our model cannot lower the NaCN per tonne by 11% while keeping the throughput. Ref04's result depends on information we do not have: how the dose is computed in its Arena model, and the full feed calendar behind Tables 6–7. This is the main reason neither model reproduces the saving, and the orebody changes in Section 2 cannot fix it.
 
-### 3.3 Fig. 19a and Tables 6–7 do not describe the same feed
+### 3.3 Fig. 19a as the feed calendar
 
 | | P1–P26 (Stage 1) | P27–P50 (Stage 2) |
 |---|---|---|
 | Ore in Fig. 19a | 849 kt | 1,558 kt |
 | Ore milled in Table 6 (X = 5 kt, Y/X = 0) / Table 7 (X = 8 kt, Y/X = 75%) | 1,381 kt | 1,791 kt |
-| Gap | 532 kt | 233 kt (13%) |
+| Difference | 532 kt | 233 kt (13%) |
 | Sulphide share in Fig. 19a | 26.6% | 38.6% |
 | Sulphide share implied by the Table 6–7 throughputs and the Fig. 22–23 mode times ([`RESULTS.md`](RESULTS.md), 5.4) | 28–37% | 43–49% |
 
-The opening stockpiles (5–8 kt) are far smaller than these gaps, and the paper names no other source of ore. Fig. 19a therefore cannot be the full feed calendar behind Tables 6–7. Model 2 keeps the Fig. 19a sulphide share of each period but plans the tonnage at the nameplate rate (58 kt per period in Stage 1, 79.75 kt in Stage 2).
+Fig. 19a holds less ore than Tables 6–7 mill, and the opening stockpiles (5–8 kt) are far smaller than the difference. Fig. 19a therefore most likely shows part of the feed, for example the modelled panel, and the rest of the feeding plan is not in the paper. We cannot use Fig. 19a as the full feed calendar. Model 2 keeps the Fig. 19a sulphide share of each period but plans the tonnage at the nameplate rate (58 kt per period in Stage 1, 79.75 kt in Stage 2).
 
-### 3.4 The Fig. 19a feed does not fit the C and D blends
+### 3.4 Our Fig. 19a feed and the C and D blends
 
-In Stage 2, Fig. 19a supplies 38.6% sulphide, but C needs 40% and D needs 55%. Under Model 2 the plant therefore runs short of **sulphide**, the ore Ref04 treats as plentiful. Ref04's whole policy assumes that oxide (Ore 2) is the scarce ore. Two more features of Fig. 19a add to the shortage:
-- **Start-up:** P1 and P2 have 0% sulphide, but A needs 20% from day one. The plant starts on the all-oxide contingency feed and stays on it until the plan reaches P3, about four months in.
+When we take Fig. 19a as the sulphide share of the feed, Stage 2 receives 38.6% sulphide, while C needs 40% and D needs 55%. Under Model 2 the plant therefore runs short of **sulphide**. Ref04's policy is built around oxide (Ore 2) as the scarce ore, which suggests that Ref04's actual feed was richer in sulphide than our reading of Fig. 19a (43–49% from its throughputs, table above). Two more features of our feed add to the shortage:
+- **Start-up:** P1 and P2 have 0% sulphide, but A needs 20% from day one. Our plant starts on the all-oxide contingency feed and stays on it until the plan reaches P3, about four months in. Ref04 does not state its opening stockpile contents, which could cover this.
 - **Monthly swings:** the Stage 2 share moves from 16% to 58% from one period to the next. An 8 kt pile is about three days of feed, so it cannot carry the plant through a low-sulphide month.
 
 This is why Model 2 runs at 2,200 t/d at Y/X = 0 against Ref04's 2,590. At Y/X = 0 it spends 166 days of Stage 2 without sulphide.
@@ -158,7 +158,7 @@ Within the paper's data and parameters:
 2. **Start-up pile.** Open Stage 1 with a pile that holds A's 20% sulphide, so the P1–P2 all-oxide months do not start the plant in contingency.
 3. **Smoother monthly share.** Plan the fronts on a moving average of the Fig. 19a share rather than the monthly values, so the 8 kt piles can absorb the swings.
 
-None of these can close the gap in Section 3: with the paper's throughputs, a lower dose per tonne needs a different dose model from the one the paper describes.
+None of these can close the gap in Section 3. At Ref04's throughputs, a lower dose per tonne needs a more detailed dose calculation than the two we can build from the published tables.
 
 ---
 
