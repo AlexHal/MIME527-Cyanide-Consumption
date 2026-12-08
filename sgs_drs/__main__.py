@@ -8,6 +8,7 @@
     python -m sgs_drs plan-compare         # two-front, legacy and Ref04 Fig. 18b plans, paired runs (3 realizations)
     python -m sgs_drs plan-compare -n 100  # the same on 100 realizations
     python -m sgs_drs paper-compare -n 3  # isolate Table 2 sampling and uncapped surge changes
+    python -m sgs_drs paper-compare --plots-only  # redraw its figures from the saved tables
     python -m sgs_drs demo --nacn mode     # any command: charge the Table 5 mode doses instead of the
                                            # SGS block NaCN of the feed (output/<command>-mode/)
 
@@ -190,6 +191,8 @@ def main() -> None:
     pc.add_argument("--no-sensitivity", action="store_true", help="only the legacy plan and the main reconstruction")
     paper = sub.add_parser("paper-compare", help="compare previous sampling/caps with Ref04-aligned settings")
     paper.add_argument("-n", "--realizations", type=int, default=3)
+    paper.add_argument("--plots-only", action="store_true",
+                       help="redraw the figures from the tables already in output/paper-compare[-mode]/")
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
@@ -216,8 +219,13 @@ def main() -> None:
         from .plan_compare import run_plan_compare
         run_plan_compare(cfg, args.realizations, out, sensitivity=not args.no_sensitivity)
     elif args.cmd == "paper-compare":
-        from .paper_compare import run_paper_compare
-        run_paper_compare(cfg, args.realizations, out)
+        if args.plots_only:
+            from .paper_plots import plot_paper_compare
+            for path in plot_paper_compare(out):
+                print(f"Figure: {path}")
+        else:
+            from .paper_compare import run_paper_compare
+            run_paper_compare(cfg, args.realizations, out)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)

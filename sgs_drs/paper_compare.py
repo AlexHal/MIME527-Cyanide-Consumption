@@ -21,7 +21,7 @@ from .report import sgs_validation, write_markdown
 
 
 def run_paper_compare(cfg: ProjectConfig, n: int, out: Path) -> pd.DataFrame:
-    """Export per-run KPIs, summary, sample statistics, validation and exact settings."""
+    """Export per-run KPIs, summary, sample statistics, validation, exact settings and figures."""
     if n < 1:
         raise ValueError("realizations must be positive")
     out.mkdir(parents=True, exist_ok=True)
@@ -71,6 +71,9 @@ def run_paper_compare(cfg: ProjectConfig, n: int, out: Path) -> pd.DataFrame:
     pd.DataFrame(samples).to_csv(out / "sampling.csv", index=False)
     (out / "validation.json").write_text(json.dumps(validations, indent=2), encoding="utf-8")
     (out / "settings.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    from .paper_plots import plot_paper_compare
+    for path in plot_paper_compare(out, cfg.drs.nacn_dose):
+        print(f"Figure: {path}")
     print(summary[summary.stage == 2][["plan", "stage2_y_over_x", "throughput_tpd", "nacn_kgpt"]]
           .round(3).to_string(index=False))
     return summary

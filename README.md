@@ -28,7 +28,8 @@ python -m sgs_drs single --yx 0.75    # one realization and one policy; prints e
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 1-2 min after the full run)
 python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (under 1 min)
 python -m sgs_drs plan-compare -n 3   # legacy plan vs Ref04 Fig. 18b reconstruction, paired runs (about 30 s); output/plan-compare/
-python -m sgs_drs paper-compare -n 3  # isolate sampling and surge changes; output/paper-compare/
+python -m sgs_drs paper-compare -n 3  # isolate sampling and surge changes; output/paper-compare/ (tables and figures/)
+python -m sgs_drs paper-compare --plots-only  # redraw the paper-compare figures from the saved tables
 python -m sgs_drs demo --nacn mode    # any command: charge the Table 5 mode doses, not the SGS block NaCN of the feed; output/<command>-mode/
 python -m pytest tests
 ```
