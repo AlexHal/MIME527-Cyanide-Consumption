@@ -1,0 +1,15 @@
+  previous_capped: 100 paired runs complete
+  previous_uncapped: 100 paired runs complete
+  table2_capped: 100 paired runs complete
+  table2_uncapped: 100 paired runs complete
+Figure: output\paper-compare-contact-block\figures\paper_compare_stage2.png
+Figure: output\paper-compare-contact-block\figures\paper_compare_sampling.png
+             plan  stage2_y_over_x  throughput_tpd  nacn_kgpt
+  previous_capped             0.00        2200.245      2.120
+  previous_capped             0.75        1961.985      2.106
+previous_uncapped             0.00        2658.333      2.139
+previous_uncapped             0.75        2589.878      2.138
+    table2_capped             0.00        2200.245      2.180
+    table2_capped             0.75        1961.985      2.174
+  table2_uncapped             0.00        2658.333      2.184
+  table2_uncapped             0.75        2589.878      2.185

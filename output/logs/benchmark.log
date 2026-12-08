@@ -1,0 +1,16 @@
+Cholesky benchmark (refactorising is timed up to 1,200 points, then extrapolated)...
+    100 points: expanding    0.00 s, refactorising    0.01 s, max |difference| 8.0e-15
+    200 points: expanding    0.00 s, refactorising    0.03 s, max |difference| 7.8e-15
+    400 points: expanding    0.00 s, refactorising    0.30 s, max |difference| 1.6e-14
+    800 points: expanding    0.02 s, refactorising    3.62 s, max |difference| 2.5e-14
+   1200 points: expanding    0.10 s, refactorising   40.22 s, max |difference| 3.5e-14
+   1600 points: expanding    0.26 s, refactorising     nan s, max |difference| nan
+   2624 points: expanding    1.18 s, refactorising     nan s, max |difference| nan
+ points  expanding_s  refactor_s  max_abs_diff  refactor_fit_s  speedup
+    100       0.0010      0.0056           0.0          0.0006   5.5248
+    200       0.0031      0.0337           0.0          0.0124  10.8263
+    400       0.0046      0.2974           0.0          0.2576  65.0719
+    800       0.0236      3.6203           0.0          5.3412 153.2346
+   1200       0.0954     40.2177           0.0         31.4669 421.4256
+   1600       0.2589         NaN           NaN        110.7462 427.7273
+   2624       1.1793         NaN           NaN        963.9234 817.3832

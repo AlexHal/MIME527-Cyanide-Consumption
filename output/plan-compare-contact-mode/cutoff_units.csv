@@ -1,0 +1,9 @@
+plan,cutoff_unit,source,kind,unit_length_m,unit_height_m,units,units_mined,units_all_ore,units_partly_ore,units_waste,ore_t,waste_or_left_t
+ref04,cell,panel,stope,16.0,12.0,90,90,65,25,0,115287.65047955175,5446.432897400196
+ref04,cell,panel,drift,16.0,4.0,90,90,44,42,4,43590.399999999994,12857.6
+ref04,cell,remainder,stope,16.0,12.0,2041,2032,1319,713,9,2397596.1962015713,171062.8848647079
+ref04,cell,remainder,drift,16.0,4.0,1993,1993,890,965,138,902540.7999999999,338374.4
+ref04 unit-cutoff,unit,panel,stope,16.0,12.0,90,90,90,0,0,120734.08337695195,0.0
+ref04 unit-cutoff,unit,panel,drift,16.0,4.0,90,90,78,0,12,48921.59999999999,7526.400000000001
+ref04 unit-cutoff,unit,remainder,stope,16.0,12.0,2041,2000,2000,0,41,2530899.1810454014,37759.90002087794
+ref04 unit-cutoff,unit,remainder,drift,16.0,4.0,1993,1993,1625,0,368,1018102.3999999999,222812.80000000002

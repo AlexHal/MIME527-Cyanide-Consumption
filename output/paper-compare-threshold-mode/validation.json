@@ -1,0 +1,128 @@
+{
+  "previous": {
+    "n_realizations": 100,
+    "hard_data_max_abs_error_kgpt": 2.3016322270308365e-07,
+    "ks_mean": 0.03770735562561764,
+    "ks_max": 0.07238936623919334,
+    "chi2_median": 3.0062366577803648,
+    "chi2_dof": 10,
+    "chi2_p_median": 0.9812502666082124,
+    "chi2_share_p_above_0_05": 1.0,
+    "declustered_data_mean": 2.272055008687132,
+    "naive_data_mean": 2.346034835480482,
+    "realization_mean_avg": 2.1864614486694336,
+    "truth_mean": 2.179980145438707,
+    "normal_score_mean_avg": -0.06087080891731104,
+    "normal_score_var_avg": 0.9411095786804157,
+    "share_at_or_above_threshold_avg": 0.37929890415935097,
+    "sulphide_fraction_truth": 0.35348428891445177,
+    "variogram_lags_m": [
+      11.2,
+      23.6,
+      37.7,
+      52.6,
+      67.9,
+      82.7,
+      97.8,
+      112.5,
+      127.4,
+      142.5
+    ],
+    "variogram_model": [
+      0.405,
+      0.585,
+      0.659,
+      0.732,
+      0.801,
+      0.861,
+      0.913,
+      0.954,
+      0.982,
+      0.998
+    ],
+    "variogram_realizations_mean": [
+      0.336,
+      0.501,
+      0.595,
+      0.707,
+      0.763,
+      0.794,
+      0.843,
+      0.885,
+      0.876,
+      0.905
+    ],
+    "declustering_cell_m": 110.0,
+    "domains": {
+      "vein": {
+        "vein_share": 1.0,
+        "realization_mean": 2.1864614486694336,
+        "truth_mean": 2.179980145438707,
+        "declustered_data_mean": 2.272055008687132
+      }
+    }
+  },
+  "table2": {
+    "n_realizations": 100,
+    "hard_data_max_abs_error_kgpt": 2.332337691868247e-07,
+    "ks_mean": 0.047460146852452215,
+    "ks_max": 0.09021789635818489,
+    "chi2_median": 4.343585067343137,
+    "chi2_dof": 10,
+    "chi2_p_median": 0.9304066575642229,
+    "chi2_share_p_above_0_05": 1.0,
+    "declustered_data_mean": 2.43398448587406,
+    "naive_data_mean": 2.591480835069222,
+    "realization_mean_avg": 2.304525136947632,
+    "truth_mean": 2.179980145438707,
+    "normal_score_mean_avg": -0.09611683685238696,
+    "normal_score_var_avg": 0.9468320941285349,
+    "share_at_or_above_threshold_avg": 0.4458294484470546,
+    "sulphide_fraction_truth": 0.35348428891445177,
+    "variogram_lags_m": [
+      11.2,
+      23.6,
+      37.7,
+      52.6,
+      67.9,
+      82.7,
+      97.8,
+      112.5,
+      127.4,
+      142.5
+    ],
+    "variogram_model": [
+      0.405,
+      0.585,
+      0.659,
+      0.732,
+      0.801,
+      0.861,
+      0.913,
+      0.954,
+      0.982,
+      0.998
+    ],
+    "variogram_realizations_mean": [
+      0.353,
+      0.523,
+      0.639,
+      0.721,
+      0.778,
+      0.82,
+      0.885,
+      0.899,
+      0.907,
+      0.928
+    ],
+    "declustering_cell_m": 95.0,
+    "domains": {
+      "vein": {
+        "vein_share": 1.0,
+        "realization_mean": 2.304525136947632,
+        "truth_mean": 2.179980145438707,
+        "declustered_data_mean": 2.43398448587406
+      }
+    }
+  }
+}

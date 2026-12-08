@@ -1,0 +1,27 @@
+
+=== 2026-12-08 14:24:25: 25 commands, models threshold, contact in parallel ===
+                ok       50 s  python -m sgs_drs benchmark
+                ok       84 s  python -m sgs_drs demo --model threshold --nacn mode --workers 6
+                ok       85 s  python -m sgs_drs demo --model contact --nacn mode --workers 6
+                ok       44 s  python -m sgs_drs demo --model threshold --nacn block --workers 6
+                ok       45 s  python -m sgs_drs demo --model contact --nacn block --workers 6
+                ok     1110 s  python -m sgs_drs full --model contact --nacn mode --workers 6
+                ok     1128 s  python -m sgs_drs full --model threshold --nacn mode --workers 6
+                ok      199 s  python -m sgs_drs full --model contact --nacn block --workers 6
+                ok       16 s  python -m sgs_drs single --model contact --nacn mode --workers 6
+                ok      199 s  python -m sgs_drs full --model threshold --nacn block --workers 6
+                ok       14 s  python -m sgs_drs single --model threshold --nacn mode --workers 6
+                ok       15 s  python -m sgs_drs single --model contact --nacn block --workers 6
+                ok       14 s  python -m sgs_drs single --model threshold --nacn block --workers 6
+                ok      170 s  python -m sgs_drs optimize --model threshold --nacn mode --workers 6
+                ok      189 s  python -m sgs_drs optimize --model contact --nacn mode --workers 6
+                ok      191 s  python -m sgs_drs optimize --model threshold --nacn block --workers 6
+                ok      208 s  python -m sgs_drs optimize --model contact --nacn block --workers 6
+                ok      984 s  python -m sgs_drs plan-compare --model contact --nacn mode -n 100 --workers 6
+                ok     1012 s  python -m sgs_drs plan-compare --model threshold --nacn mode -n 100 --workers 6
+                ok      925 s  python -m sgs_drs plan-compare --model contact --nacn block -n 100 --workers 6
+                ok      972 s  python -m sgs_drs plan-compare --model threshold --nacn block -n 100 --workers 6
+                ok      996 s  python -m sgs_drs paper-compare --model contact --nacn mode -n 100 --workers 6
+                ok      979 s  python -m sgs_drs paper-compare --model threshold --nacn mode -n 100 --workers 6
+                ok      152 s  python -m sgs_drs paper-compare --model contact --nacn block -n 100 --workers 6
+                ok      143 s  python -m sgs_drs paper-compare --model threshold --nacn block -n 100 --workers 6

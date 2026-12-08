@@ -1,0 +1,1026 @@
+{
+  "previous_capped": {
+    "config": {
+      "grid": {
+        "node_spacing": 4.0,
+        "nx": 300,
+        "nz": 120,
+        "panel_nx": 60,
+        "panel_nz": 40,
+        "level_spacing": 16.0
+      },
+      "geology": {
+        "seed": 20261201,
+        "vein_center_x": 600.0,
+        "vein_center_z": 240.0,
+        "vein_half_length": 590.0,
+        "vein_half_height": 234.0,
+        "vein_shape_exponent": 6.0,
+        "vein_outline_roughness": 0.03,
+        "vein_taper_fraction": 0.05,
+        "ore_type_model": "zone",
+        "contact": "fig15",
+        "contact_level_datum": 600.0,
+        "contact_shift": -28.0,
+        "water_table_depth": 240.0,
+        "water_table_wave_amplitude": 12.0,
+        "water_table_wave_length": 1200.0,
+        "fault_drag_width": 8.0,
+        "faults": [
+          [
+            180.0,
+            -15.0
+          ],
+          [
+            450.0,
+            20.0
+          ],
+          [
+            760.0,
+            -60.0
+          ],
+          [
+            1080.0,
+            35.0
+          ]
+        ],
+        "supergene_thickness": 50.0,
+        "boundary_width": 4.0,
+        "p_high_oxide_zone": 0.15,
+        "p_high_supergene": 0.85,
+        "p_high_primary": 0.42,
+        "nacn_facies_correlation": 0.9,
+        "oxide_nacn_mean": 1.61,
+        "oxide_nacn_sd": 0.84,
+        "oxide_nacn_min": 0.064,
+        "oxide_nacn_max": 3.49,
+        "sulphide_nacn_mean": 3.22,
+        "sulphide_nacn_sd": 1.08,
+        "sulphide_nacn_min": 0.63,
+        "sulphide_nacn_max": 5.61,
+        "au_log_mean": 1.5,
+        "au_log_sd": 0.5,
+        "shoot_range_major": 160.0,
+        "shoot_range_minor": 35.0,
+        "shoot_plunge_deg": 60.0,
+        "shoot_variance_share": 0.65,
+        "local_grade_range": 15.0,
+        "grade_nugget_share": 0.15,
+        "ag_to_au_ratio": 22.0,
+        "width_mean": 3.0,
+        "width_log_sd": 0.35,
+        "width_min": 0.2,
+        "width_max": 4.0,
+        "width_correlation_range": 40.0
+      },
+      "hard_data": {
+        "n_samples": 338,
+        "oxide_sample_fraction": null,
+        "min_spacing": 3.0,
+        "preferential_sulphide_weight": 12.0,
+        "max_samples_per_face": 4,
+        "face_spread": 10.0,
+        "measurement_noise_sd": 0.1
+      },
+      "decluster": {
+        "min_cell": 5.0,
+        "max_cell": 120.0,
+        "n_cells": 24,
+        "n_offsets": 9,
+        "choose": "min"
+      },
+      "variogram": {
+        "nugget": 0.15,
+        "structures": [
+          {
+            "sill": 0.31,
+            "range_major": 25.0,
+            "range_minor": 60.0
+          },
+          {
+            "sill": 0.54,
+            "range_major": 150.0,
+            "range_minor": 90.0
+          }
+        ],
+        "major_angle_deg": 35.0
+      },
+      "sgs": {
+        "sk_mean": 0.0,
+        "domains": "contact",
+        "zone_means": true,
+        "simulate_full_rectangle": true,
+        "search_radius": 150.0,
+        "max_hard_data": 64,
+        "border_width": 12.0,
+        "max_border_nodes": 160,
+        "n_realizations": 100,
+        "master_seed": 527
+      },
+      "mine": {
+        "density": 2.45,
+        "cutoff_aueq": 2.8,
+        "min_mining_width": 1.2,
+        "ag_to_aueq_divisor": 60.0,
+        "ore_type_threshold": 2.4,
+        "stope_length_nodes": 4,
+        "access_x": 600.0,
+        "levels_per_block": 3,
+        "open_levels": 5,
+        "blend_plan": false,
+        "plan_stage1_tpd": 1700.0,
+        "plan_target": "steady",
+        "parcel_target_tonnes": 2000.0,
+        "plan": "fronts",
+        "plan_capacity": "nameplate",
+        "ore_routing": "zone"
+      },
+      "ref04_plan": {
+        "level_datum": 600.0,
+        "panel_center_x": 600.0,
+        "placement": "crossing",
+        "panel_top_level": 0.0,
+        "column_nodes": 4,
+        "stope_rows": 3,
+        "drift_rows": 1,
+        "cutoff_unit": "cell",
+        "capacity": "nameplate",
+        "delivery_order": "round_robin",
+        "remainder_access": "panel",
+        "max_periods": 400
+      },
+      "drs": {
+        "stage1": {
+          "productive": {
+            "name": "A",
+            "throughput": 2000,
+            "sulphide_fraction": 0.2,
+            "nacn": 1.9,
+            "contingency_throughput": 1300,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "B",
+            "throughput": 1700,
+            "sulphide_fraction": 0.45,
+            "nacn": 2.3,
+            "contingency_throughput": 850,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 5000.0,
+          "critical_ore2": 3750.0
+        },
+        "stage2": {
+          "productive": {
+            "name": "C",
+            "throughput": 2750,
+            "sulphide_fraction": 0.4,
+            "nacn": 2.3,
+            "contingency_throughput": 1790,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "D",
+            "throughput": 2340,
+            "sulphide_fraction": 0.55,
+            "nacn": 2.5,
+            "contingency_throughput": 1170,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 8000.0,
+          "critical_ore2": 6000.0
+        },
+        "stage2_start_day": 780.0,
+        "period_days": 30.0,
+        "horizon_days": 1500.0,
+        "campaign_days": 29.0,
+        "shutdown_days": 1.0,
+        "contingency_segment_days": 1.0,
+        "max_surge_factor": 2.0,
+        "stockpile_capacity_factor": 2.0,
+        "surge_on_likely_stockout": false,
+        "nacn_dose": "mode"
+      },
+      "economics": {
+        "nacn_price": 2500.0,
+        "au_price": 2500.0,
+        "ag_price": 30.0,
+        "grams_per_oz": 31.1035,
+        "au_recovery_regular": 0.935,
+        "ag_recovery_regular": 0.857,
+        "au_recovery_sulphide_contingency": 0.927,
+        "ag_recovery_sulphide_contingency": 0.84,
+        "au_recovery_oxide_contingency": 0.935,
+        "ag_recovery_oxide_contingency": 0.857
+      },
+      "experiment": {
+        "y_over_x": [
+          0.0,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          0.9,
+          1.0
+        ],
+        "stage1_targets": [
+          4000.0,
+          5000.0,
+          6000.0
+        ],
+        "stage2_targets": [
+          6000.0,
+          8000.0,
+          10000.0
+        ],
+        "n_workers": 6
+      },
+      "geometry3d": {
+        "vein_dip_deg": 70.0,
+        "undulation_amplitude": 8.0,
+        "undulation_wavelength": 380.0
+      },
+      "output_dir": "output",
+      "model": "contact"
+    },
+    "sgs_cache": "output\\sgs_realizations\\contact\\sgs_67a24707b3.npz",
+    "pair_settings": {
+      "x1": 5000.0,
+      "yx1": 0.0,
+      "x2": 8000.0,
+      "yx2": [
+        0.0,
+        0.75
+      ]
+    },
+    "n_realizations": 100
+  },
+  "previous_uncapped": {
+    "config": {
+      "grid": {
+        "node_spacing": 4.0,
+        "nx": 300,
+        "nz": 120,
+        "panel_nx": 60,
+        "panel_nz": 40,
+        "level_spacing": 16.0
+      },
+      "geology": {
+        "seed": 20261201,
+        "vein_center_x": 600.0,
+        "vein_center_z": 240.0,
+        "vein_half_length": 590.0,
+        "vein_half_height": 234.0,
+        "vein_shape_exponent": 6.0,
+        "vein_outline_roughness": 0.03,
+        "vein_taper_fraction": 0.05,
+        "ore_type_model": "zone",
+        "contact": "fig15",
+        "contact_level_datum": 600.0,
+        "contact_shift": -28.0,
+        "water_table_depth": 240.0,
+        "water_table_wave_amplitude": 12.0,
+        "water_table_wave_length": 1200.0,
+        "fault_drag_width": 8.0,
+        "faults": [
+          [
+            180.0,
+            -15.0
+          ],
+          [
+            450.0,
+            20.0
+          ],
+          [
+            760.0,
+            -60.0
+          ],
+          [
+            1080.0,
+            35.0
+          ]
+        ],
+        "supergene_thickness": 50.0,
+        "boundary_width": 4.0,
+        "p_high_oxide_zone": 0.15,
+        "p_high_supergene": 0.85,
+        "p_high_primary": 0.42,
+        "nacn_facies_correlation": 0.9,
+        "oxide_nacn_mean": 1.61,
+        "oxide_nacn_sd": 0.84,
+        "oxide_nacn_min": 0.064,
+        "oxide_nacn_max": 3.49,
+        "sulphide_nacn_mean": 3.22,
+        "sulphide_nacn_sd": 1.08,
+        "sulphide_nacn_min": 0.63,
+        "sulphide_nacn_max": 5.61,
+        "au_log_mean": 1.5,
+        "au_log_sd": 0.5,
+        "shoot_range_major": 160.0,
+        "shoot_range_minor": 35.0,
+        "shoot_plunge_deg": 60.0,
+        "shoot_variance_share": 0.65,
+        "local_grade_range": 15.0,
+        "grade_nugget_share": 0.15,
+        "ag_to_au_ratio": 22.0,
+        "width_mean": 3.0,
+        "width_log_sd": 0.35,
+        "width_min": 0.2,
+        "width_max": 4.0,
+        "width_correlation_range": 40.0
+      },
+      "hard_data": {
+        "n_samples": 338,
+        "oxide_sample_fraction": null,
+        "min_spacing": 3.0,
+        "preferential_sulphide_weight": 12.0,
+        "max_samples_per_face": 4,
+        "face_spread": 10.0,
+        "measurement_noise_sd": 0.1
+      },
+      "decluster": {
+        "min_cell": 5.0,
+        "max_cell": 120.0,
+        "n_cells": 24,
+        "n_offsets": 9,
+        "choose": "min"
+      },
+      "variogram": {
+        "nugget": 0.15,
+        "structures": [
+          {
+            "sill": 0.31,
+            "range_major": 25.0,
+            "range_minor": 60.0
+          },
+          {
+            "sill": 0.54,
+            "range_major": 150.0,
+            "range_minor": 90.0
+          }
+        ],
+        "major_angle_deg": 35.0
+      },
+      "sgs": {
+        "sk_mean": 0.0,
+        "domains": "contact",
+        "zone_means": true,
+        "simulate_full_rectangle": true,
+        "search_radius": 150.0,
+        "max_hard_data": 64,
+        "border_width": 12.0,
+        "max_border_nodes": 160,
+        "n_realizations": 100,
+        "master_seed": 527
+      },
+      "mine": {
+        "density": 2.45,
+        "cutoff_aueq": 2.8,
+        "min_mining_width": 1.2,
+        "ag_to_aueq_divisor": 60.0,
+        "ore_type_threshold": 2.4,
+        "stope_length_nodes": 4,
+        "access_x": 600.0,
+        "levels_per_block": 3,
+        "open_levels": 5,
+        "blend_plan": false,
+        "plan_stage1_tpd": 1700.0,
+        "plan_target": "steady",
+        "parcel_target_tonnes": 2000.0,
+        "plan": "fronts",
+        "plan_capacity": "nameplate",
+        "ore_routing": "zone"
+      },
+      "ref04_plan": {
+        "level_datum": 600.0,
+        "panel_center_x": 600.0,
+        "placement": "crossing",
+        "panel_top_level": 0.0,
+        "column_nodes": 4,
+        "stope_rows": 3,
+        "drift_rows": 1,
+        "cutoff_unit": "cell",
+        "capacity": "nameplate",
+        "delivery_order": "round_robin",
+        "remainder_access": "panel",
+        "max_periods": 400
+      },
+      "drs": {
+        "stage1": {
+          "productive": {
+            "name": "A",
+            "throughput": 2000,
+            "sulphide_fraction": 0.2,
+            "nacn": 1.9,
+            "contingency_throughput": 1300,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "B",
+            "throughput": 1700,
+            "sulphide_fraction": 0.45,
+            "nacn": 2.3,
+            "contingency_throughput": 850,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 5000.0,
+          "critical_ore2": 3750.0
+        },
+        "stage2": {
+          "productive": {
+            "name": "C",
+            "throughput": 2750,
+            "sulphide_fraction": 0.4,
+            "nacn": 2.3,
+            "contingency_throughput": 1790,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "D",
+            "throughput": 2340,
+            "sulphide_fraction": 0.55,
+            "nacn": 2.5,
+            "contingency_throughput": 1170,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 8000.0,
+          "critical_ore2": 6000.0
+        },
+        "stage2_start_day": 780.0,
+        "period_days": 30.0,
+        "horizon_days": 1500.0,
+        "campaign_days": 29.0,
+        "shutdown_days": 1.0,
+        "contingency_segment_days": 1.0,
+        "max_surge_factor": null,
+        "stockpile_capacity_factor": null,
+        "surge_on_likely_stockout": false,
+        "nacn_dose": "mode"
+      },
+      "economics": {
+        "nacn_price": 2500.0,
+        "au_price": 2500.0,
+        "ag_price": 30.0,
+        "grams_per_oz": 31.1035,
+        "au_recovery_regular": 0.935,
+        "ag_recovery_regular": 0.857,
+        "au_recovery_sulphide_contingency": 0.927,
+        "ag_recovery_sulphide_contingency": 0.84,
+        "au_recovery_oxide_contingency": 0.935,
+        "ag_recovery_oxide_contingency": 0.857
+      },
+      "experiment": {
+        "y_over_x": [
+          0.0,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          0.9,
+          1.0
+        ],
+        "stage1_targets": [
+          4000.0,
+          5000.0,
+          6000.0
+        ],
+        "stage2_targets": [
+          6000.0,
+          8000.0,
+          10000.0
+        ],
+        "n_workers": 6
+      },
+      "geometry3d": {
+        "vein_dip_deg": 70.0,
+        "undulation_amplitude": 8.0,
+        "undulation_wavelength": 380.0
+      },
+      "output_dir": "output",
+      "model": "contact"
+    },
+    "sgs_cache": "output\\sgs_realizations\\contact\\sgs_67a24707b3.npz",
+    "pair_settings": {
+      "x1": 5000.0,
+      "yx1": 0.0,
+      "x2": 8000.0,
+      "yx2": [
+        0.0,
+        0.75
+      ]
+    },
+    "n_realizations": 100
+  },
+  "table2_capped": {
+    "config": {
+      "grid": {
+        "node_spacing": 4.0,
+        "nx": 300,
+        "nz": 120,
+        "panel_nx": 60,
+        "panel_nz": 40,
+        "level_spacing": 16.0
+      },
+      "geology": {
+        "seed": 20261201,
+        "vein_center_x": 600.0,
+        "vein_center_z": 240.0,
+        "vein_half_length": 590.0,
+        "vein_half_height": 234.0,
+        "vein_shape_exponent": 6.0,
+        "vein_outline_roughness": 0.03,
+        "vein_taper_fraction": 0.05,
+        "ore_type_model": "zone",
+        "contact": "fig15",
+        "contact_level_datum": 600.0,
+        "contact_shift": -28.0,
+        "water_table_depth": 240.0,
+        "water_table_wave_amplitude": 12.0,
+        "water_table_wave_length": 1200.0,
+        "fault_drag_width": 8.0,
+        "faults": [
+          [
+            180.0,
+            -15.0
+          ],
+          [
+            450.0,
+            20.0
+          ],
+          [
+            760.0,
+            -60.0
+          ],
+          [
+            1080.0,
+            35.0
+          ]
+        ],
+        "supergene_thickness": 50.0,
+        "boundary_width": 4.0,
+        "p_high_oxide_zone": 0.15,
+        "p_high_supergene": 0.85,
+        "p_high_primary": 0.42,
+        "nacn_facies_correlation": 0.9,
+        "oxide_nacn_mean": 1.61,
+        "oxide_nacn_sd": 0.84,
+        "oxide_nacn_min": 0.064,
+        "oxide_nacn_max": 3.49,
+        "sulphide_nacn_mean": 3.22,
+        "sulphide_nacn_sd": 1.08,
+        "sulphide_nacn_min": 0.63,
+        "sulphide_nacn_max": 5.61,
+        "au_log_mean": 1.5,
+        "au_log_sd": 0.5,
+        "shoot_range_major": 160.0,
+        "shoot_range_minor": 35.0,
+        "shoot_plunge_deg": 60.0,
+        "shoot_variance_share": 0.65,
+        "local_grade_range": 15.0,
+        "grade_nugget_share": 0.15,
+        "ag_to_au_ratio": 22.0,
+        "width_mean": 3.0,
+        "width_log_sd": 0.35,
+        "width_min": 0.2,
+        "width_max": 4.0,
+        "width_correlation_range": 40.0
+      },
+      "hard_data": {
+        "n_samples": 338,
+        "oxide_sample_fraction": 0.4230769230769231,
+        "min_spacing": 3.0,
+        "preferential_sulphide_weight": 12.0,
+        "max_samples_per_face": 4,
+        "face_spread": 10.0,
+        "measurement_noise_sd": 0.1
+      },
+      "decluster": {
+        "min_cell": 5.0,
+        "max_cell": 120.0,
+        "n_cells": 24,
+        "n_offsets": 9,
+        "choose": "min"
+      },
+      "variogram": {
+        "nugget": 0.15,
+        "structures": [
+          {
+            "sill": 0.31,
+            "range_major": 25.0,
+            "range_minor": 60.0
+          },
+          {
+            "sill": 0.54,
+            "range_major": 150.0,
+            "range_minor": 90.0
+          }
+        ],
+        "major_angle_deg": 35.0
+      },
+      "sgs": {
+        "sk_mean": 0.0,
+        "domains": "contact",
+        "zone_means": true,
+        "simulate_full_rectangle": true,
+        "search_radius": 150.0,
+        "max_hard_data": 64,
+        "border_width": 12.0,
+        "max_border_nodes": 160,
+        "n_realizations": 100,
+        "master_seed": 527
+      },
+      "mine": {
+        "density": 2.45,
+        "cutoff_aueq": 2.8,
+        "min_mining_width": 1.2,
+        "ag_to_aueq_divisor": 60.0,
+        "ore_type_threshold": 2.4,
+        "stope_length_nodes": 4,
+        "access_x": 600.0,
+        "levels_per_block": 3,
+        "open_levels": 5,
+        "blend_plan": false,
+        "plan_stage1_tpd": 1700.0,
+        "plan_target": "steady",
+        "parcel_target_tonnes": 2000.0,
+        "plan": "fronts",
+        "plan_capacity": "nameplate",
+        "ore_routing": "zone"
+      },
+      "ref04_plan": {
+        "level_datum": 600.0,
+        "panel_center_x": 600.0,
+        "placement": "crossing",
+        "panel_top_level": 0.0,
+        "column_nodes": 4,
+        "stope_rows": 3,
+        "drift_rows": 1,
+        "cutoff_unit": "cell",
+        "capacity": "nameplate",
+        "delivery_order": "round_robin",
+        "remainder_access": "panel",
+        "max_periods": 400
+      },
+      "drs": {
+        "stage1": {
+          "productive": {
+            "name": "A",
+            "throughput": 2000,
+            "sulphide_fraction": 0.2,
+            "nacn": 1.9,
+            "contingency_throughput": 1300,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "B",
+            "throughput": 1700,
+            "sulphide_fraction": 0.45,
+            "nacn": 2.3,
+            "contingency_throughput": 850,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 5000.0,
+          "critical_ore2": 3750.0
+        },
+        "stage2": {
+          "productive": {
+            "name": "C",
+            "throughput": 2750,
+            "sulphide_fraction": 0.4,
+            "nacn": 2.3,
+            "contingency_throughput": 1790,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "D",
+            "throughput": 2340,
+            "sulphide_fraction": 0.55,
+            "nacn": 2.5,
+            "contingency_throughput": 1170,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 8000.0,
+          "critical_ore2": 6000.0
+        },
+        "stage2_start_day": 780.0,
+        "period_days": 30.0,
+        "horizon_days": 1500.0,
+        "campaign_days": 29.0,
+        "shutdown_days": 1.0,
+        "contingency_segment_days": 1.0,
+        "max_surge_factor": 2.0,
+        "stockpile_capacity_factor": 2.0,
+        "surge_on_likely_stockout": false,
+        "nacn_dose": "mode"
+      },
+      "economics": {
+        "nacn_price": 2500.0,
+        "au_price": 2500.0,
+        "ag_price": 30.0,
+        "grams_per_oz": 31.1035,
+        "au_recovery_regular": 0.935,
+        "ag_recovery_regular": 0.857,
+        "au_recovery_sulphide_contingency": 0.927,
+        "ag_recovery_sulphide_contingency": 0.84,
+        "au_recovery_oxide_contingency": 0.935,
+        "ag_recovery_oxide_contingency": 0.857
+      },
+      "experiment": {
+        "y_over_x": [
+          0.0,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          0.9,
+          1.0
+        ],
+        "stage1_targets": [
+          4000.0,
+          5000.0,
+          6000.0
+        ],
+        "stage2_targets": [
+          6000.0,
+          8000.0,
+          10000.0
+        ],
+        "n_workers": 6
+      },
+      "geometry3d": {
+        "vein_dip_deg": 70.0,
+        "undulation_amplitude": 8.0,
+        "undulation_wavelength": 380.0
+      },
+      "output_dir": "output",
+      "model": "contact"
+    },
+    "sgs_cache": "output\\sgs_realizations\\contact\\sgs_d80407b9e2.npz",
+    "pair_settings": {
+      "x1": 5000.0,
+      "yx1": 0.0,
+      "x2": 8000.0,
+      "yx2": [
+        0.0,
+        0.75
+      ]
+    },
+    "n_realizations": 100
+  },
+  "table2_uncapped": {
+    "config": {
+      "grid": {
+        "node_spacing": 4.0,
+        "nx": 300,
+        "nz": 120,
+        "panel_nx": 60,
+        "panel_nz": 40,
+        "level_spacing": 16.0
+      },
+      "geology": {
+        "seed": 20261201,
+        "vein_center_x": 600.0,
+        "vein_center_z": 240.0,
+        "vein_half_length": 590.0,
+        "vein_half_height": 234.0,
+        "vein_shape_exponent": 6.0,
+        "vein_outline_roughness": 0.03,
+        "vein_taper_fraction": 0.05,
+        "ore_type_model": "zone",
+        "contact": "fig15",
+        "contact_level_datum": 600.0,
+        "contact_shift": -28.0,
+        "water_table_depth": 240.0,
+        "water_table_wave_amplitude": 12.0,
+        "water_table_wave_length": 1200.0,
+        "fault_drag_width": 8.0,
+        "faults": [
+          [
+            180.0,
+            -15.0
+          ],
+          [
+            450.0,
+            20.0
+          ],
+          [
+            760.0,
+            -60.0
+          ],
+          [
+            1080.0,
+            35.0
+          ]
+        ],
+        "supergene_thickness": 50.0,
+        "boundary_width": 4.0,
+        "p_high_oxide_zone": 0.15,
+        "p_high_supergene": 0.85,
+        "p_high_primary": 0.42,
+        "nacn_facies_correlation": 0.9,
+        "oxide_nacn_mean": 1.61,
+        "oxide_nacn_sd": 0.84,
+        "oxide_nacn_min": 0.064,
+        "oxide_nacn_max": 3.49,
+        "sulphide_nacn_mean": 3.22,
+        "sulphide_nacn_sd": 1.08,
+        "sulphide_nacn_min": 0.63,
+        "sulphide_nacn_max": 5.61,
+        "au_log_mean": 1.5,
+        "au_log_sd": 0.5,
+        "shoot_range_major": 160.0,
+        "shoot_range_minor": 35.0,
+        "shoot_plunge_deg": 60.0,
+        "shoot_variance_share": 0.65,
+        "local_grade_range": 15.0,
+        "grade_nugget_share": 0.15,
+        "ag_to_au_ratio": 22.0,
+        "width_mean": 3.0,
+        "width_log_sd": 0.35,
+        "width_min": 0.2,
+        "width_max": 4.0,
+        "width_correlation_range": 40.0
+      },
+      "hard_data": {
+        "n_samples": 338,
+        "oxide_sample_fraction": 0.4230769230769231,
+        "min_spacing": 3.0,
+        "preferential_sulphide_weight": 12.0,
+        "max_samples_per_face": 4,
+        "face_spread": 10.0,
+        "measurement_noise_sd": 0.1
+      },
+      "decluster": {
+        "min_cell": 5.0,
+        "max_cell": 120.0,
+        "n_cells": 24,
+        "n_offsets": 9,
+        "choose": "min"
+      },
+      "variogram": {
+        "nugget": 0.15,
+        "structures": [
+          {
+            "sill": 0.31,
+            "range_major": 25.0,
+            "range_minor": 60.0
+          },
+          {
+            "sill": 0.54,
+            "range_major": 150.0,
+            "range_minor": 90.0
+          }
+        ],
+        "major_angle_deg": 35.0
+      },
+      "sgs": {
+        "sk_mean": 0.0,
+        "domains": "contact",
+        "zone_means": true,
+        "simulate_full_rectangle": true,
+        "search_radius": 150.0,
+        "max_hard_data": 64,
+        "border_width": 12.0,
+        "max_border_nodes": 160,
+        "n_realizations": 100,
+        "master_seed": 527
+      },
+      "mine": {
+        "density": 2.45,
+        "cutoff_aueq": 2.8,
+        "min_mining_width": 1.2,
+        "ag_to_aueq_divisor": 60.0,
+        "ore_type_threshold": 2.4,
+        "stope_length_nodes": 4,
+        "access_x": 600.0,
+        "levels_per_block": 3,
+        "open_levels": 5,
+        "blend_plan": false,
+        "plan_stage1_tpd": 1700.0,
+        "plan_target": "steady",
+        "parcel_target_tonnes": 2000.0,
+        "plan": "fronts",
+        "plan_capacity": "nameplate",
+        "ore_routing": "zone"
+      },
+      "ref04_plan": {
+        "level_datum": 600.0,
+        "panel_center_x": 600.0,
+        "placement": "crossing",
+        "panel_top_level": 0.0,
+        "column_nodes": 4,
+        "stope_rows": 3,
+        "drift_rows": 1,
+        "cutoff_unit": "cell",
+        "capacity": "nameplate",
+        "delivery_order": "round_robin",
+        "remainder_access": "panel",
+        "max_periods": 400
+      },
+      "drs": {
+        "stage1": {
+          "productive": {
+            "name": "A",
+            "throughput": 2000,
+            "sulphide_fraction": 0.2,
+            "nacn": 1.9,
+            "contingency_throughput": 1300,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "B",
+            "throughput": 1700,
+            "sulphide_fraction": 0.45,
+            "nacn": 2.3,
+            "contingency_throughput": 850,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 5000.0,
+          "critical_ore2": 3750.0
+        },
+        "stage2": {
+          "productive": {
+            "name": "C",
+            "throughput": 2750,
+            "sulphide_fraction": 0.4,
+            "nacn": 2.3,
+            "contingency_throughput": 1790,
+            "contingency_nacn": 3.2
+          },
+          "recuperative": {
+            "name": "D",
+            "throughput": 2340,
+            "sulphide_fraction": 0.55,
+            "nacn": 2.5,
+            "contingency_throughput": 1170,
+            "contingency_nacn": 1.6
+          },
+          "target_stock": 8000.0,
+          "critical_ore2": 6000.0
+        },
+        "stage2_start_day": 780.0,
+        "period_days": 30.0,
+        "horizon_days": 1500.0,
+        "campaign_days": 29.0,
+        "shutdown_days": 1.0,
+        "contingency_segment_days": 1.0,
+        "max_surge_factor": null,
+        "stockpile_capacity_factor": null,
+        "surge_on_likely_stockout": false,
+        "nacn_dose": "mode"
+      },
+      "economics": {
+        "nacn_price": 2500.0,
+        "au_price": 2500.0,
+        "ag_price": 30.0,
+        "grams_per_oz": 31.1035,
+        "au_recovery_regular": 0.935,
+        "ag_recovery_regular": 0.857,
+        "au_recovery_sulphide_contingency": 0.927,
+        "ag_recovery_sulphide_contingency": 0.84,
+        "au_recovery_oxide_contingency": 0.935,
+        "ag_recovery_oxide_contingency": 0.857
+      },
+      "experiment": {
+        "y_over_x": [
+          0.0,
+          0.1,
+          0.25,
+          0.5,
+          0.75,
+          0.9,
+          1.0
+        ],
+        "stage1_targets": [
+          4000.0,
+          5000.0,
+          6000.0
+        ],
+        "stage2_targets": [
+          6000.0,
+          8000.0,
+          10000.0
+        ],
+        "n_workers": 6
+      },
+      "geometry3d": {
+        "vein_dip_deg": 70.0,
+        "undulation_amplitude": 8.0,
+        "undulation_wavelength": 380.0
+      },
+      "output_dir": "output",
+      "model": "contact"
+    },
+    "sgs_cache": "output\\sgs_realizations\\contact\\sgs_d80407b9e2.npz",
+    "pair_settings": {
+      "x1": 5000.0,
+      "yx1": 0.0,
+      "x2": 8000.0,
+      "yx2": [
+        0.0,
+        0.75
+      ]
+    },
+    "n_realizations": 100
+  }
+}

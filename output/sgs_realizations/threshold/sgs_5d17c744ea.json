@@ -1,0 +1,15 @@
+{
+  "model": "threshold",
+  "digest": "5d17c744ea",
+  "n_realizations": 100,
+  "saved": "2026-12-08 14:43:23",
+  "ore_type_model": "patches",
+  "contact": "synthetic",
+  "contact_shift_m": 0.0,
+  "oxide_sample_fraction": null,
+  "n_samples": 338,
+  "sgs_domains": "none",
+  "zone_means": true,
+  "master_seed": 527,
+  "settings": "(GridConfig(node_spacing=4.0, nx=300, nz=120, panel_nx=60, panel_nz=40, level_spacing=16.0), SyntheticGeologyConfig(seed=20261201, vein_center_x=600.0, vein_center_z=240.0, vein_half_length=590.0, vein_half_height=234.0, vein_shape_exponent=6.0, vein_outline_roughness=0.03, vein_taper_fraction=0.05, ore_type_model='patches', contact='synthetic', contact_level_datum=600.0, contact_shift=0.0, water_table_depth=240.0, water_table_wave_amplitude=12.0, water_table_wave_length=1200.0, fault_drag_width=8.0, faults=((180.0, -15.0), (450.0, 20.0), (760.0, -60.0), (1080.0, 35.0)), supergene_thickness=50.0, boundary_width=4.0, p_high_oxide_zone=0.15, p_high_supergene=0.85, p_high_primary=0.42, nacn_facies_correlation=0.9, oxide_nacn_mean=1.61, oxide_nacn_sd=0.84, oxide_nacn_min=0.064, oxide_nacn_max=3.49, sulphide_nacn_mean=3.22, sulphide_nacn_sd=1.08, sulphide_nacn_min=0.63, sulphide_nacn_max=5.61, au_log_mean=1.5, au_log_sd=0.5, shoot_range_major=160.0, shoot_range_minor=35.0, shoot_plunge_deg=60.0, shoot_variance_share=0.65, local_grade_range=15.0, grade_nugget_share=0.15, ag_to_au_ratio=22.0, width_mean=3.0, width_log_sd=0.35, width_min=0.2, width_max=4.0, width_correlation_range=40.0), HardDataConfig(n_samples=338, oxide_sample_fraction=None, min_spacing=3.0, preferential_sulphide_weight=12.0, max_samples_per_face=4, face_spread=10.0, measurement_noise_sd=0.1), DeclusterConfig(min_cell=5.0, max_cell=120.0, n_cells=24, n_offsets=9, choose='min'), VariogramConfig(nugget=0.15, structures=(VariogramStructure(sill=0.31, range_major=25.0, range_minor=60.0), VariogramStructure(sill=0.54, range_major=150.0, range_minor=90.0)), major_angle_deg=35.0), SGSConfig(sk_mean=0.0, domains='none', zone_means=True, simulate_full_rectangle=True, search_radius=150.0, max_hard_data=64, border_width=12.0, max_border_nodes=160, n_realizations=0, master_seed=527))"
+}

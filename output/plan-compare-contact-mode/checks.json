@@ -1,0 +1,61 @@
+{
+  "fixed_mode_bounds": {
+    "throughput_tpd": 2488.0,
+    "availability": 0.9666666666666667,
+    "modes": [
+      {
+        "mode": "C regular / surge",
+        "max_tpd": 2750,
+        "kgpt": 2.3
+      },
+      {
+        "mode": "D regular / surge",
+        "max_tpd": 2340,
+        "kgpt": 2.5
+      },
+      {
+        "mode": "all-sulphide contingency",
+        "max_tpd": 1790,
+        "kgpt": 3.2
+      },
+      {
+        "mode": "all-oxide contingency",
+        "max_tpd": 1170,
+        "kgpt": 1.6
+      }
+    ],
+    "pooled_min_kgpt": 2.264512444543937,
+    "pooled_min_mix_tpd": {
+      "C regular / surge": 2361.8670886075947,
+      "D regular / surge": 0.0,
+      "all-sulphide contingency": 0.0,
+      "all-oxide contingency": 126.13291139240528
+    },
+    "across_run_mean_min_kgpt": 2.221941992957118
+  },
+  "fig19_mass_balance": {
+    "fig19a_P1_P26_t": 849000.0,
+    "fig19a_P27_P50_t": 1558000.0,
+    "table6_x5000_yx0_t": 1380600.0,
+    "table7_x8000_yx75_t": 1791360.0,
+    "stage1_gap_t": 531600.0,
+    "stage2_gap_t": 233360.0,
+    "stage2_gap_pct_of_table7": 13.026973919256877,
+    "opening_inventory_t": {
+      "stage1_X": 5000.0,
+      "stage2_fill_to_X": 3000.0
+    },
+    "note": "Throughput denominator: calendar days including shutdowns (Ref04 Tables 6-7). Opening inventories (X) are 5-8 kt, far below the gaps. Ref04 states no feed from outside the modelled panel and no allowed advance; the gap is unresolved, so Fig. 19a is used as a benchmark of the planned feed, not as a hard delivery calendar."
+  },
+  "fig18b_cells": 180,
+  "fig18b_W": 6,
+  "pair_settings": {
+    "x1": 5000.0,
+    "yx1": 0.0,
+    "x2": 8000.0,
+    "yx2": [
+      0.0,
+      0.75
+    ]
+  }
+}
