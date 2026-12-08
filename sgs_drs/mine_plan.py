@@ -263,12 +263,17 @@ def route_ore1(nacn: np.ndarray, truth: TrueOrebody, routing: str, ore_type_thre
     "threshold": the SGS NaCN of the node is at or above ``ore_type_threshold`` (2.4 kg/t), so
     the routing changes with the realization. "facies": the synthetic high-demand facies
     (``truth.is_sulphide``), i.e. perfect knowledge of that label, the same in every realization.
-    The NaCN attribute of the ore stays the continuous SGS value either way.
+    "zone": by location. Ore below the paleo water table (supergene band and primary sulphide
+    zone, ``truth.zone >= 1``) is sulphide (Ore 1), ore above it is oxide (Ore 2), whatever its
+    NaCN; the mapped contact is known, so the label is the same in every realization.
+    The NaCN attribute of the ore stays the continuous SGS value in every case.
     """
     if routing == "threshold":
         return np.asarray(nacn) >= ore_type_threshold
     if routing == "facies":
         return truth.is_sulphide.copy()
+    if routing == "zone":
+        return truth.zone >= 1
     raise ValueError(f"unknown routing {routing!r}")
 
 

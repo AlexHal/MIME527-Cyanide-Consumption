@@ -238,6 +238,17 @@ def test_facies_routing_uses_the_fixed_facies(body):
     assert np.array_equal(route_ore1(nacn, truth, "threshold", 2.4), nacn >= 2.4)
 
 
+def test_zone_routing_is_by_location_not_nacn(body):
+    """Below the water table (supergene band and primary zone) is sulphide whatever its NaCN."""
+    cfg, grid, truth = body
+    a = route_ore1(fake_nacn(grid, 6), truth, "zone", 2.4)
+    b = route_ore1(fake_nacn(grid, 7), truth, "zone", 2.4)
+    assert np.array_equal(a, b) and np.array_equal(a, truth.zone >= 1)
+    assert a[truth.zone == 0].sum() == 0 and a[truth.zone >= 1].all()
+    with pytest.raises(ValueError):
+        route_ore1(fake_nacn(grid, 6), truth, "zones", 2.4)
+
+
 # ---------------------------------------------------------------------- DRS: paired runs and ledger
 @pytest.fixture(scope="module")
 def paired(body, plan):
