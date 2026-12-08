@@ -5,6 +5,7 @@ MIME 527 term project (Fall 2026). Sequential Gaussian Simulation (SGS) is integ
 - Brief and rubric: `2026 - Term Project - Description and Rubric.pdf`
 - Parameter values and their sources: `MIME527_SGS-DRS_parameters.xlsx`, mirrored in [`sgs_drs/config.py`](sgs_drs/config.py)
 - Results for the report: [`RESULTS.md`](RESULTS.md) and the figures and tables in [`results/`](results/)
+- Why the results differ from Ref04: [`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)
 - `Mining-Project/` is the earlier stockpile DRS, kept for reference only
 
 ## Quick start
