@@ -250,11 +250,13 @@ def test_zone_routing_is_by_location_not_nacn(body):
 
 
 # ---------------------------------------------------------------------- DRS: paired runs and ledger
-@pytest.fixture(scope="module")
-def paired(body, plan):
+@pytest.fixture(scope="module", params=[2.0, None], ids=["capped", "uncapped"])
+def paired(body, plan, request):
     from sgs_drs.plan_compare import PairSettings, run_pair
     from sgs_drs.pipeline import Setup
     cfg, grid, truth = body
+    cfg = copy.deepcopy(cfg)
+    cfg.drs.max_surge_factor = cfg.drs.stockpile_capacity_factor = request.param
     setup = Setup(cfg, grid, truth, None, None, None, None, None, None)
     parcels = rp.build_plan_parcels(plan, grid, fake_nacn(grid, 5), truth.is_sulphide, 2000.0)
     return setup, parcels, run_pair(setup, parcels, PairSettings())
@@ -266,14 +268,24 @@ def test_stage1_identical_and_continuation_equals_uninterrupted_run(body, paired
     (m0, r0), (m75, r75) = runs[0.0], runs[0.75]
     s0, s75 = r0.stages[1], r75.stages[1]
     assert s0.days == s75.days and np.array_equal(s0.processed, s75.processed) and s0.nacn_mode_kg == s75.nacn_mode_kg
-    d = copy.deepcopy(cfg.drs)
+    d = copy.deepcopy(setup.cfg.drs)
     d.stage1.target_stock, d.stage1.critical_ore2 = 5000.0, 0.0
     d.stage2.target_stock, d.stage2.critical_ore2 = 8000.0, 0.0
     direct = MiningSystemDRS(parcels, d, cfg.economics, record_ledger=True).run()
     for st in (1, 2):
         assert direct.stages[st].processed == pytest.approx(r0.stages[st].processed, rel=1e-12)
         assert direct.stages[st].nacn_mode_kg == pytest.approx(r0.stages[st].nacn_mode_kg, rel=1e-12)
-    assert r75.stages[2].events.get("campaign_recuperative", 0) > 0 == r0.stages[2].events.get("campaign_recuperative", 0)
+    assert r0.stages[2].events.get("campaign_recuperative", 0) == 0
+    for result in (r0, r75):
+        events = result.stages[2].events
+        assert events.get("campaign_productive", 0) + events.get("campaign_recuperative", 0) == 24
+    # With excess oxide, even Y/X=.75 may remain productive. Check the
+    # actual policy at every campaign opening, rather than requiring a particular outcome.
+    led = r75.ledger
+    for period in range(26, 50):
+        ore2 = led.opening[period, 1] + led.fill[period, 1]
+        expected = "D" if ore2 <= 6000 + 1e-9 else "C"
+        assert led.config[period] == expected
 
 
 def test_ledger_balances_and_piles_stay_nonnegative(paired):

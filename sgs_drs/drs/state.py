@@ -15,7 +15,6 @@ import numpy as np
 
 ORE1, ORE2 = 0, 1
 EPS = 1e-9
-MIN_MIX_TONNES = 1.0      # below this a pile is treated as empty for composition tracking
 REGULAR, CONTINGENCY, SURGE, SHUTDOWN = "regular", "contingency", "surge", "shutdown"
 NACN, AU, AG = 0, 1, 2      # columns of the stockpile content arrays
 

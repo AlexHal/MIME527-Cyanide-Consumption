@@ -77,6 +77,11 @@ def next_event(sim: MiningSystemDRS, r: Rates) -> tuple[float, str]:
             variables.append(StateVariable("total_stock", sim.piles.sum(), rate.sum(),
                                            lower=sim.stage_cfg.target_stock, upper=sim.capacity))
     dt, name, direction = characterize_next_threshold(variables, eps=EPS)
+    # Floating-point drift can put the last shutdown a few ulps before the horizon.
+    # Treat that tie as horizon-first: do not start a zero-duration campaign that
+    # overwrites the final period's ledger configuration or increments event counts.
+    if sim.t + dt >= sim.cfg.horizon_days - EPS:
+        return max(sim.cfg.horizon_days - sim.t, 0.0), "horizon"
     if name == "total_stock":
         name = direction_names[direction]
     return max(dt, 0.0), name

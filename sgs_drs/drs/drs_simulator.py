@@ -16,9 +16,9 @@ Rate configuration = (stage, plant configuration, mode):
   * contingency feed: all sulphide (Ore 2 stockout: 1300/1790 t/d at 3.2 kg/t) or all
     oxide (Ore 1 stockout: 850/1170 t/d at 1.6 kg/t), Ref04 Tables 4-5
 
-Stockpile pad capacity: a surge piles up the ore type that is not short. Once the pad is full
-(``stockpile_capacity_factor`` x X), the mine cannot keep the blend any longer and the plant
-falls back to the single-ore contingency feed of the ore that is still available.
+An optional stockpile pad capacity limits surge accumulation. Ref04 gives no such limit,
+so the default is unlimited. With a finite ``stockpile_capacity_factor``, a full pad causes
+the plant to fall back to the single-ore contingency feed of the ore still available.
 
 Policy (X, Y) per stage, an (R, Q)-style inventory rule (Ref04):
   * the mine runs at the mill rate, so the total stockpile stays at X
@@ -61,6 +61,10 @@ class MiningSystemDRS:
                  record_ledger: bool = False):
         self.p = parcels
         self.cfg = cfg
+        for name in ("max_surge_factor", "stockpile_capacity_factor"):
+            value = getattr(cfg, name)
+            if value is not None and (not np.isfinite(value) or value < 1):
+                raise ValueError(f"{name} must be finite and at least 1, or None")
         self.econ = econ
         self.record = record_trace
         n_periods = int(np.ceil(cfg.horizon_days / cfg.period_days - 1e-9))
@@ -123,7 +127,8 @@ class MiningSystemDRS:
 
     @property
     def capacity(self) -> float:
-        return self.cfg.stockpile_capacity_factor * self.stage_cfg.target_stock
+        factor = self.cfg.stockpile_capacity_factor
+        return float("inf") if factor is None else factor * self.stage_cfg.target_stock
 
     @property
     def frac1(self) -> float:

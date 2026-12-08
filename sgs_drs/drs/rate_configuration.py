@@ -21,6 +21,13 @@ if TYPE_CHECKING:
 def enter_mode(sim: MiningSystemDRS, mode: str, feed: int | None = None, short: int | None = None) -> None:
     """Switch mode. ``feed`` is the single ore type fed during a contingency; ``short`` is the
     pile a surge refills (None: the default of the configuration)."""
+    if mode == SURGE and sim.cfg.max_surge_factor is None:
+        missing = short if short is not None else (ORE2 if sim.recuperative else ORE1)
+        fraction = sim.frac1 if missing == ORE1 else 1 - sim.frac1
+        if fraction <= EPS:
+            # No finite mining rate can supply an absent component. This pure-parcel
+            # fallback is not specified by Ref04; avoid infinite rates or invented ore.
+            mode, feed, short = CONTINGENCY, 1 - missing, None
     tot = sim.totals[sim.stage]
     if mode == CONTINGENCY and (sim.mode != CONTINGENCY or feed != sim.cont_feed):
         # All-sulphide feed: the oxide (Ore 2) ran out, the critical stockout.

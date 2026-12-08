@@ -40,6 +40,8 @@ def handle_event(sim: MiningSystemDRS, event: str) -> None:
     elif event == "parcel_depleted":
         sim.parcel_left = 0.0
         load_parcel(sim)
+        if not sim.finished and sim.mode == SURGE:
+            enter_mode(sim, SURGE, short=sim.short)  # new parcel may lack the short ore entirely
     elif event == "campaign_timer":
         if sim.mode == SHUTDOWN:
             start_campaign(sim)
@@ -51,6 +53,7 @@ def handle_event(sim: MiningSystemDRS, event: str) -> None:
             sim.mode = SHUTDOWN
             sim.campaign_timer = 0.0
     elif event == "contingency_timer":
+        sim.contingency_timer = 0.0             # restart even if the retry stays in contingency
         resume(sim)                             # re-check; empties re-trigger at once
     elif event == "ore1_empty":
         sim.piles[ORE1] = 0.0

@@ -7,6 +7,7 @@
     python -m sgs_drs optimize             # Bayesian optimisation of Y/X per stage (20 realizations)
     python -m sgs_drs plan-compare         # two-front, legacy and Ref04 Fig. 18b plans, paired runs (3 realizations)
     python -m sgs_drs plan-compare -n 100  # the same on 100 realizations
+    python -m sgs_drs paper-compare -n 3  # isolate Table 2 sampling and uncapped surge changes
     python -m sgs_drs demo --nacn mode     # any command: charge the Table 5 mode doses instead of the
                                            # SGS block NaCN of the feed (output/<command>-mode/)
 
@@ -187,12 +188,14 @@ def main() -> None:
     pc = sub.add_parser("plan-compare", help="paired runs: legacy plan vs the Ref04 Fig. 18b reconstruction")
     pc.add_argument("-n", "--realizations", type=int, default=3)
     pc.add_argument("--no-sensitivity", action="store_true", help="only the legacy plan and the main reconstruction")
+    paper = sub.add_parser("paper-compare", help="compare previous sampling/caps with Ref04-aligned settings")
+    paper.add_argument("-n", "--realizations", type=int, default=3)
     s = sub.add_parser("single", help="one realization and policy")
     s.add_argument("--realization", type=int, default=0)
     s.add_argument("--yx", type=float, default=0.75)
-    for p in (f, sub.choices["demo"], s, o):
+    for p in (f, sub.choices["demo"], s, o, paper):
         p.add_argument("--workers", type=int, default=0, help="worker processes (0 = all cores minus one)")
-    for p in (f, sub.choices["demo"], s, o, pc):
+    for p in (f, sub.choices["demo"], s, o, pc, paper):
         p.add_argument("--nacn", choices=("mode", "block"), default=None,
                        help="NaCN dose charged to the feed: the SGS block values of the ore fed (default) "
                             "or the Ref04 Table 5 mode doses (outputs go to output/<command>-mode/)")
@@ -212,6 +215,9 @@ def main() -> None:
     elif args.cmd == "plan-compare":
         from .plan_compare import run_plan_compare
         run_plan_compare(cfg, args.realizations, out, sensitivity=not args.no_sensitivity)
+    elif args.cmd == "paper-compare":
+        from .paper_compare import run_paper_compare
+        run_paper_compare(cfg, args.realizations, out)
     elif args.cmd == "full":
         n = args.realizations or cfg.sgs.n_realizations
         run_all(cfg, n, out)

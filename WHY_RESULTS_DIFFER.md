@@ -1,5 +1,85 @@
 # Why our results differ from Ref04
 
+## Paper review and changes on `paper-alignment` (8 December 2026)
+
+The review checked the supplied paper's SGS description (pp. 7, 11-12), Table 2 and
+operating rules (pp. 13-16), and Tables 4-7. The new defaults address two discrepancies
+that can be resolved from those sources:
+
+- **Sampling:** Table 2 gives 143 oxide and 195 sulphide samples. The generator now
+  enforces that split using the in-situ ore type, retaining workface clusters, 3 m
+  minimum spacing and measurements from the synthetic truth. It does not adjust measured
+  values to force the Table 2 means. Other sample counts use the same proportions;
+  `oxide_sample_fraction=None` restores the earlier draw. An incomplete draw now raises
+  an error instead of silently returning fewer samples.
+- **Mine surging:** p. 14 specifies enough mining to maintain the regular plant blend
+  and throughput. The previous 2x mine-rate cap and 2X storage cap are additional
+  engineering assumptions. Both now default to `None` (unlimited); setting
+  `max_surge_factor=2.0` and `stockpile_capacity_factor=2.0` restores the capped scenario.
+  No finite surge can supply ore absent from a parcel. Such parcels use single-ore
+  contingency, with daily retries. That fallback remains an explicit reconstruction
+  assumption, since the paper does not specify this case.
+
+The review also led to numerical fixes: contingency retries reset their timer even
+when they remain in contingency, sub-tonne stockpiles retain their NaCN/Au/Ag content
+when mixing, and rounding at the horizon cannot start a zero-duration campaign that
+overwrites the final period's configuration. Tests check mass and NaCN conservation
+as well as the operating rules.
+
+Run `python -m sgs_drs paper-compare -n 3 --workers 3` to reproduce the comparison in
+`output/paper-compare/`. It holds the contact, two-front plan, zone routing and block-dose
+accounting fixed; each sampling case reuses its SGS realizations for both surge settings.
+Stage 1 uses Y/X=0, and the Stage 2 policy pair starts from the same saved state within
+each scenario. These are three-realization diagnostics, not a replacement for the
+historical 100-realization results in `results/`.
+
+| Stage 2 scenario, X = 8 kt | Throughput at Y/X = 0 / 75% (t/d) | Block NaCN at Y/X = 0 / 75% (kg/t) |
+|---|---:|---:|
+| Previous sampling, capped | 2,200 / 1,962 | 2.150 / 2.137 |
+| Table 2 sampling, capped | 2,200 / 1,962 | 2.178 / 2.176 |
+| Previous sampling, uncapped | 2,658 / 2,590 | 2.168 / 2.167 |
+| Table 2 sampling, uncapped (new defaults) | 2,658 / 2,590 | 2.186 / 2.187 |
+| Ref04 Table 7 | 2,590 / 2,488 | 2.35 / 2.09 |
+
+**Closer throughput does not establish reproduction.** The uncapped model ends with
+138 kt / 105 kt on the pad and spends 600 / 560 of Stage 2's 720 days in surge or
+stockpile drawdown. Ref04 describes brief excursions above X. The result exposes the
+incompatibility of our reconstructed feed with that description; the extra stockpile
+inventory is not evidence for a feasible plant design. It also means the 16 kt inventory
+argument in the historical Section 3.2 applies only to the capped scenario.
+
+Sampling now matches the paper's counts and moves the raw mean from 2.918 to 2.503 kg/t
+(paper: 2.53). It does **not** remove most of the oxide bias: the simulated oxide mean
+only rises from 1.452 to 1.468 kg/t, against synthetic truth 1.616. The earlier prediction
+that sample counts alone would fix the profile was too strong. Hard-data error is below
+0.000001 kg/t; the mean histogram KS statistic improves from 0.046 to 0.022. These checks
+validate simulation against its input data, not against the unavailable El Peñón data.
+
+Remaining differences and limits of the evidence:
+
+- Ref04 applies Ordinary Kriging; the course brief explicitly requires Simple Kriging,
+  so SK remains. Separate contact domains and direct 4 m simulation also remain departures
+  from the paper's pooled data description and 1 m simulation followed by reblocking.
+- Converting each SGS realization into parcels does **not** prove that ore-type fractions
+  must vary between realizations: parcel NaCN values vary even with fixed geological
+  routing. The paper does not specify a block-classification algorithm; the 2.4 kg/t
+  threshold is an alternative assumption, not a verified correction.
+- The shifted sharp contact, identical sulphide distributions in both deeper zones,
+  inferred feed schedule, opening inventory and daily contingency retry remain assumptions.
+  Smoothing Fig. 19a or adding a sulphide opening pile would require further assumptions;
+  neither was introduced simply to improve the fit. A 1 kt sulphide opening pile would
+  cover only 2.5 productive days at A's 400 t/d sulphide demand, not two all-oxide months.
+- The fixed Table 5 mode doses still cannot reach 2.09 kg/t at 2,488 t/d (Section 3.1).
+  Block-dose accounting also fails to reproduce the reported reduction in this comparison.
+  The full feed calendar, routing logic and Arena dose accounting are needed to resolve
+  that discrepancy. No policy-specific dose multiplier has been introduced.
+
+## Earlier reconstruction review (historical results)
+
+The sections below describe the pre-alignment models, including their 2x surge / 2X pad
+limits and 52 / 286 sample split. Their reported numbers are retained for comparison;
+the current-default results and qualifications are above.
+
 This note explains why our model does not reproduce the main result of Órdenes et al. (2026) (Ref04). In Ref04 Stage 2, going from Y/X = 0% to 75% keeps the throughput within 4% (2,590 → 2,488 t/d) and lowers the NaCN from 2.35 to 2.09 kg/t (−11%). Our model loses 10–14% of the throughput and lowers the NaCN by only 1–4%.
 
 The differences come from our reconstruction. We rebuilt the orebody, the mine plan and the plant logic from what the paper reports, and several of our choices are probably not the ones Ref04 made.

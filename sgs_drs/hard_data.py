@@ -8,6 +8,8 @@ are at least 3 m apart (Ref04). Sulphide (problem) ground is sampled
 often. The preference works at the scale of the geological zones, so cell declustering
 can correct the bias.
 
+The default draw fixes the Table 2 sample proportions (143 oxide / 195 sulphide at
+338 samples). Preferential sampling and face clustering operate within those quotas.
 The values are read from the synthetic true orebody plus roll-test noise.
 """
 
@@ -42,6 +44,21 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
                        geology: SyntheticGeologyConfig) -> pd.DataFrame:
     """Create the sample table: columns x, z, nacn, is_sulphide, campaign."""
     rng = make_rng(seed, 2)
+    if cfg.n_samples < 1 or cfg.min_spacing <= 0 or cfg.max_samples_per_face < 1:
+        raise ValueError("sample count, minimum spacing and samples per face must be positive")
+    if cfg.preferential_sulphide_weight < 1:
+        raise ValueError("preferential_sulphide_weight must be at least 1")
+    fraction = cfg.oxide_sample_fraction
+    quotas = None
+    if fraction is not None:
+        if not 0 <= fraction <= 1:
+            raise ValueError("oxide_sample_fraction must be between 0 and 1, or None")
+        n_oxide = int(np.floor(cfg.n_samples * fraction + 0.5))
+        quotas = np.array([n_oxide, cfg.n_samples - n_oxide])
+        for ore_type, target in enumerate(quotas):
+            if target and not np.any(truth.vein & (truth.is_sulphide == bool(ore_type))):
+                raise ValueError(f"cannot sample requested {'sulphide' if ore_type else 'oxide'}: absent from vein")
+    counts = np.zeros(2, dtype=int)
     length, depth = grid.cfg.length, grid.cfg.depth
     guard = _SpacingGuard(cfg.min_spacing)
     rows: list[tuple[float, float, str]] = []
@@ -62,15 +79,28 @@ def generate_hard_data(grid: Grid, truth: TrueOrebody, cfg: HardDataConfig, seed
         x = rng.uniform(1, length - 1)
         if not truth.vein[grid.node_at(x, z)]:
             continue
+        ore_type = int(truth.is_sulphide[grid.node_at(x, z)])
+        if quotas is not None and counts[ore_type] >= quotas[ore_type]:
+            continue
         p_zone = float(high_nacn_probability(np.array([x]), np.array([z]), geology)[0])
         if rng.random() > (1.0 + (w - 1.0) * p_zone) / w:
             continue
         for _ in range(rng.integers(1, cfg.max_samples_per_face + 1)):
             px = x + rng.uniform(-cfg.face_spread, cfg.face_spread)
             pz = z + rng.uniform(-1.0, 1.0)
-            if (0 < px < length and 0 < pz < depth and truth.vein[grid.node_at(px, pz)]
-                    and len(rows) < cfg.n_samples and guard.try_add(px, pz)):
+            if not (0 < px < length and 0 < pz < depth) or len(rows) >= cfg.n_samples:
+                continue
+            node = grid.node_at(px, pz)
+            ore_type = int(truth.is_sulphide[node])
+            if (truth.vein[node] and (quotas is None or counts[ore_type] < quotas[ore_type])
+                    and guard.try_add(px, pz)):
                 rows.append((px, pz, "workface"))
+                counts[ore_type] += 1
+
+    if len(rows) != cfg.n_samples:
+        raise RuntimeError(f"could only place {len(rows)}/{cfg.n_samples} workface samples "
+                           f"(oxide={counts[0]}, sulphide={counts[1]}); "
+                           "check spacing, vein geometry and ore-type quotas")
 
     df = pd.DataFrame(rows, columns=["x", "z", "campaign"])
     nodes = grid.node_at(df["x"].to_numpy(), df["z"].to_numpy())

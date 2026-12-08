@@ -29,13 +29,13 @@ def compute_rates(sim: MiningSystemDRS) -> Rates:
         src = s.productive if sim.cont_feed == ORE1 else s.recuperative
         f = (1.0, 0.0) if sim.cont_feed == ORE1 else (0.0, 1.0)
         return Rates(src.contingency_throughput, f, src.contingency_throughput, src.contingency_nacn)
-    # SURGE: the short pile is fed straight from the mine, which speeds up to cover the
-    # blend, up to max_surge_factor x the mill rate. If even that is not enough, the mill
-    # slows down to keep the blend.
+    # SURGE: mine just fast enough to supply the missing blend component (Ref04 p. 14).
+    # An optional engineering cap slows the mill if the required rate is infeasible.
     f = (op.sulphide_fraction, 1 - op.sulphide_fraction)
     short = sim.surge_short
     p_short = sim.frac1 if short == ORE1 else 1 - sim.frac1
-    mine_max = sim.cfg.max_surge_factor * op.throughput
+    factor = sim.cfg.max_surge_factor
+    mine_max = float("inf") if factor is None else factor * op.throughput
     mine = mine_max if p_short <= EPS else min(op.throughput * f[short] / p_short, mine_max)
     mill = min(op.throughput, mine * p_short / f[short]) if f[short] > 0 else op.throughput
     return Rates(mill, f, mine, op.nacn)

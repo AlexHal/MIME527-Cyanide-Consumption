@@ -22,6 +22,8 @@ def make_parcels(n=1800, seed=0):
 
 def run(yx=0.75, horizon=1500.0, parcels=None, **drs):
     cfg = DRSConfig()
+    # Keep the original engineering-cap regressions; paper defaults are tested separately.
+    cfg.max_surge_factor = cfg.stockpile_capacity_factor = 2.0
     cfg.horizon_days = horizon
     for k, v in drs.items():
         assert hasattr(cfg, k), k
@@ -41,6 +43,128 @@ def test_mass_balance(yx):
     processed = sum(t.processed.sum() for t in res.stages.values())
     assert mined == pytest.approx(processed + model.piles.sum(), rel=1e-9)
     assert (model.piles >= 0).all()
+
+
+@pytest.mark.parametrize("yx", [0.0, 0.75, 1.0])
+def test_uncapped_run_conserves_mass_composition_and_time(yx):
+    p = make_parcels()
+    model, res, cfg = run(yx, parcels=p, max_surge_factor=None, stockpile_capacity_factor=None)
+    mined = sum(t.ore_mined for t in res.stages.values())
+    processed = sum(t.processed.sum() for t in res.stages.values())
+    assert mined == pytest.approx(processed + model.piles.sum(), rel=1e-9)
+    assert sum(t.days for t in res.stages.values()) == pytest.approx(cfg.horizon_days)
+    assert np.isfinite(model.piles).all() and (model.piles >= 0).all()
+    # Independently account for NaCN potential in all fully and partially mined parcels.
+    amounts = p.tonnes.copy()
+    amounts[model.parcel] -= model.parcel_left
+    amounts[model.parcel + 1:] = 0
+    nacn_in = amounts @ (p.frac_ore1 * p.nacn[:, 0] + (1 - p.frac_ore1) * p.nacn[:, 1])
+    nacn_out = sum(t.nacn_block_kg for t in res.stages.values()) + model.content[:, 0].sum()
+    assert nacn_out == pytest.approx(nacn_in, rel=1e-9)
+
+
+@pytest.mark.parametrize("recuperative, fraction, missing", [(False, 0.02, 0), (True, 0.98, 1)])
+def test_paper_surge_keeps_regular_throughput_above_old_cap(recuperative, fraction, missing):
+    from sgs_drs.drs.get_rate import compute_rates
+    from sgs_drs.drs.rate_configuration import enter_mode
+    from sgs_drs.drs.state import SURGE
+
+    p = make_parcels(n=10)
+    p.frac_ore1[:] = fraction
+    cfg = DRSConfig()
+    model = MiningSystemDRS(p, cfg, EconomicsConfig())
+    model.recuperative = recuperative
+    enter_mode(model, SURGE)
+    r = compute_rates(model)
+    assert r.mill == pytest.approx(model.op.throughput)
+    assert r.mine > 2 * model.op.throughput
+    assert r.pile_rate(fraction)[missing] == pytest.approx(0, abs=1e-8)
+    cfg.max_surge_factor = 2.0
+    limited = compute_rates(model)
+    assert limited.mine == pytest.approx(2 * model.op.throughput)
+    assert limited.mill < model.op.throughput
+
+
+@pytest.mark.parametrize("fraction", [0.0, 1.0])
+def test_uncapped_pure_parcels_finish_without_infinite_rates(fraction):
+    p = make_parcels(n=100)
+    p.frac_ore1[:] = fraction
+    model, res, _ = run(0.75, horizon=60, parcels=p,
+                        max_surge_factor=None, stockpile_capacity_factor=None)
+    assert res.end_time == pytest.approx(60)
+    assert np.isfinite(model.content).all()
+    assert sum(t.ore_mined for t in res.stages.values()) == pytest.approx(
+        sum(t.processed.sum() for t in res.stages.values()) + model.piles.sum())
+
+
+@pytest.mark.parametrize("name", ["max_surge_factor", "stockpile_capacity_factor"])
+@pytest.mark.parametrize("value", [0.5, float("nan"), float("inf")])
+def test_invalid_surge_limits_fail_early(name, value):
+    with pytest.raises(ValueError, match=name):
+        run(**{name: value})
+
+
+def test_pure_parcel_retry_above_target_advances_time():
+    from sgs_drs.drs.assignment_execution import handle_event
+    from sgs_drs.drs.get_rate import compute_rates
+    from sgs_drs.drs.rate_configuration import enter_mode
+    from sgs_drs.drs.state import CONTINGENCY, SURGE
+    from sgs_drs.drs.threshold_characterization import next_event
+
+    p = make_parcels(n=2)
+    p.frac_ore1[:] = 0.0
+    model = MiningSystemDRS(p, DRSConfig(), EconomicsConfig())
+    model.piles[:] = [0, 20_000]
+    model.parcel_left = 2000
+    enter_mode(model, SURGE)
+    assert model.mode == CONTINGENCY
+    model.contingency_timer = 1.0
+    handle_event(model, "contingency_timer")
+    assert next_event(model, compute_rates(model))[0] > 0
+    # A surge already in progress must also handle a newly loaded pure parcel.
+    model.mode = SURGE
+    model._started = True
+    handle_event(model, "parcel_depleted")
+    assert model.parcel == 1 and model.mode == CONTINGENCY
+
+
+def test_subtonne_pile_retains_its_nacn_content():
+    from sgs_drs.drs.simulation_advancement import advance
+    from sgs_drs.drs.state import Rates
+
+    p = make_parcels(n=2)
+    p.frac_ore1[:] = 0.5
+    p.nacn[:, 0] = 4.0
+    model = MiningSystemDRS(p, DRSConfig(), EconomicsConfig())
+    model.parcel_left = 2000
+    model.piles[:] = [0.25, 100]
+    model.content[:, 0] = model.piles * [2.0, 1.0]
+    initial = model.content[:, 0].sum()
+    # Add 0.25 t at 4 kg/t to the 0.25 t sulphide pile at 2 kg/t, then draw 0.25 t.
+    advance(model, 1.0, Rates(mill=0.25, feed_fraction=(1, 0), mine=0.5))
+    assert model.content[0, 0] / model.piles[0] == pytest.approx(3.0)
+    expected = initial + 0.25 * (4.0 + p.nacn[0, 1])
+    assert model.content[:, 0].sum() + model.totals[1].nacn_block_kg == pytest.approx(expected)
+
+
+def test_shutdown_roundoff_at_horizon_does_not_start_an_extra_campaign():
+    from sgs_drs.drs.assignment_execution import handle_event
+    from sgs_drs.drs.get_rate import compute_rates
+    from sgs_drs.drs.state import SHUTDOWN
+    from sgs_drs.drs.threshold_characterization import next_event
+
+    cfg = DRSConfig(horizon_days=60)
+    model = MiningSystemDRS(make_parcels(n=10), cfg, EconomicsConfig(), record_ledger=True)
+    model.t = 60 - 1e-12
+    model.campaign_timer = cfg.shutdown_days
+    model.mode = SHUTDOWN
+    model.ledger.config[-1] = "A"
+    dt, event = next_event(model, compute_rates(model))
+    assert event == "horizon"
+    assert model.t + dt == 60
+    handle_event(model, event)
+    assert model.finished and model.ledger.config[-1] == "A"
+    assert model.totals[1].events == {}
 
 
 def test_time_accounting():

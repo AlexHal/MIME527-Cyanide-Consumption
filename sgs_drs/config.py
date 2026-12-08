@@ -151,6 +151,9 @@ class HardDataConfig:
     """
 
     n_samples: int = 338                       # Ref04: 338 (xlsx range 150-350)
+    # Table 2 in-situ ore types; scale with n_samples, rounded to nearest integer.
+    # None reproduces the old unstratified draw.
+    oxide_sample_fraction: float | None = 143 / 338
     min_spacing: float = 3.0                   # m (Ref04)
     preferential_sulphide_weight: float = 12.0 # faces in all-sulphide zones are 12x likelier to be sampled
     max_samples_per_face: int = 4              # 1-4 samples per sampled face
@@ -385,13 +388,13 @@ class DRSConfig:
     campaign_days: float = 29.0            # Ref04
     shutdown_days: float = 1.0             # Ref04
     contingency_segment_days: float = 1.0  # re-check interval while in contingency
-    # Maximum mining rate during a mine surge, as a multiple of the regular mill rate.
-    # Ref04 lets the mine surge "to whatever level"; the cap keeps it physical.
-    max_surge_factor: float = 2.0
-    # Stockpile pad capacity as a multiple of the target X. A surge stops when the pad is
-    # full, and the plant falls back to a single-ore contingency feed. This is a design
-    # parameter (pad size) that the study can vary.
-    stockpile_capacity_factor: float = 2.0
+    # Ref04 p. 14: surge enough to maintain the regular blend and throughput. No mine-rate
+    # ceiling or pad capacity is published. None removes those extra constraints; set both
+    # factors to 2.0 for the previous engineering sensitivity. A parcel containing none of
+    # the missing ore cannot support the blend at any finite rate: use contingency until
+    # the regular blend is feasible again (an explicit reconstruction assumption).
+    max_surge_factor: float | None = None
+    stockpile_capacity_factor: float | None = None
     # Mine response to the likely stockout (Ore 2 out in A/C, Ore 1 out in B/D). False (Ref04
     # p. 15, used in every result): the plant drops to the single-ore contingency feed. True,
     # outside Ref04's rules and not used: the mine surges to refill the empty pile while the
@@ -399,7 +402,8 @@ class DRSConfig:
     # used only once the pad is full.
     surge_on_likely_stockout: bool = False
     # NaCN dose charged to the feed (headline nacn_kgpt and cost):
-    #   "mode"  (Ref04 method): the fixed dose of the operating mode, Tables 4-5
+    #   "mode": fixed doses from Tables 4-5; not a verified reconstruction of Arena's
+    #           dose calculation (these averages cannot reproduce Table 7 at its throughput)
     #   "block" (default): the SGS NaCN of the blocks actually fed, i.e. the tonnage-weighted
     #           NaCN of the pile contents drawn by the mill. The mode then sets only the mill rate
     #           and the blend. Both are always accumulated; this only picks the headline.

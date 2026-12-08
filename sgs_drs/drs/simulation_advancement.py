@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .parcels import parcel_attributes, waste_ratio
-from .state import AG, AU, CONTINGENCY, MIN_MIX_TONNES, NACN, ORE1, ORE2, SHUTDOWN, SURGE, Rates
+from .state import AG, AU, CONTINGENCY, EPS, NACN, ORE1, ORE2, SHUTDOWN, SURGE, Rates
 
 if TYPE_CHECKING:
     from .drs_simulator import MiningSystemDRS
@@ -41,7 +41,7 @@ def advance(sim: MiningSystemDRS, dt: float, r: Rates) -> None:
     for i in (ORE1, ORE2):
         mass = sim.piles[i] + inflow[i]
         out_attr[i] = ((sim.content[i] + inflow[i] * in_attr[i]) / mass
-                       if mass > MIN_MIX_TONNES else in_attr[i])
+                       if mass > EPS else in_attr[i])
     sim.last_attr = out_attr.copy()
     if sim.ledger is not None:
         f = np.asarray(r.feed_fraction)

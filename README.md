@@ -8,6 +8,14 @@ MIME 527 term project (Fall 2026). Sequential Gaussian Simulation (SGS) is integ
 - Why the results differ from Ref04: [`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md)
 - `Mining-Project/` is the earlier stockpile DRS, kept for reference only
 
+On `paper-alignment`, workface sampling matches Ref04 Table 2's **143 oxide / 195
+sulphide** counts, and the DRS allows the uncapped mine surge described on p. 14.
+The previous 2x mine-rate and 2X storage limits remain optional engineering assumptions.
+The controlled comparison and unresolved discrepancies are documented at the start of
+[`WHY_RESULTS_DIFFER.md`](WHY_RESULTS_DIFFER.md). Throughput is closer to Ref04, but
+stockpile accumulation is much larger than its description and the NaCN reduction is
+still not reproduced. The tracked `results/` files are historical, not new-default runs.
+
 ## Quick start
 
 Works on Windows, Linux and macOS with Python 3.11 or newer.
@@ -20,11 +28,20 @@ python -m sgs_drs single --yx 0.75    # one realization and one policy; prints e
 python -m sgs_drs optimize            # Bayesian optimisation of Y/X per stage (about 1-2 min after the full run)
 python -m sgs_drs benchmark           # expanding Cholesky vs. refactorising at every step (under 1 min)
 python -m sgs_drs plan-compare -n 3   # legacy plan vs Ref04 Fig. 18b reconstruction, paired runs (about 30 s); output/plan-compare/
+python -m sgs_drs paper-compare -n 3  # isolate sampling and surge changes; output/paper-compare/
 python -m sgs_drs demo --nacn mode    # any command: charge the Table 5 mode doses, not the SGS block NaCN of the feed; output/<command>-mode/
-python -m pytest tests                # 49 tests
+python -m pytest tests
 ```
 
 How to read the result tables: [`results/HOW_TO_READ_RESULTS.md`](results/HOW_TO_READ_RESULTS.md).
+
+To restore the previous sampling and engineering limits programmatically:
+
+```python
+cfg.hard_data.oxide_sample_fraction = None
+cfg.drs.max_surge_factor = 2.0
+cfg.drs.stockpile_capacity_factor = 2.0
+```
 
 Outputs go to `output/<command>/`. The SGS realizations are cached in `output/`, so later runs only redo the DRS (about 2 min). The cache file name is a fingerprint of the settings and of the code that produces the realizations, so changing the geology, data, variogram or SGS settings, or that code, starts a fresh simulation. The full run also stops if the realizations do not honour the hard data.
 
@@ -50,18 +67,28 @@ Every tonne of ore needs some NaCN (kg/t) to dissolve its gold and silver. Oxidi
 
 At El Peñón the two are split by an old (paleo) water table:
 
-| Zone | Position | High-NaCN ground |
+| Zone | Position | Default NaCN population |
 |---|---|---|
-| Oxide zone | above the paleo water table (190–260 m deep, offset by 4 faults) | about 15% (sulphide relics) |
-| Supergene band | the first 50 m below the water table (chalcocite, covellite) | about 85% |
-| Primary sulphide zone | deeper (chalcopyrite, which is not cyanicidal, mixed with bornite and rhodochrosite, which are) | about 42% |
+| Oxide zone | above the digitized Fig. 15 contact | Table 2 oxide: mean 1.61 kg/t |
+| Supergene band | the first 50 m below the contact | Table 2 sulphide: mean 3.22 kg/t |
+| Primary sulphide zone | deeper | Same sulphide population; no separate distribution is published |
 
-The SGS produces 100 equally likely maps of NaCN consumption on the vein. Each block is then classed as:
+The SGS produces 100 equally likely maps of NaCN consumption on the vein. The default
+uses separate oxide and sulphide simulation domains, a modelling choice beyond the paper's
+pooled data description. Geological routing assigns each block as:
 
-- **Ore 1** (high NaCN, "sulphide"): simulated NaCN ≥ 2.4 kg/t
-- **Ore 2** (low NaCN, "oxide"): below 2.4 kg/t. This is the **critical ore**, because it is what keeps the cyanide dose down.
+- **Ore 1** (sulphide): below the mapped contact, whatever its simulated NaCN.
+- **Ore 2** (oxide): above the contact. This is the **critical ore** for blending.
+
+The earlier `ore_routing="threshold"` alternative assigns Ore 1 at simulated NaCN >=
+2.4 kg/t. Ref04 does not publish the algorithm used to classify simulated blocks.
 
 ### How the water table and the zones were chosen
+
+The numbered notes below describe the earlier `ore_type_model="patches"` sensitivity.
+The current default is `"zone"`, using the digitized Fig. 15 contact with a calibrated
+-28 m depth shift. The shift provides enough ore of each type for the inferred two-front
+schedule; it is not a published geological measurement.
 
 The synthetic vein is fictitious, so every choice below is an assumption. Each one is matched to something Ref04 shows:
 
@@ -74,6 +101,12 @@ The synthetic vein is fictitious, so every choice below is an assumption. Each o
 
 ### How the vein is mined
 
+The current `plan="fronts"` starts from the bench-and-fill order below and partitions it
+into oxide and sulphide fronts, preserving each front's internal order. It mixes their
+monthly deliveries at the Fig. 19a sulphide shares and nameplate tonnages. This is a
+reconstruction, not the unpublished full mine schedule. `plan="legacy"` uses the original
+single-front order described below directly.
+
 Bench-and-fill (Ref04 Fig. 14). The sequence is fixed in advance and the same for every realization:
 
 1. The vein is divided into mining blocks of three 16 m levels (48 m). Blocks are taken from the top down over the life of the mine, so production moves from the oxide zone into the deeper sulphides, as at El Peñón (Ref04 p. 4: losses grew "as deeper veins were brought into production"). Inside a block the levels are mined from the bottom up, because in bench-and-fill the fill of one lift is the floor of the next (Ref04 Fig. 14 and Fig. 18b).
@@ -83,7 +116,10 @@ Bench-and-fill (Ref04 Fig. 14). The sequence is fixed in advance and the same fo
 
 Gold grades are fixed, the same in every realization. A block is mined only if its gold-equivalent grade, after dilution, is at least 2.8 g/t AuEq. Thin vein is mined at least 1.2 m wide, and drifts are always 4 m wide, so both mix in barren wall rock. About 7% of the stope blocks stay in the ground as sub-grade, and 27% of the drift blocks go to the waste dump. The plan holds 3.46 Mt of ore at 5.0 g/t Au, enough for the 1,500 days of Ref04's 50-month feeding plan.
 
-The mined ore is grouped into **parcels** of about 2,000 t. For each parcel the SGS realization says how much is Ore 1 and how much is Ore 2. The parcels go to the DRS one at a time, in mining order.
+The mined ore is grouped into **parcels** of about 2,000 t. Geological routing fixes the
+ore-type fractions, while each SGS realization supplies the NaCN values. Threshold routing
+also makes the fractions vary by realization. Parcels go to the DRS one at a time, in
+mining order.
 
 ### Stockpiles and plant configurations (the DRS)
 
@@ -105,7 +141,7 @@ Ore goes onto two stockpiles, Ore 1 and Ore 2. The plant draws a fixed blend fro
 - if the Ore 2 pile is at or below **Y** → recuperative (B or D)
 - otherwise → productive (A or C)
 
-**X** is the target size of the two piles combined. A and B (and C and D) therefore alternate throughout each stage, driven by the stockpile levels. Y = 0 means "never recuperative" and Y = X means "always recuperative". The study tests Y/X = 0, 10, 25, 50, 75, 90 and 100%, for X = 4/5/6 kt in Stage 1 and 6/8/10 kt in Stage 2.
+**X** is the target size of the two piles combined. A and B (and C and D) therefore alternate throughout each stage, driven by the stockpile levels. Y = 0 means "never recuperative". Y = X selects recuperative whenever Ore 2 is at or below X; excess inventory after a surge can change that decision. The study tests Y/X = 0, 10, 25, 50, 75, 90 and 100%, for X = 4/5/6 kt in Stage 1 and 6/8/10 kt in Stage 2.
 
 ### Normal running: the total stays at X
 
@@ -127,13 +163,13 @@ The plant re-checks every day and returns to its normal blend as soon as it can.
 **Unlikely stockout → mine surge.** This is why the total is sometimes above X:
 
 1. Example: in config A the feed needs 20% sulphide, but the mine is in oxide-rich ground, so the sulphide pile empties.
-2. To keep the 20% blend, the mine digs faster, up to 2× the mill rate, until it brings out enough sulphide.
+2. To keep the 20% blend and regular mill throughput, the mine digs at the rate needed to supply sulphide. `max_surge_factor` can optionally cap that rate; the default `None` follows Ref04's uncapped rule. If the parcel has no sulphide at all, the model falls back to single-ore contingency, an assumption not specified by the paper.
 3. The extra oxide dug along the way has nowhere to go but the stockpile, so the total climbs above X.
 4. Once sulphide-rich ore returns, the mine slows below the mill rate and the total drains back to X.
 
 Ref04 describes the same behaviour: the stockpile "temporarily exceeds the target level X, but soon returns to that level". The paper reports 3–24% of the time in mine surging. Our model reports surge time as a KPI so it can be compared with that range.
 
-**Pad capacity.** The stockpile pad holds at most 2X. If a surge fills it, the mine cannot keep the blend any longer, and the plant falls back to the contingency feed of the ore that is still available. That is why the spikes in the trace have flat tops at 10 kt and 16 kt. The pad size is a design decision: `DRSConfig.stockpile_capacity_factor` in [`config.py`](sgs_drs/config.py).
+**Pad capacity.** Ref04 specifies a target X but no hard storage limit. The default `stockpile_capacity_factor=None` therefore allows inventory above X without a cap. A finite factor adds an engineering limit: when the pad is full, the plant falls back to the single-ore contingency feed. The historical runs used 2X. The uncapped comparison accumulates over 100 kt, so the closer throughput is not proof that the reconstructed feed plan matches Ref04.
 
 ### What the KPIs mean
 
@@ -143,7 +179,7 @@ Per stage, for every realization and policy ([`kpi.py`](sgs_drs/kpi.py)):
 |---|---|
 | Tonnage excavated / processed | ore plus development waste dug; ore fed to the plant |
 | Throughput (t/d) | ore processed over all days, including shutdowns (as in Ref04) |
-| NaCN (kg/t) | headline value from the mode averages in Ref04 Tables 4–5; a second value uses the simulated NaCN of the blocks actually fed |
+| NaCN (kg/t) | headline value from the simulated NaCN of the blocks actually fed; `--nacn mode` selects the fixed Table 4–5 doses instead; both are recorded |
 | NaCN cost (USD M/yr) | at USD 2,500/t NaCN (Ref04) |
 | Ore 2 stockout days, events, P(campaign) | how long, how often, and in what share of campaigns the critical ore ran out |
 | Time in each mode | productive / recuperative × regular / surge, Ore 2 and Ore 1 stockouts, shutdown |
@@ -398,11 +434,12 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Parameter | Value | Source | Reason |
 |---|---|---|---|
 | Number of samples | 338 | Ref04 (xlsx range 150–350) | |
+| Sample split | 143 oxide / 195 sulphide | Ref04 Table 2 | Workface sampling within fixed ore-type quotas; `oxide_sample_fraction=None` restores the old draw |
 | Minimum sample spacing | 3 m | Ref04, xlsx | |
 | Sample type | Workface samples only (drill core or channel at drift and bench faces) | Ref04 (338 samples, Fig. 15) | The paper's data set; no exploration or infill drilling is added |
 | Sample locations | A random level and a random position along strike, at the height of the level's drift, inside the vein | Assumption | Samples line up in rows over the whole vein, on both sides of the oxide/sulphide boundary, like Ref04 Fig. 15 |
 | Samples per face | 1–4, within ±10 m along strike and ±1 m vertically | Assumption | Consecutive faces of an advancing heading are sampled together, so samples come in small clusters |
-| Preferential sampling | A face is kept with probability (1 + 11p)/12, where p is the share of high-NaCN ground in its zone (0.15 oxide, 0.85 supergene, 0.42 primary) | Assumption | Problem zones are sampled up to 12× more often. The preference works at the scale of the zones, so cell declustering can correct part of it: raw mean 2.35, declustered 2.27, true 2.18 kg/t (Ref04: 2.53 and 2.26); the SK zone means correct most of the rest |
+| Preferential sampling | A face is kept with probability (1 + 11p)/12, where p is the high-NaCN probability of its zone | Assumption | Applied within the Table 2 ore-type quotas. The current raw mean is 2.503 kg/t; count matching does not remove the within-domain sampling bias |
 | Measurement noise | 0.10 kg/t | Assumption | Roll-test repeatability. Each measured value is then kept inside the Ref04 Table 2 range of its ore type |
 
 **Declustering, variogram and SGS**
@@ -412,7 +449,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Cell sizes tested | 24 sizes from 5 to 120 m, 9 origin offsets each | Assumption (xlsx gives 5–60 m) | Range widened so the minimum of the curve is clearly inside it |
 | Cell size rule | Minimum weighted mean | xlsx (Esri; Wilde and Deutsch 2007) | Sampling is preferential toward high values |
 | Variogram | Nugget 0.15; spherical 0.31 (25/60 m); spherical 0.54 (150/90 m); major axis 35° | Ref04 Table 3, xlsx | Used unchanged |
-| SK mean | One declustered mean per zone (oxide, supergene, primary) | Modelling choice | The rubric's "context-supported means"; the xlsx baseline is a global mean of 0 |
+| SK mean | Zero in each independently transformed oxide/sulphide domain | Modelling choice | `domains="none"` also supports the earlier three-zone mean model; Simple Kriging is required by the brief |
 | Search radius | 150 m | xlsx (Zanon and Leuangthong 2003) | Equals the long variogram range |
 | Max hard data per panel | 64 | xlsx upper bound (baseline 48) | A whole panel of 2,400 nodes is kriged with one data set, so it needs more data than a single node |
 | Border strip, max border nodes | 12 m, 160 | Assumption | Conditions each panel on its already-simulated neighbours so panels join without seams |
@@ -426,7 +463,7 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Density | 2.45 t/m³ | NI 43-101, xlsx | |
 | Cutoff | 2.8 g/t AuEq, AuEq = Au + Ag/60 | Ref04, xlsx | |
 | Minimum mining width | 1.2 m | NI 43-101 minimum shape width, xlsx | Thinner vein is mined at 1.2 m, diluting the grade |
-| Ore 1 / Ore 2 threshold | 2.4 kg/t | xlsx (derived: midpoint of the Ref04 means) | |
+| Ore routing | Geological contact by default; optional threshold 2.4 kg/t | Geological interpretation; threshold from xlsx | The paper does not publish simulated-block classification logic |
 | Stope slice length | 16 m (4 nodes) | Ref04 Fig. 14 | Fig. 14 shows 15 m bench stopes; 16 m is the nearest multiple of the 4 m grid |
 | Mine plan | Fixed bench-and-fill schedule, 5 levels worked at once, staggered | Ref04 Fig. 18b and p. 12 | Ref04 fixes the sequence "regardless of the incoming operational data" and controls the feed through blending and stockpiling; Fig. 18b shows one drift row and four stope rows active in period 35. Each level starts when the one before it is a fifth done, by tonnage. Mean throughput error against Ref04 Tables 6–7 at Y/X 0–90%: one level at a time 10.7% (demo); this plan 5.4% (demo) and 6.3% (full run). A plan made from the E-type map to hold the stage's average blend (`blend_plan`, off; not in Ref04) gave 4.9% and 6.3% |
 | Ramp access | Mid-strike (x = 1,000 m) | Assumption | Each level's drift is developed from the access outward; stopes then retreat from both ends back toward the access |
@@ -442,8 +479,8 @@ All parameters are in [`sgs_drs/config.py`](sgs_drs/config.py). **Source** is on
 | Campaign, shutdown | 29 d, 1 d | Ref04, xlsx | |
 | Horizon, Stage 2 start | 1,500 d (50 periods), day 780 (period 27) | Ref04 | |
 | Contingency re-check interval | 1 d | Assumption | The plant tries to return to the blend once a day |
-| Maximum surge rate | 2× the mill rate | Assumption | Ref04 lets the mine surge "to whatever level"; a cap keeps it physical |
-| Stockpile pad capacity | 2X | Assumption | Pad size as a design parameter; a surge stops when the pad is full |
+| Maximum surge rate | Uncapped (`None`) | Ref04 p. 14 | Set `max_surge_factor=2.0` for the historical engineering sensitivity |
+| Stockpile pad capacity | Uncapped (`None`) | No hard limit published | Set `stockpile_capacity_factor=2.0` for the historical 2X pad |
 | Response to the likely stockout | Single-ore contingency feed | Ref04 p. 15 | The option `surge_on_likely_stockout` (mine surge instead) is outside Ref04's rules; it is off and not used in any result |
 
 **Economics and metallurgy**
