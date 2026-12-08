@@ -125,7 +125,7 @@ def plot_hard_data(setup, path: Path) -> Path:
         ax.axvline(px * c.panel_nx * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0.5)
     for pz in range(grid.n_panels_z + 1):
         ax.axhline(pz * c.panel_nz * c.node_spacing, color=AXIS, lw=0.8, ls="--", zorder=0.5)
-    for sul, col, name in ((False, OXIDE, "low NaCN (oxide)"), (True, SULPHIDE, "high NaCN (sulphide)")):
+    for sul, col, name in ((False, OXIDE, "Ore 2 (oxide)"), (True, SULPHIDE, "Ore 1 (sulphide)")):
         d = hd[hd.is_sulphide == sul]
         ax.scatter(d.x, d.z, s=22, marker="o", color=col, edgecolor="white", linewidth=0.6,
                    label=f"workface samples, {name} ({len(d)})", zorder=3)
@@ -512,19 +512,21 @@ def plot_grade_model(setup, path: Path) -> Path:
                    loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
 
     zone_cols = [SERIES[0], SERIES[1], SERIES[6]]
-    zimg = np.where(t.is_sulphide, t.zone + 3, t.zone).astype(float)
-    pal = ["#9dc8f7", "#f9c4a6", "#c8bdf5", SERIES[0], SERIES[1], SERIES[6]]
-    cmap_z = ListedColormap(pal)
+    zimg = np.where(t.vein, t.zone, np.nan)
+    cmap_z = ListedColormap(zone_cols)
     cmap_z.set_bad(OUTSIDE)
     axes[3].imshow(grid.to_image(zimg), extent=(0, c.length, c.depth, 0), cmap=cmap_z,
-                   vmin=-0.5, vmax=5.5, aspect="equal", interpolation="nearest")
+                   vmin=-0.5, vmax=2.5, origin="upper", aspect="equal", interpolation="nearest")
     xs = np.linspace(0, c.length, 800)
-    axes[3].plot(xs, water_table_depth(xs, cfg.geology), color=INK, lw=1.2)
-    axes[3].set_title("(d) NaCN zones (light shade = low NaCN, dark shade = high NaCN ≥ 2.4 kg/t)", loc="left")
-    zl = ["Oxide zone", "Supergene band", "Primary sulphide zone"]
+    contact = water_table_depth(xs, cfg.geology)
+    axes[3].plot(xs, contact, color=INK, lw=1.2)
+    axes[3].plot(xs, contact + cfg.geology.supergene_thickness, color=INK, lw=1.2, ls=":")
+    axes[3].set_title("(d) Geology, top to bottom: oxide → supergene band → primary sulphide", loc="left")
+    zl = ["Oxide zone (above)", "Supergene sulphide band", "Primary sulphide (below)"]
     axes[3].legend(handles=[matplotlib.patches.Patch(color=col, label=lab) for col, lab in zip(zone_cols, zl)]
-                   + [matplotlib.lines.Line2D([], [], color=INK, lw=1.2, label="Paleo water table")],
-                   loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, title="Dark = high NaCN", title_fontsize=8)
+                   + [matplotlib.lines.Line2D([], [], color=INK, lw=1.2, label="Oxide / supergene contact"),
+                      matplotlib.lines.Line2D([], [], color=INK, lw=1.2, ls=":", label="Base of supergene band")],
+                   loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
     for ax in axes:
         _vein_outline(ax, setup, lw=0.6)
         ax.set_ylabel("Depth (m)")
