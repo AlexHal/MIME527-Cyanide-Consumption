@@ -1,0 +1,1146 @@
+Original research article
+
+                                                                                                                              Applied Earth Science
+                                                                                                                                              1–22
+Simulation-based control of cyanide                                                                                          © The Author(s) 2026
+
+
+consumption for narrow vein Au-Ag                                                                                           Article reuse guidelines:
+                                                                                                                  sagepub.com/journals-permissions
+mining incorporating geostatistical                                                                              DOI: 10.1177/25726838261455294
+                                                                                                                    journals.sagepub.com/home/ape
+
+simulations into stochastic dynamic
+mass balance
+
+Javier Órdenes1, Kaden Pearce1, Jiang Bai1, Felipe Peña-Graf2, Norman Toro3
+and Alessandro Navarra1
+
+
+
+Abstract
+Narrow vein Au-Ag deposits have practical and academic relevance for mining operations research and geometallurgy. The
+restricted two-dimensional vein geometry is subject to inﬂexibility in the mining sequence and thus forces any feed imbal-
+ances into the metallurgical plant to be resolved through stockpiling and blending. The geometrical inﬂexibility simpliﬁes the
+dynamic simulation of the mining system, allowing a decoupling of (1) the geospatial simulation of critical ore attributes from
+(2) the downstream operational decisions that govern the metallurgical process. Whereas sequential Gaussian simulation
+(SGS) is the most common geostatistical technique for conditional simulation of spatially distributed attributes, discrete
+rate simulation (DRS) is arguably the most basic approach to dynamic mass balance, capable of representing departures
+from stable metallurgical operating conditions and tallying the impact. Relevant impacts can include lost recoveries, lost
+throughput, and ineffective use of reagents such as cyanide, or combinations thereof. The current work is the ﬁrst instance
+that directly combines SGS and DRS within a single framework, representing an industrially relevant context that is low-
+sulphidation epithermal gold-silver deposits. The framework is comparable to an inventory stockpile simulation, typical
+of a manufacturing context, except that the supply uncertainty is subject to geological complexity, e.g. a fault-laden
+paleo-phreatic surface separating overlying oxide ores from underlying sulphide ores, which complicates the downstream
+cyanidation process, as in the El Peñón Mine (Chile). Operating policies can be formulated and parametrised within the
+framework and tested against geological scenarios that are based on drill samples taken from the workface, and considering
+critical geological features such as structural transitions in mineral assemblies. Sample computations demonstrate that
+reﬁned stockpiling and blending can result in a 14% decrease in cyanide consumption during a demanding stage of the
+mine life, while maintaining other key performance indicators such as gold and silver recovery, and throughput.
+
+Keywords
+Discrete rate simulation, cyanide consumption variability, sequential Gaussian simulations, gold processing, operational
+modes
+Received: 23 August 2025; accepted: 9 May 2026
+
+
+
+Introduction                                                         simulation (SGS), arguably due to its ﬂexibility and computa-
+                                                                     tional efﬁciency, as well as its historical importance as an
+A mining system is distinguished from a generic industrial sys-
+                                                                     extension of variography.1–3
+tem by the geological character of its supply. A manufacturing          The approach presented in this paper is inﬂuenced by
+plant receives raw materials and consumables, and pre-               operations research originating in the manufacturing context,
+assembled components, which are supplied by other industrial
+systems that tend to include other manufacturing plants
+(Figure 1a), which is in contrast to a mine (Figure 1b) whose
+                                                                     1
+primary supply is the underlying ore. Therefore, the quantita-         Department of Mining and Materials Engineering, Faculty of Engineering,
+                                                                     McGill University, Montreal, Quebec, Canada
+tive analysis of the mine’s supply depends on particular tech-       2
+                                                                       School of Engineering, Universidad Católica del Norte, Coquimbo,
+niques that are distinct from the more generic manufacturing         Coquimbo, Chile
+context; speciﬁcally, the supply uncertainty of mines is not         3
+                                                                       Faculty of Engineering and Architecture, Universidad Arturo Prat, Iquique,
+well explained through generic manufacturing-oriented                Tarapacá, Chile
+Monte Carlo techniques, but instead by geostatistical techni-
+                                                                     Corresponding author:
+ques that consider spatial conditioning that is the result of geo-   Alessandro Navarra, Department of Mining and Materials Engineering,
+logical processes. The most important and commonly used              Faculty of Engineering, McGill University, Montreal, Quebec, Canada.
+conditional simulation technique is sequential Gaussian              Email: alessandro.navarra@mcgill.ca
+2                                                                                                          Applied Earth Science 0(0)
+
+
+
+
+Figure 1. Generic industrial system versus mining system: (a) a manufacturing plant fed by an upstream supply chain, and (b) a mine that
+draws upon an orebody.
+
+
+especially inventory theory,4,5 and is brought into the context      standardised operating modes that integrate the stockpiling,
+of narrow vein gold mining. The (approximately) two-                 blending, and downstream processing parameters.
+dimensional geometry of these orebodies renders this a                    This narrow vein context is indeed notable for geometal-
+canonical context, in a mathematical sense, allowing an              lurgical operations research since, even with the restricted
+effective decoupling of the geostatistical simulations from          (hence simpliﬁed) representation of the mining sequence,
+the downstream metallurgical simulation. Moreover, further           there still remain highly relevant operational problems that
+simpliﬁcation to one-dimensional excavation has theoretical          are manifest by poor blending policies that do not respond
+signiﬁcance, as well as practical signiﬁcance in the early           to geological features, resulting potentially in lost recovery,
+phases of a multiphase engineering project: the mining sys-          decreased tonnages, or in the case of the El Peñón Mine
+tem can be represented as a mass balance in which feed               (Chile), inefﬁcient use of reagents, namely cyanide. The fol-
+stockpiles (i.e. inventories) receive incoming ore having a com-     lowing section presents the geological context of El Peñón
+position that ﬂuctuates dynamically over time. This is effect-       exploiting a narrow Au-Ag narrow vein deposit, wherein
+ively the generic manufacturing-oriented approach; indeed,           the geological complications that forced spikes in cyanide
+the one-dimension advancement essentially corresponds to             consumption to maintain recovery were not precisely evident
+the advancement of time, yet it could also be imagined as a geo-     and required careful description and interdisciplinary com-
+metrical advancement into a ‘line’ of ore. Later within a multi-     prehension, in order to stabilise the hydrometallurgical
+phase project, critical aspects of the mining system must be         operations. Furthermore, the El Peñón context is not unique,
+represented in increasing levels of detail, through the incorpor-    meaning that other narrow vein Au and Au-Ag deposits
+ation of models, submodels, subsubmodels, etc, to quantify the       would also require site-speciﬁc analysis to perceive, model,
+phenomena that pose risk and can potentially stiﬂe the project if    and parametrise the critical geological features.
+not adequately addressed, as well as the opportunities that are           Previous writings47–11 have sought to formalise the
+driving the project. Speciﬁcally, the simulated coordination of      representation of mining systems for the purposes of multi-
+downstream operations in response to geological features             phase engineering processes, starting from a static mass balan-
+requires a geospatial representation to be coherently represented    cing and extending ﬁrstly into dynamic mass balancing
+within the simulation, as well as the decision-making logic that     (inﬂuenced by the manufacturing context), considering that
+governs the mining sequence. In many cases, the downstream           it is the dynamic spiking that would cause a system to approach
+modelling could include metallurgical phenomena (e.g. the efﬁ-       its limits, and possibly exceed those limits leading to oper-
+cacy of reagents), hence a connection between geometallurgy          ational complications in production and safety. These efforts
+and operations research.                                             employ discrete rate simulation (DRS), considering it to be a
+    An explicit geospatial representation would typically            basic and ﬂexible approach to dynamic mass balancing; it
+require a three-dimensional model, as well as computation-           has supported the prototyping of machine-learning-enabled
+ally demanding mine planning algorithms that control the             control strategies,7,10 for example. However, any detailed
+excavation sequence. There is thus a difﬁcult leap in extend-        representation of inﬂuencing geological features would
+ing the one-dimensional (time-oriented) dynamic representa-          require a geospatial representation prior to further detailing
+tion of the mining system directly into the three-dimensional.       of critical dynamic features.11 Due to the signiﬁcant additional
+Narrow vein gold mining is an exception, however, since the          effort required for an explicit multidimensional geospatial
+orebody geometry and by consequence the mining technique             representation (Figure 2), this difﬁcult leap is not practical in
+can be adequately represented in two dimensions. The nar-            the early phases of an engineering project, so-called scoping,
+row geometry reduces the sequencing decisions to a straight-         but only in later phases that beneﬁt from larger budgets and
+forward programming effort, rather than complex algorithms           specialised human resources. The specialised human
+that are now the standard for the open-pit context, for              resources could include a computational geostatisticians
+instance, but are costly to incorporate within an operational        familiar with SGS and other conditional simulation techni-
+simulation.6 Given that the overall direction of excavation          ques, as well as mining and metallurgical engineers.
+is dictated by the immovable vein, the natural approach to                The demanding 3D requirements for representing and
+stabilising the mill feed composition is to establish                handling geological features, whether beneﬁcial or
+Órdenes et al.                                                                                                                     3
+
+
+
+
+Figure 2. Development of dynamic mine system simulation, within the context of a multiphase mining engineering project, starting with
+a static mass balance and eventually incorporating geospatial aspects.
+
+
+
+detrimental to the mining operation, have previously hin-           and gangue minerals, and inferred composition of hydrother-
+dered the dissemination of the broader approach of Navarra          mal ﬂuids required for ore formation, as well as the degree of
+et al. (Figure 2) into academic contexts, notwithstanding nar-      alteration.12–15 Different base metal sulphides are present in
+row vein gold deposits that are now presented as an import-         low-sulﬁdation deposits, the most common being sphalerite
+ant exception. The current work combines an industrially            and galena accompanied with Cu-bearing sulphides such as
+relevant geological context with a defendable representation        chalcopyrite and tetrahedrite.12 Post-depositional mineral-
+of the mining sequence and integrated coordination process-         ogical changes can be the result of interaction between the
+ing parameters. The resulting simulations are used to param-        orebody with geological features including the water table,
+etrise and test operating modes and the triggering conditions       emplacement at depth, uplift/exhumation processes, and earl-
+that would induce mode changes, thereby assuring steady             ier faults. These changes can lead to signiﬁcant geological
+overall performance of the mining system including the              variability and related uncertainty for a particular orebody,
+metallurgical extraction.                                           which can signiﬁcantly affect the mineral processing and
+                                                                    metallurgical extraction.
+                                                                        Due to this geological interaction, supergene Cu-bearing
+                                                                    sulphides (a.k.a. secondary enrichment copper sulphides,
+Geological setting                                                  e.g. chalcocite, digenite, covellite) can occur in the portion
+                                                                    of the orebody that interacts with the upper limit of the water
+Low-sulphidation Au-Ag vein hosted epithermal
+                                                                    table. Critically from the metallurgical point of view, these
+deposits                                                            supergene Cu-bearing sulphides result in high-cyanide con-
+Epithermal deposits are signiﬁcant sources of gold and sil-         sumption when processed due to their high solubility in
+ver.12–14 These deposits are formed at low temperatures (<          cyanide solutions816–18 and can therefore be called cyanici-
+300 °C), and at shallow depths, typically less than 1.5 km          dal. This is in contrast to chalcopyrite, for instance, which
+below the water table, in which mineralisation results from         is not particularly reactive to cyanide. Also problematic is
+interactions between chemically distinct ﬂuids. These depos-        the Mn-bearing carbonate mineral, rhodochrosite, found at
+its can be classiﬁed as high or low sulphidation, which refers      lower depths which is also cyanicidal. Further to post-
+to the oxidation state of sulphur in the mineralising ﬂuids.12      mineralisation processes is the effect of weathering, such
+Low-sulphidation epithermal gold deposits are products of           that a portion of the orebody located above the water table
+dilute ﬂuids which have been reduced and have a pH of               is fully oxidised. In this case, base metal ore minerals are
+∼7, developed by the entrainment of magmatic components             absent because they are unstable under this redox condition,
+within deep circulating groundwaters and characterised by           which subsequently is favourable for gold and silver extrac-
+sulphur species reduced to H2S. For low-sulphidation                tion.12 Even beyond the supergene Cu-bearing sulphides and
+epithermal deposits, one of the most distinctive features are       rhodochrosite, which are notable at El Peñón, there can be
+their open-space vein-ﬁll textures. The mineral assemblage          several sin-genetic minerals with gold-silver deposition that
+in low-sulphidation veins is quartz-adularia, or more broadly       can be deleterious to the cyanidation process, surrounding
+quartz ± calcite ± adularia ± illite. The main gold- and            and below the paleo water table within the deposit, as
+silver-bearing minerals are electrum, acanthite, silver sulpho-     depicted in Figure 3. Discontinuities in the paleo water table
+salts, and silver selenides, and Au-Ag tellurides are in con-       can be especially challenging for maintaining a stable pro-
+junction with variable amounts of chalcedony, pyrite, and/          cess, unless well-deﬁned operating modes and operational
+or rhodochrosite. Many such deposits with less than 1 ppm           policies are enforced.
+of gold are mined using surface mining methods,14 although              The variability in the cyanicidal minerals that cause spikes
+the current paper focuses on the underground mining of nar-         in cyanide consumption is related to different zones.
+row veins in consideration of the narrow geometry.                  High-base metal sulphide concentrations may be subject to
+    Traditionally, the low-sulphidation category is also called     continual dose adjustments of cyanide, lost throughput, and
+‘alkaline’, as opposed to the high-sulphidation called              the accumulation of large stockpiles of complex ore. The dif-
+‘acid’,15 although the current paper will maintain the low-         ﬁculties in the mineral process can be exacerbated if the
+versus high-sulphidation terminology. Moreover, epithermal          resource is excavated using underground as opposed to sur-
+gold-silver deposits have been categorised into various sub-        face methods, due to the inﬂexibility inherent in underground
+types based on their metal content, presence of various ore         mining operations, as is the case at El Peñón. This
+4                                                                                                         Applied Earth Science 0(0)
+
+
+
+
+Figure 3. Schematic proﬁle of the mineralogical distribution in low-sulphidation veins and their location with respect the paleo water
+table. Below this limit, the original mineralogical species are conserved following the initial formation of low-sulphidation system.
+However, copper from the oxide zone is transported to lower levels generating supergene Cu-sulphides (chalcocite–covellite–digenite).
+
+
+
+
+inﬂexibility consists of tactical considerations such as the        recovery (Figure 5). Note that the gold recovery was none-
+location of future and pre-existing mine developments, ven-         theless upheld (Figure 4).
+tilation, drainage, communications, among others, in add-               As part of a reengineering effort, an industrial-scale test
+ition to site-speciﬁc complex logistics that exist in               was carried out consisting of three stages, with results sum-
+underground mining.                                                 marised in Table 1. The ﬁrst was the 6-day feeding of ore
+                                                                    from veins in oxidised zones, whose mineralogical and
+                                                                    metallurgical characteristics for which the cyanidation leach-
+                                                                    ing process had been initially designed; the Ag recoveries
+Geometallurgical challenges at El Peñón mine                        were restored to above 85% with NaCN average dosages
+The impact of sulphide ore on the cyanidation of the El             of 1.38 kg/t, which is considered optimal and is also closer
+Peñón Au-Ag epithermal deposit was studied in.17                    to results from previous years (Figure 4). In the second stage,
+Sulphide-rich veins contain refractory minerals and impur-          the plant processed exclusively ore from the sulphide zones
+ities that affect the Au-Ag leaching by sodium cyanide              of the veins, which had unfavourable metallurgical character-
+NaCN and had negatively affected gold and silver recoveries         istics. Consequently, Au-Ag recovery declined severely with
+and increased cyanide consumption to historical levels.17           a marked increase in cyanide consumption, reaching a con-
+Moreover, this increment was attributed to the higher con-          sumption spike of 3.86 kg/t and a restriction in throughput.
+centration of process impurities in plant solutions, notably        Finally, the ore blending was set to a nominal maximum limit
+copper (Cu) and manganese (Mn). These impurities triggered          for sulphide minerals of 30% (Table 1). Under these condi-
+undesired reactions, further reducing the overall process efﬁ-      tions, process performance stabilised, thus establishing
+ciency (Figure 4). To counteract the refractoriness of silver       what would be considered ‘normal’ given the new mineral-
+sulfosalts and stabilise Au-Ag recovery, cyanide concentra-         ogical context.
+tions were increased. However, this resulted in the solubilisa-         The 30% level of sulphide feed allowed progress into
+tion of more impurities that generated new operational              the deeper zones applying defendable cyanide dosages
+problems throughout the process.                                    typically below 2 kg/t, but this would depend on the
+    The losses in Ag recovery had become increasingly severe        availability of further oxides supplies to constitute the
+in 2010, as deeper veins were brought into production, con-         other 70%; this restriction may not be easily compatible
+taining sulphide ores with higher base metal content (Cu, Sb,       with the geometric limitations of narrow vein mining,
+Pb, Zn) than had previously been processed, as well as              unless tactical revisions of blending policies could
+rhodochrosite that brought Mn. This radical mineralogical           become more prevalent. Beyond the 30% sulphide level,
+change led to a noticeable increase in impurities concentra-        increased cyanide dosages would be required as a func-
+tion of plant solutions, especially copper that reached a           tion of the exposure to cyanicidal minerals, but this func-
+peak at roughly 1270 ppm, and signiﬁcantly impacted silver          tion is difﬁcult to ascertain.
+Órdenes et al.                                                                                                                     5
+
+
+
+
+Figure 4. Gold and silver recovery and cyanide dosage between January 2004 and May 2013. The trend towards low recoveries is
+observed in September 2008 and from June 2010 onwards, which coincides with the entry into the production of sulphide-rich ore veins,
+and an overall increase in the NaCN dosage following 2010.17.
+
+
+
+
+Figure 5. Soluble copper concentration in plant solutions versus silver recovery in the period from 2004 to 2013.17.
+
+  On a simple level, the parasitic copper reactions result in           Cyanide forms ionic complexes with metals,16,19 and
+complexes such as Cu(CN)2:                                          indeed virtually all metal ions present in the El Peñón solu-
+                                                                    tion are associated with cyanide ions. Empirically, the pres-
+              4Cu + 8NaCN + O2 + 2H2 O                              ence of (strictly) free cyanide is not so relevant due to the
+                  4Na[Cu(CN )2 ] + 4NaOH                    (1)    occurrence of sulphide species in the mined ore (e.g. sphal-
+                                                                    erite, galena, and Cu-bearing sulphides such as chalcopyrite,
+   More broadly, cyanide complexes can be categorised into          chalcocite, and covellite). The low-stability cyanide com-
+three main groupings, which are based on their thermo-              plexes could behave essentially like free cyanide, albeit
+dynamic stability constants k, from least to most stable:           with slower reaction kinetics; the WAD complexes of cat-
+                                                                    egory (2) having log k ≤ 30 are grouped together with the
+   1. Free cyanide (HCN, CN−).
+                                                                    free cyanide, in what can be called ‘available cyanide’.
+   2. Weak acid dissociable cyanide (WAD) complexes,
+                                                                        Yet the ever-deeper zones depicted at the bottom of
+      for which (log k) ≤ 30 approximately, including
+                                                                    Figure 3 expose the process to a combination of complicating
+      Zn(CN)2−
+             4 ,    Cu(CN)−2,         4 , Cu(CN)4 ,
+                                Cu(CN)2−           3−
+                                                                    Cu-bearing sulphides and Mn-bearing rhodochrosite. The
+                         −
+      Ni(CN)4 , Ag(CN)2 .
+             2−
+                                                                    micrographs of Figure 6 depict cyanide consuming mineral-
+   3. Strong cyanide complexes, for which (log k) > 30              ogy from these deeper zones, noting that chalcopyrite is itself
+      approximately, including Au(CN)−             2−
+                                       2 , Fe(CN)6 ,                resistant to the cyanide, i.e. is not cyanicidal, but the inter-
+      Fe(CN)6 , Co(CN)6 .
+             4−         3−
+                                                                    woven bornite is cyanicidal, as are the supergene copper
+6                                                                                                           Applied Earth Science 0(0)
+
+
+Table 1. Results of the industrial test conducted at El Peñón processing plant in 2014, including a summary of the recoveries achieved
+and variation of the cyanide consumption (NaCN) during the three stages of the test.17
+                                                            Total
+        Oxide      Sulphide                  %Sulph         tonnage         Au                                                 NaCN
+Day     ore (t)    ore (t)      Marginal     Ore            (t)             (g/t)    Ag (g/t)    Rec Au (%)     Rec Ag (%)     (kg/t)
+1       3868          0         553            0%           4421             7.51    178.76      94.40%         83.83%         1.81
+2       3810          0         544            0%           4354             5.76    156.79      94.44%         86.25%         1.38
+3       3924          0         512            0%           4436             4.50    142.83      93.23%         86.28%         1.35
+4       3903          0         634            0%           4537             4.02    136.53      93.42%         85.53%         1.32
+5       2659          0         443            0%           4120             3.90    150.25      92.56%         85.97%         1.46
+6       3734          0         622            0%           4356             3.57    149.89      92.99%         86.46%         1.84
+7          0       3630           0          100%           3630             4.79    164.16      94.05%         88.22%         3.86
+8          0       2932           0          100%           2932             6.17    186.38      93.35%         86.97%         3.41
+9          0       2723           0          100%           2723             9.47    208.37      93.15%         84.06%         3.67
+10         0       3483           0          100%           3483             9.32    188.42      90.23%         76.69%         3.73
+11       541       2848           0           84%           3389            10.09    185.61      91.61%         74.83%         2.95
+12      1824        729           0           29%           2553            10.89    237.88      91.73%         82.47%         3.13
+13      2253        901           0           29%           3154             8.62    214.06      93.02%         85.52%         2.54
+14      2513       1043          64           29%           3620             9.41    204.59      91.90%         84.22%         1.93
+15      2477       1238         413           30%           4226             8.52    199.69      92.71%         82.79%         1.89
+
+
+
+sulphides such as covellite (Figure 4a) that can exhibit 90%          combinations are not as problematic for the cyanidation pro-
+solubility of their copper as they consume cyanide.16 The             cess as in Figure 7b taken from the deeper zone. Surrounding
+rhodochrosite (Figure 4b) causes an additional portion of             the paleo water line, the discontinuities can be from oxides to
+the otherwise available cyanide ions to be diverted into unre-        sulphides and back to sulphides, or vice versa. Furthermore,
+coverable cyanates such as NaCNO−, as per the reaction:               the mining method requires that the excavation adheres to the
+                                                                      narrow vein, without the directional freedom to strategically
+       MnCO3 + 8NaCN + O2  Na4 [Mn(CN )6 ]                           plan the exposure to different zones, hence a reliance on
+                                           + Na2 CO3                  stockpiling and blending to stabilise the feed.
+                                                                          The increasing knowledge of the deeper regions through
+                                           + 2NaCNO−           (2)
+                                                                      sampling, and the experience in processing new combinations
+                                                                      of contaminating base metals, becomes moot unless the over-
+    This deeper ore is prone to operational problems, such as         riding geospatial aspect is managed. In practice, the spiking of
+the precipitation of manganese-containing gels within pipe-           cyanide consumption can be modelled empirically or semi-
+lines (triggered by the undesired dissolution of different            empirically, leading to gold mines experimenting with differ-
+metallic ions due to spikes in the cyanide dosage and reacting        ent feed and reagent blends, in the formulation of different
+with the lime of the process water), and it affects the physical      operational modes. However, depending on the nature of a
+and/or chemical quality of the doré bars in the reﬁnery.17            continuous improvement or reengineering project, there can
+Even though rhodochrosite has only a moderate solubility              be an engineering phase in which the further operational mod-
+in cyanide solutions, it can in some areas of the orebody be          elling will be ineffective unless critical geological features are
+highly concentrated (Figure 6b) and is in proximity to copper         adequately represented and managed. The experiences at El
+sulphides that include non-cyanicidal (i.e. chalcopyrite) and         Peñón17,20 have depended on operational modes in which
+cyanicidal minerals (Figure 6a). The form of rhodochrosite,           the blending and stockpiling practices that stabilise the cyani-
+bornite, covellite, etc affects the degree of cyanide consump-        dation are speciﬁcally in response to the spatial discontinuities
+tion, including the grain size distribution and orientation,          in mineral types. The resulting simulation framework supports
+inasmuch as it is the exposure of soluble copper and manga-           stochastically sourced dynamical mass balances, which can be
+nese to available cyanide (free cyanide + WAD cyanide) that           developed incrementally, with increasing levels of modelling
+leads to unwanted cyanide consumption.                                detail. Indeed, within a multiphase engineering project, the
+    Through drillcore sampling of the incoming ore at the             critical limitations of a simulation model in one phase become
+workface, as well as downstream performance monitoring,               prioritised within the next phase of model development, thus
+cyanide dosages can be adjusted, as well as other operational         guiding that next phase. As depicted in Figure 2, the represen-
+parameters. But an overriding factor in the deeper zones is           tation multidimensional geospatial aspects can be a challen-
+the sudden discontinuities in the mineralogy due to post-             ging leap. Decision-makers must be made aware of the
+mineralisation processes, and the sliding that would have             limitations of any simulation model, at one level, to decide
+occurred along fault lines. Within one single drift, over a           if the simulated results provide sufﬁcient conﬁdence to com-
+matter of meters, part of the ore can be of one combination           mit to operational changes or, at another level, to indicate
+of minerals, dominated by oxides say, followed by a different         which parts of the model should be further developed before
+strand that is dominated by a different combination of miner-         any operational or design changes could be justiﬁed. The nar-
+als, that is then followed further by return to the original oxi-     row vein context is notable because the two-dimensional
+des. Figure 7a is from the shallower oxide portion of the             geometry greatly diminishes the entry barrier for critical fea-
+orebody, in which the discontinuities in mineral                      tures, such as impactful mineralogical discontinuities.
+Órdenes et al.                                                                                                                       7
+
+
+
+
+Figure 6. Cyanide consumer mineralogy (a) chalcopyrite (Cpy) intergrowth with sphalerite (Sph) and bornite (Bn) and showing
+chalcopyrite (Cpy) replaced by covelline (Cv) and chalcocite (Cc) (b) rhodochrosite (Rd) intergrowth with hydrothermal quartz (Qz).17.
+
+
+
+Simulation methods                                                      The SGS method and variations thereof have long been
+                                                                    utilised in resource estimation communities20–23 and has
+Sequential Gaussian simulation                                      been pivotal within modern resource estimation. From an
+                                                                    epistemological perspective, it is the merger of geospatial
+Monte Carlo simulation frameworks use random number
+                                                                    modelling with the principles of Monte Carlo Simulation
+generation to relate input probability distributions to output
+                                                                    applying Normal (a.k.a. Gaussian) distributions to condition
+probability distributions. While a single deterministic run
+                                                                    the simulated attribute values. There are computationally
+relies on speciﬁed input parameters and results in one set
+                                                                    efﬁcient methods for randomly generating data using a
+of outputs, the Monte Carlo approach applies numerous
+                                                                    Normal distribution N[μ, σ], such as the Box–Muller trans-
+replicas, each with different parametrisation that is the result
+                                                                    form and the Ziggurat algorithm,24,25 which are incorporated
+of random number generation, thus leading to a collection of
+                                                                    into SGS. The current discussion is intended to be a concise
+results of all the individual replicas, which form output dis-
+                                                                    overview of SGS, noting that more rigorous treatments are
+tributions. In summary, Monte Carlo simulations convert
+                                                                    available such as.3
+input distributions into output distributions. SGS is indeed
+                                                                        Suppose there are nS sample points located in space {(xi,
+a kind of Monte Carlo simulation, in which the input distri-
+                                                                    yi,zi)| i = 1, 2, …,nS} where numerical measurements have
+butions condition the geological attributes throughout the
+                                                                    been made resulting in the so-called ‘hard data’, and an add-
+simulated volume of rock that extend from the sample mea-
+                                                                    itional nU unsampled points located at {(xi, yi, zi)| i = (nS + 1),
+surements (‘hard data’), and the output is the distribution of
+                                                                    (nS + 2), …, (nS + nU)} at which measurements have not
+possible geological scenarios. Each SGS replica is therefore
+                                                                    been made. SGS creates nG equiprobable geological scen-
+an equiprobable image of a geological scenario that is con-
+                                                                    arios by utilising the nS measurements of a geological attri-
+sistent with the input measurements.
+                                                                    bute to simulate values at the remaining nU sample points.
+                                                                    The hard data is maintained within each of the nG scenarios,
+                                                                    while the nU randomly generated data will each be different
+                                                                    for each of the scenarios. The steps for SGS are as follows:
+
+                                                                       Normalize the sample data
+                                                                       Model the variogram using the normalized data
+                                                                       For j = 1 … nG
+                                                                       Construct a random sequence to visit the nU unsampled points
+                                                                       For i = (nS + 1)…(nS + nU)
+                                                                       Use the variogram model to extend and solve the kriging system
+                                                                       of equations
+
+                                                                       Use kriging interpolation weights to compute the mean μi and
+                                                                       variance σi2
+                                                                       Randomly generate a value from N[μi,σi] and assign it to the
+Figure 7. (a) Workface in oxide zone with quartz (Qz), adularia
+                                                                       point (xi,yi,zi)
+(Ad), and oxides such as jarosite(jar), haematite(hem) and
+manganese-oxide (mn-ox). (b) Workface in sulphide zone with            Include the newly simulated point value into the conditioning
+quartz (Qz), adularia (Ad) mixed with and rhodochrosite (Rod),         data
+and sulphides such as galena (Gal), sphalerite (Sph).                  Denormalize the data, hence completing scenario j
+8                                                                                                      Applied Earth Science 0(0)
+
+
+    In this context, ‘normalize’ implies redistributing the data    OK, and other kriging formulations are described in.1
+with respect to a standard Normal distribution N[0,1] and,          The current paper applies OK which is more robust to
+after each of the nU data have been generated, ‘denormalize’        localised variations in the mean, i.e. so-called departure
+implies distributing the data back into the original scale.         from non-stationarity.
+Moreover, the generated data is sensitive to the sequence               Given the kriging weights, the interpolated value μi is a
+in which the points are visited, as each generated value suc-       weighted sum of the neighbouring conditioning data. As
+cessively conditions the subsequent values; therefore, rather       indicated in the preceding algorithm, these results (μi, σi)
+than having a ﬁxed order in which the nU points are simu-           are used to parametrise a Gaussian random generation,
+lated, a different random sequence (permutation) is used in         and the resulting randomly generated value is considered
+each of the nG scenarios, by applying a permutation method          as conditioning data for each of the remaining points
+such as the Knuth shufﬂe.26                                         {(xi’, yi’, zi’)}|i’=i + 1, nS + nU}. An important nuance
+    SGS depends on kriging which, in turn, depends on var-          within the SGS algorithm is that the system is extended
+iography (Figure 8), i.e. the plotting of inter-sample variation    by one linear equation for each newly simulated point
+versus inter-sample distances a.k.a. lags. The SGS algorithm        that is incorporated into the conditioning set. By applying
+requires a variogram model which parametrise how a value at         specialised matrix techniques, only a marginal amount of
+a speciﬁc location is conditioned (inﬂuenced) by neighbour-         computational effort is required to solve the ith kriging sys-
+ing values. For instance, in an anisotropic ﬁeld the value at a     tem as partial results from the preceding (i-1)th kriging sys-
+point may be more inﬂuenced by neighbours along a particu-          tem are successively utilised. These partial results
+lar direction, hence favouring neighbourhoods having an             constitute a lower triangular matrix known as a Cholesky
+ellipsoidal character rather than spherical. For certain geo-       factor Ki, and for SK, the ith Cholesky factor contains
+logical structures such as veins or domes, a variogram model        the (i-1)th Cholesky factor Ki−1 as a submatrix, which in
+may be more representative if the inter-sample distances are        turn contains the (i-2)th Cholesky factor Ki−2, and so on.
+quantiﬁed within a geometrically transformed (‘folded’)             As described by,27 Cholesky decomposition is a particular
+space, rather than the natural Cartesian space. A more com-         form of the so-called LU decomposition (a.k.a. Lower–
+plete discussion on variography is presented by1 for example,       Upper decomposition) that allows efﬁcient solution of sym-
+but in general a variogram includes (1) an innate localised         metric linear equations, such as the SK and OK systems
+variation which constitutes the so-called nugget effect, (2)        which are present within the SGS algorithm.
+a range of inter-sample lags beyond which two sample points             Practical implementations of SGS depend on computa-
+are deemed independent, and (3) a concave-down curve used           tionally efﬁcient approaches to solving the kriging system.
+to model the transition from the localised variation towards        Notably, generalised sequential Gaussian simulation
+the far ﬁeld variation. The concave-down curve is typically         (GSGS) arranges the kriging systems according to groups
+composed of 1–3 component functions that have spherical             of points,28 which reduces the computation time by a fac-
+or exponential shapes.                                              tor of 10, but also biases the sequence and results in a vis-
+    In practice, sample drilling is rarely uniformly distributed,   ual artefact known as the screening effect. SGS can
+often clustering in high-grade or high-value areas, which can       additionally be extended to incorporate correlated mea-
+bias global statistics, hence the need for declustering. This is    sures, e.g. there could be relatively high-density mineral-
+an important pre-processing step that is applied to the initial     ogical samples which are correlated to the comparatively
+sample data that counteracts the sample bias by assigning           less dense cyanidation (geometallurgical) sample points;
+weights to data points based on their spatial density.              hence the mineralogical samples through their correlation
+Variogram modelling is something of an art form; nonethe-           with cyanide consumption potential contribute the geospa-
+less a proposed variogram can be validated through SGS if           tial modelling of cyanidation consumption potential. This
+the data within the resulting scenarios capture the essential       involves a modiﬁcation of the Figure 8 to include cross-
+features of the orebody. In practice, this validation includes      variograms, correlating the sampling of one variable at a
+a visual assessment of the geological scenarios, and an             set of locations to the measurements of another variable
+inspection of histogram plots and other numerical and graph-        at a different location, to then apply so-called co-kriging,29
+ical aids. A quantitative comparison of the output histogram        which parametrises the means and variations for Gaussian
+plots to the input histogram can be accomplished through            distributions sequentially within sequential Gaussian
+goodness-of-ﬁt measures such as χ2 or Komolgorov–                   co-simulation.
+Smirnov.9                                                               SGS is part of a subclass of Monte Carlo simulation
+    There are two main forms of kriging that are commonly           named conditional simulation (Figure 9), speciﬁcally two-
+used within SGS, namely simple kriging (SK) and ordinary            point conditional simulation. Conditional simulations are
+kriging (OK), both of which rely on least-squares optimisa-         conceived to maintain local measurements (hard data) as
+tion to attain an interpolated attribute value μi at a point (xi,   well as local spatial means (ﬁrst-order condition) and local
+yi,zi) that, if appended to the previously available values         spatial variation (second-order condition), and potentially
+(i.e. the conditioning data) at points {(xi’, yi’, zi’)}|i’=1,      higher order cumulants in the case of higher order condi-
+2… (i-1)}, will yield minimal variance σ2i . Both SK and            tional simulation. Other than SGS, which is appropriate
+OK produce a system of linear equations in order to estab-          for parametric (i.e. Gaussian-transformable) attributes, the
+lish the kriging weights; however, OK enforces an add-              next most important two-point technique is sequential indi-
+itional constraint that these weights should sum to 1 and           cator simulation (SIS) which can be appropriate for non-
+is thus a constrained least-square optimisation (which fea-         parametric attributes including discretized and categorical
+tures a Lagrangian multiplier). More details for the SK,            attributes.11,22 Standard implementations of SGS, SIS,
+Órdenes et al.                                                                                                                        9
+
+
+
+
+Figure 8. Sequential Gaussian simulation in relation to kriging and variography.
+
+
+
+
+Figure 9. Monte Carlo frameworks. On the left side, discrete event simulation contains discrete rate simulation as a subcategory, and on
+the right side, conditional simulation includes sequential Gaussian simulation as a subcategory.
+
+
+and other two-point techniques require that the spatial con-         dynamics,
+tinuity be described by variograms. Alternatively, multiple-
+                                                                                           lj := lj + (ti –ti−1 )rj                 (3)
+point techniques can be constructed to capture progres-
+sively complex macroscopic patterns. Multi-point and                 as illustrated by the ﬁrst ﬁve segments of Figure 10a, and can
+higher order conditional simulation techniques are                   consider a discontinuous jump as described by
+described in books such as30,31; as with SGS these more
+advanced techniques also have not been incorporated into                                lj := lj + (ti –ti−1 )rj + Δj               (4)
+dynamic mass balancing frameworks such as those based                as illustrated by the vertical dotted line that leads into the
+on DRS and could be featured in future work. Within                  sixth segment of Figure 10a. The updating of the rates rj
+the current work, the novelty is in the application of the           and the discrete jumps Δj are based on model-speciﬁc formu-
+DRS-SGS framework to the geometallurgy of narrow                     las that consider the values of state variables (lj’, rj’) possibly
+vein gold mine, utilising the restricted geometry for a              in conjunction with random number generation depending on
+defensibly simpliﬁed representation of mine sequencing.              other deﬁned dependencies in a particular system. Figure 10b
+                                                                     illustrates a discrete numerical state variable (i.e. with rj ≡ 0),
+                                                                     and the changes are entirely due to discrete jumps Δj. This
+Discrete rate simulation                                             approach is easily adapted to consider categorical state vari-
+This work is an adaptation of the DRS framework that was             ables which have a discrete range of values, e.g. the operating
+initially developed by Navarra et al.4 and later applied to          mode can have values of ‘A’, ‘B’, etc as illustrated in
+gold extraction,8 and ﬁnally an initial attempt at a geospa-         Figure 10c, which may be interpreted as a mapping from
+tial representation that had been based on SIS.11 This ﬁrst          numerical values, 1, 2, and so on.
+incorporation of two-point conditional simulation over-                  Within Equations 3 and 4, ti denotes the time of event i,
+looked the foundational relevance of SGS and DRS within              whereas ti−1 represents the time of the preceding event. In
+the 2D context, as a step towards generalising the approach          general, the time between events (ti – ti−1) can be the result
+respectively towards (1) advanced techniques in geostatis-           of random number generation. The 2019 formulation4 places
+tical simulation, (2) hybridised simulation paradigms                particular emphasis on threshold crossing events, e.g. when a
+including discrete events and rates, and agents, with vari-          certain type of feed is exhausted, and the cyanidation process
+ous level of hierarchical modelling of operational and non-          is therefore adjusted to accommodate a different blend. The
+linear physicochemical phenomenon, and (3) full three-               original formulation4 and subsequent work7–11 used thresh-
+dimensional representations of the orebody and mining                old crossing events to model the geological variation of the
+technique.                                                           incoming portions of ore entering the mineral process.
+    DRS is a kind of Monte Carlo simulation that represents              This modelling was done in the form of ‘parcels’. Each
+dynamic systems whose state variables have piecewise linear          parcel may be considered to represent a composite of several
+dynamics (Figure 10a) and is arguably the most basic                 excavation zones, whereby at any given time a single ‘parcel’
+approach to dynamic mass balancing. The state variables              is being excavated containing a combination of waste rock
+are represented over time by pairs of levels and rates (lj,          and various types of ore. The depletion of this so-called par-
+rj), for j = 1, 2, … nSV in which nSV is the number of state         cel corresponds to a threshold crossing event (i.e. there is
+variables. The simulation progresses through a series of dis-        zero tonnes remaining in the current parcel), at which point
+crete events, whereby the ith event causes an updating of the        the next parcel is randomly generated, containing a new
+levels in accordance with continuous piecewise linear                blend of waste rock and ore. If the new parcel consists of
+10                                                                                                             Applied Earth Science 0(0)
+
+
+
+
+Figure 10. (a) State variable with linear evolution during simulation, (b) discrete numerical state variable evolution during simulation, (c)
+categorical state variables evolution during simulation.
+
+
+
+the same blend of waste rock and ore, then the change in                Two-dimensional representation of narrow orebody
+geological character is in comparison to the previous parcel            mining
+based on local statistical variation, otherwise the contribu-
+tion of new facies is generated using a parcel that is gener-           The representation of mining operations within a geostatisti-
+ated using global statistics (Figure 11). Now, this current             cally sourced dynamic mass balance (e.g. a DRS framework
+paper presents simulations in which the generation of the               that incorporates SGS) would generally require a mine plan-
+parcels is informed by the predetermined mine plan in con-              ning algorithm that controls the sequence of excavation.
+junction with the corresponding block model constructed                 Nonetheless, the narrow vein 2D context afforded allows a
+from SGS generations (Figure 12). Each SGS replica pro-                 simpliﬁed approach to sequencing blocks that is straightfor-
+duces a different scenario of what the orebody might be,                ward to program, because it is mined using stoping techni-
+which is then used within a DRS replica to simulate the                 ques that have little degrees of freedom, such as
+operational response. Previously, the parcels had been gen-             cut-and-ﬁll mining. The narrow vein context is itself industri-
+erated by elementary random number generation, without                  ally relevant, has geometallurgical complexity, and also indi-
+reference to an explicit orebody model and mine plan                    cates a viable path for other underground methods that could
+(Figure 11).                                                            be defendably simpliﬁed to two dimensions. These cases
+   Within the current model, the loading of a subsequent par-           include tabular deposits that are vertical and subvertical sub-
+cel immediately changes the mass balance and is observed as             ject to typical stoping techniques, or are horizontal subject to
+slope changes (i.e. changes in rates rj) in the progression of          room-and-pillar or drift-and-ﬁll.32 In these cases, the multi-
+feed stockpile levels. A high-resolution representation would           phase approach of Figure 2 is more tractable, taking the
+consider parcels containing low tonnages, e.g. 1000 t, which            form of Figure 13, as a further 3D representation may only
+would be rapidly excavated to allow a frequent succession of            be necessary in later phases, or likely not at all, depending
+randomly generated parcels while retaining the ability to               on the project.
+represent the geospatial aspects of the orebody as the excava-              Cut-and-ﬁll mining is a selective stope method that is
+tion progresses from one zone to another and may be set up to           often applied for steeply dipping high-grade deposits found
+inform or verify the mining sequence. This approach can be              in weak rocks (which is an advantage for dilution control).
+used to model mine phases starting from even the earliest               However, the ore typically needs to be of high grade to offset
+stages of orebody development to examine approaches for                 the backﬁlling costs.32 Additionally, the method is labour
+minimising grade variability and/or deleterious element                 intensive, requiring extensive ground control and ventila-
+variability.                                                            tion.32,33 A variation of cut-and-ﬁll that is applied at the El
+   In previous works, a lower resolution representation hav-            Peñón mine is the so-called bench-and-ﬁll method depicted
+ing greater tonnages, e.g. 10,000 t, was sufﬁcient to evaluate          in Figure 14. The main parameters for the method are the
+cyanidation operating modes in the context of Minera                    cross-section of the production tunnels, taken to be approxi-
+Florida,9 as a higher resolution is more computationally                mately 4 × 4 m, and the stope height taken to be 16 m, to
+demanding. The previous work7–11 included simulations                   approximate El Peñón for the subsequent computations.
+which ran to completion in under 1 hour on standard laptops,                After the tunnels are excavated on one level, the stopes are
+using low-resolution parcels. Although the previous                     blasted, according to the sequence depicted in Figure 14.
+approach is able to detail alternate modes of operation of              Overlaying this pattern of tunnelling and stoping onto the
+the processing plant, it was not sufﬁcient to maintain the              geospatial results obtained by SGS provides the data to simu-
+integrity of the geospatial aspects of the orebody. A scheme            late incoming ore entering the feed stockpiles. Implementing
+similar to Figure 12 using SIS was applied recently in,11               this mining technique is a relatively simple extension of the
+again within the Au-Ag narrow vein context, although with               programming efforts required for a two-dimensional SGS.
+an emphasis to relate global economic indicators such as                Moreover, the interface with the DRS functionality is unidir-
+Net Present Value and Internal Rate of Return to operational            ectional, meaning that SGS inﬂuence the DRS, but not the
+policies, rather than geometallurgically relevant indicators            reverse. In practice, this means that the inﬂuence that down-
+such as cyanide dosage to operational policies as in the cur-           stream state variables (stockpile levels, conﬁguration of the
+rent paper.                                                             plant, etc) have on the short-interval control of the mining
+Órdenes et al.                                                                                                                    11
+
+
+
+
+Figure 11. Simple Monte Carlo approach, which does not explicitly consider the spatial distribution of geological data. Within this
+approach, subsequent incoming tonnages (parcels) are generated during each DRS. DRS: discrete rate simulation.
+
+
+
+operations is being neglected; that is reasonable in the con-       from the mineralogical zone, with a notable difference in the
+text of narrow vein gold mining, depending on the phase             cyanide dosage based on the signiﬁcant disparity in the aver-
+and the objectives of an engineering project, and potentially       age consumption of this reagent between the two geometal-
+for other approximately two-dimensional contexts that lack          lurgical units (1.61 kg/t in the oxide ore vs 3.22 kg/t of the
+spatial degrees of freedom. From the programming                    sulphide). The result is summarised in Table 2.
+point-of-view, this allows the sequence of feeds to be gener-           For the blending strategy established following the 2014
+ated from each of the SGS replicas, and saved, prior to begin-      trials (see Table 1) to be represented within the DRS frame-
+ning the DRS run, as depicted in Figure 12.                         work originally developed in,4 the short-term measurements
+   The following computations reﬁne the downstream oper-            must be able to distinguish between the two main ore cat-
+ational practices, to confront mineralogical variation and          egories, i.e. high- and low-cyanide consumers. Within the
+their potential effects on key performance indicators               generic 2019 terminology, the high- and low-cyanide con-
+(KPIs), speciﬁcally cyanide consumption and throughput.             suming ores correspond to Ore 1 and Ore 2. This level of
+The control of cyanide dosage is managed through ore blend-         time-related granularity may not be available for longer
+ing strategies and stockpile management policies, as repre-         term mine planning, but ideally is available for short-term
+sented within a DRS framework implemented in Rockwell               interval control (A point of caution is that laboratory analyses
+Arena ©. In such a case, all the mineralogical data can be          may be able to hyper-classify ore samples, but blasting
+computed from the SGS results and structured into an                volumes render such a level granularity impossible to link
+ASCII ﬁle, independently of the functioning of the DRS              to what is actually fed into the plant; this type of hyper-
+framework; the Arena model simply loads data from the               classiﬁcation inevitably leads to a discord between what is
+external ﬁle one parcel at a time. Thus, an industrially rele-      supposedly mined, and what is actually received in the stock-
+vant context, with geometallurgical complexity, is captured         piles, and should be avoided). Routine analysis of the stock-
+within a comparatively simple dynamic simulation platform,          pile samples should be able to verify the extent to which the
+representing the orebody, the mining operations and the crit-       piles are true to their intended mineralogical composition.
+ical aspects of the metallurgical process. In the case of El        The current computations are modest, considering only two
+Peñón, the results contribute to evaluating process alterna-        main ore types, but is nonetheless representative of the actual
+tives and improving production planning, and reducing               operations. Ongoing progress into the deeper sulphide zones
+uncertainties in the prediction of cyanide consumption.             may eventually require more complex strategies, considering
+                                                                    the cyanicidal mineralisation depicted in Figure 6, which
+                                                                    includes bornite in conjunction with the non-cyanicidal chal-
+Application of the simulation framework                             chopyrite, as well as the cyanate-forming rhodochrosite.
+                                                                        The variogram analysis of the Figure 15 sample points is
+Sequential Gaussian simulation                                      depicted in Figure 16, ﬁrst as the normalisation that trans-
+Geometallurgical data for the El Peñón mine was utilised for        forms the cyanide consumption data (Figure 16a) into a
+the SGS to compute one hundred equiprobable sodium cyan-            Gaussian distribution (Figure 16b). The SGS procedure
+ide consumption scenarios, given a ﬁxed mining excavation           requires that the variograms be of the normalised cyanide
+sequence. This database contains 338 ore samples, classiﬁed         consumption data, as described in Section Sequential
+in situ (Figure 15). The samples were analysed to determine         Gaussian simulation, resulting in Figures 16c and 16d, in
+the cyanide consumption by a roll test and the data was             the minor and major ranges. Table 3 summarises the vario-
+grouped by ore type (oxide vs sulphide) based on in situ            gram model, including the Nugget effect, and two spherical
+observations where the main classiﬁcation criteria were the         components. The SGS were carried out in the SGEMS soft-
+mineral assemblage in the workface where the sample was             ware, resulting in 100 replicas, considering block that the
+obtained.                                                           spatial resolution is on the order of meters, hence a parent
+   The geometallurgical sample database is statistically            block size of 1 m × 1 m. Successfully completing the 100
+described for the cyanide consumption variable for the entire       simulations within a matter of hours on a consumer-grade
+data set and by ore types. The average cyanide consumption          laptop demonstrates the practicality of the approach, consid-
+for the ore body is 2.53 kg/t, with a declustered average of        ering that the closer sample locations are never closer than 3
+2.26 kg/t. The result revealed that there is a strong inﬂuence      meters (Figure 15). From previous studies, 100 is understood
+12                                                                                                         Applied Earth Science 0(0)
+
+
+
+
+Figure 12. Geostatistical approach, in which geological data is generated prior to the execution of the DRS, through sequential Gaussian
+simulation. DRS: discrete rate simulation.
+
+
+
+
+Figure 13. In comparison to the typical development of dynamic mine system simulation (ﬁgure 2), cases in which the geospatial model
+can be reduced to 2D and support restricted mining sequence can incorporate geospatial aspects even in the early phases of engineering
+projects.
+
+
+to be a viable starting point for the number of replicas4,5,9;       and rather it is the cyanide consumption that is stochastically
+however, it can provide further assurances in practice to            modelled; therefore, the blocks that do not meet the grade
+include a convergence analysis, comparing conﬁdence inter-           cut-off are decarded as ‘W’ deterministically for all replicas,
+vals as a function of the number of replicas. Figure 17 shows        a priori, which is in accordance with the practices as El
+a typical replica, which has reasonable agreement with the           Peñon.14 Ultimately, the result is a 50-month feeding plan,
+initial data, i.e. visually comparing Figure 17b to                  during mining periods where the oxide-sulphur ratio varies
+Figure 16a. A quantitative comparison of Figure 17b and              depending on the mineral zone being mined. Based on the
+16a gives the χ2 statistic of 11.22 and corresponding p value        hundred SGS replicas, Figure 19 depicts the cyanide con-
+of approximately 19% (failing to reject the Null Hypothesis          sumption proﬁle with the median represented by the solid
+that the distributions are similar), which is similar for other      line, and the lower and upped dashed lines as the 10th and
+realizations. Unlike estimation, where a single best map             90th percentiles, respectively.
+can be generated under some quality parameter deﬁnition
+(e.g. minimisation of the mean square error in the case of kri-
+ging), realizations are accepted or rejected based on their
+ability to honour the data, geology, histogram, variogram,
+                                                                     Representation of operating policies with the discrete
+and any secondary information.2 The histogram of each scen-
+ario shows that each realisation respects the distribution of        rate simulation framework
+the sample set, and, in addition, its statistical parameters         The current methodology uses DRS, a relatively simple
+are also very similar to those of the cyanide consumption            approach to dynamic mass balancing, in which spikes in
+test database. Subsequently, these SGS results are then              cyanide consumption can be represented. The resulting
+re-blocked to 4 m × 4 m to be compatible with the                    framework demonstrates how these spikes can be mitigated
+bench-and-ﬁll parameters of Figure 14.                               by balancing the feed from zones with supergene
+    An important aspect of the narrow vein context is that the       Cu-bearing sulphides or other cyanide consumers with oxi-
+SGS results can be directly mapped into ore feeding data             des, although this had already been possible using the
+(parcels) independently of the subsequent dynamic simula-            Simpliﬁed Monte Carlo approach of Figure 4.8,9
+tions. As described in the previous section, this corresponds        Nonetheless, these previous attempts had not explicitly
+to a neglecting of the short-interval control, i.e. that the min-    represented the geospatial simulation. Especially relevant
+ing sequence is predetermined regardless of the incoming             in the context of narrow vein Au-Ag deposits is that
+operational data. This simpliﬁcation is reasonable for the nar-      large-scale features such as the paleo-phreatic surface can
+row vein context, in which the feed variations are controlled        be identiﬁed early to some degree of resolution, but the spe-
+(mainly) through blending and stockpiling. Thus, the result          ciﬁc instances of low- and high-cyanide consumption poten-
+from each SGS replica is individually converted into a               tial at the individual workfaces may be known only on
+sequence of parcels, as depicted in Figure 18. Considering           shorter time scales. As explained in earlier sections, the tran-
+the relatively high operating costs for bench-and-ﬁll, the cut-      sition from oxide to sulphide ore assemblages can severely
+off grade is taken to be 2.8 Aueq/t., wherein the gold equiva-       affect the cyanide leaching process, so this short-term vari-
+lent grade is taken to be Aueq = Au + Ag/60. The tunnel seg-         ation typically must be buffered through stockpiling and
+ments and stopes that fail the cut-off grade are labelled as         blending. Furthermore, the limited degrees of freedom char-
+‘W’ within Figure 18 and are excluded from processing.               acteristic of underground narrow vein mining render stock-
+The gold and silver grades are taken to be deterministic,            piling and blending essential to the only robust approach.
+Órdenes et al.                                                                                                                    13
+
+
+
+
+Figure 14. Schematic proﬁle of the bench-and-ﬁll mining method considering the order of the stopes, 1–6.
+
+
+
+
+Figure 15. Geological proﬁle showing the location of the geometallurgical sampling data in a low-sulphidation vein. The boundary
+between the two mineralogical zones was constructed by oxide-sulphide classiﬁcation made from the in situ mineralogical assemblage in
+each sampling point.
+
+
+
+    Given a deﬁnition of ore stockpiles that is practical, and      zone. As the low-cyanide consuming minerals (oxides)
+enforceable, it is possible to establish stable processing          are depleted, however, there is an increasing risk of stock-
+modes that depend on ﬁxed feed blends. The plant trials             out of this Ore 2, which can be managed by having alter-
+at El Peñón established the notion of high- and low-                nating conﬁgurations, supporting different modes of
+cyanide consuming stockpiles, which for the purposes of             operation. Such a stockout is to be avoided, since the pro-
+these calculations, will be taken as sulphide and oxide,            cess would be forced to proceed with ore that is rich in
+hence Ore 1 is sulphides and Ore 2 is oxides; however,              supergene copper sulphides hence a spike in cyanide con-
+this simpliﬁcation is most reliable surrounding the copper          sumption to maintain throughput and recovery. Therefore,
+supergene enrichment zone (See Figure 3). The plant trials          an operating policy that alternates between a productive
+from 2014 established that with a feed blend of 30% Ore 1,          conﬁguration, i.e. Conﬁguration A that is designed to
+the cyanide consumption could be stabilised with 1.9 kg/t           rely on 80% Ore 2 (oxides) in the feed, and the alternate
+of cyanide. Nonetheless, this had been a compromise,                Conﬁguration B that is less productive, but allows the
+and a superior trade-off between silver recovery and cyan-          replenishment of Ore 2 stockpile as a higher portion of
+ide consumption can be obtained with 20% Ore 1, while               Ore 1 is processed, with a correspondingly controlled
+still maintaining a moderate advance into the sulphide              increase in cyanide dosage.
+14                                                                                                        Applied Earth Science 0(0)
+
+
+Table 2. Cyanide consumption statistical summary.
+Variable                            Statistics                 All-data         Normal score          Oxide ore          Sulphide ore
+Cyanide consumption (kg/t)          N° samples                 338              338                   143                195
+                                    Mean                       2.53             0.22                  1.61               3.22
+                                    Standard deviation         1.26             1.02                  0.84               1.08
+                                    Minimum                    0.06            −2.70                  0.064              0.63
+                                    Q1                         1.55            −0.45                  0.98               2.57
+                                    Q2                         2.55             0.23                  1.55               3.18
+                                    Q3                         3.47             0.96                  2.23               3.95
+                                    Maximum                    5.61             3.14                  3.49               5.61
+
+
+
+
+Figure 16. (a) NaCN consumption raw data histogram. (b) Normal scored NaCN consumption. (c) Normal scored NaCN consumption
+major range direction variogram. (azimuth 0°, dip 35°) (d) Normal scored NaCN consumption minor range direction variogram (azimuth
+0°, dip 125°).
+
+
+
+   The computations of the next section consider the para-            increased cyanide consumption and decreased throughput.
+meters of Conﬁgurations A and B given by Table 4, which               For the recuperative conﬁgurations, B and D, the likely
+are applied within Stage 1 consisting of periods P1 to P26            stockout is sulphides (Ore 1), which causes a pure oxide
+depicted by Figure 19. Subsequently, for Stage 2 consisting           feeding that is amenable to lower cyanide dosage; however,
+of P27 to P50, Conﬁgurations C and D are applied, with C              the throughput is decreased by 50% so as to preserve the oxi-
+now as the productive conﬁguration and D as the recupera-             des for blending with sulphides. In case of the statistically
+tive conﬁguration described in Table 5. Each of these conﬁg-          unlikely stockouts, sulphides in the case of A and C and oxi-
+urations has a Regular mode of operation, as well as a                des in the case of B and D, the mining rate is increased to
+Contingency mode that is applied in case the more likely              whatever level ensures regular downstream processing; this
+ore stockout occurs. For the productive conﬁgurations, A              is referred to as ‘mine surging’ for which the column of
+and C, the likely stockout is the oxides (Ore 2), causing             Tables 5 and 6 is set equal to the corresponding regular
+                                                                      column.
+                                                                         The reconﬁguration of the plant, from A to B and vice
+Table 3. Cyanide consumption normal scored variogram
+parameters.
+                                                                      versa during Stage 1, and similarly in Stage 2, is effectuated
+                                                                      during plant shutdowns which occur once every 30 days.
+                              Ranges [m]                              More precisely, there are production campaigns lasting 29
+                              Major (Az 0°/         Minor (Az 0°/     days, followed by a 1-day shutdown, at which point either
+                   Sill       Dip 35°)              Dip 125°)         the current conﬁguration is maintained or switched, and is
+                                                                      then applied throughout the following 29-day campaign. If
+Nugget effect      0.15                                               leading into a shutdown, the level of Ore 2 (Oxides) is low
+Spherical          0.31        25                   60
+                                                                      enough to present a stockout risk, then the recuperative con-
+Spherical          0.54       150                   90
+                                                                      ﬁguration will be applied, i.e. B for Stage 1 or D for Stage 2.
+Órdenes et al.                                                                                                                          15
+
+
+
+
+Figure 17. (a) Cyanide consumption back transformed simulation 39 histogram and summary statistics; (b) simulation 39 histogram and
+summary statistics.
+
+
+
+
+Figure 18. (a) Mining stopes measured in the block model (Aueq = Au + Ag/60) are considered waste if the grade is less than 2.8 g/t Aueq.
+(b) Schematic deterministic mining scheduling based on bench-and-ﬁll method, in which cells 19, 21, 24, 27, 30 and 33 represent the access.
+
+   The following computations experiment with two control para-           Throughout the simulations, a constant ore mining rate
+   meters for each of the stages                                       maintains a constant total between the two stockpiles, Ore
+                                                                       1 and Ore 2, and it is the relative proportions of the Ore 1 ver-
+   Xi: Total Target Ore Stockpile Level in Stage i                     sus Ore 2 that ﬂuctuates dynamically. There are however
+                                                                       some brief intervals in which the statistically less likely
+   Yi: Critical Ore 2 Stockpile Level that Triggers the Recuperative   stockout occurs, which triggers a mine surge to maintain
+   Conﬁguration in Stage i                                             the designated feed blend; in this case, the remaining ore
+16                                                                                                         Applied Earth Science 0(0)
+
+
+
+
+Figure 19. (a) Ore feeding proﬁle with 50 periods and their oxide-sulphide ore type ratio variation. (b) Stochastic cyanide consumption
+simulated results.
+
+
+stockpile temporarily exceeds the target level X, but soon               Each scenario was simulated for approximately 1500 days
+returns to that level as a more typical rockface conﬁguration        of operation using the SGS-generated reagent consumption
+is encountered. As discussed in,4 this two-parameter (X,Y)           proﬁle depicted by Figure 19. The two KPIs examined are
+policy form is an adaptation of the classic (R,Q) problem            the throughput and cyanide consumption, depicted in
+from inventory theory.5 The simulation framework could               Figures 20 and 21, for Stages 1 and 2, respectively. It can
+be adapted to consider more elaborate operational strategies,        be observed that the higher throughputs of Stage 2 offer sig-
+having more stockpiles hence more parameters and operating           niﬁcant opportunities in cyanide control, in comparison to
+modes, which may be appropriate for the deeper levels of the         Stage 1, if the trigger point (Y) is kept within the 50% to
+mine, that may cross structural controls that are as impactful       90% range of the total (X). Setting Y to above 90% of X cre-
+as the paleo-phreatic surface.                                       ates an overly likely criterion to apply the recuperative mode,
+                                                                     causing losses in throughput in both stages (Figure 20a and
+                                                                     Figure 21a), and increased cyanide consumption in Stage 2
+Sample computations                                                  (Figure 21b).
+As a computational demonstration, the new operating modes                The analysis of Stage 2 reveals that unnecessarily high-
+were tested against the 100 geological scenarios created             cyanide consumption approaching 2.4 kg per tonne of ore
+using SGS subjected to the bench-and-ﬁll extraction                  processed would be obtained if the recuperative conﬁgur-
+sequence described by Figure 18, and applying the data               ation is overly applied (see rightmost points of Figure 21b)
+described in Tables 5 and 6, associated with Stage 1 and             or is underutilised (see leftmost points of Figure 21b). A
+Stage 2, respectively. Within Stage 1, the target total ore          proper utilisation of the recuperative Conﬁguration C allows
+stockpile level (X) was tested at values of 4000 t, 5000 t           the system to better utilise the oxide ores, attaining 2.1 kg/t of
+and 6000 t; for all cases, the critical ore level for the oxides     cyanide consumption. Comparison of the upper-middle
+(Y) below which the transition to the recuperative conﬁgur-          range (Y/X) values of 50%, 75%, and 90% show that the
+ation (Conﬁguration B) is implemented was varied between             additional impact of higher total stockpile level is likely neg-
+0% and 100% of X. Note that (Y/X) = 0% implies that the              ligible, as shown in the corresponding columns of Table 7;
+recuperative Conﬁguration B is never applied relying solely          for instance the 50% column gives the ranges of [1.94,
+on the productive Conﬁguration A, and conversely (Y/X) =             2.16], [1.97, 2.17], and [1.97, 2.23] for X values of 6000 t,
+100% implies that only the recuperative Conﬁguration B is            8000 t and 10000 t, respectively, which are virtually
+applied. Considering the expected increased production for           unchanged. For completion, Table 6 provides the values in
+Stage 2, total target stock level values (X) tested at 6000 t,       Stage 1, in which there is no such risk of increased cyanide
+8000 and 10,000 t, and again the Y values were varied                dosages to maintain a throughput of roughly 1.7 kt/day, pro-
+between 0% and 100% of X, with (Y/X) = 0% exclusively                vided that the stockpiling policies are applied.
+favouring Conﬁguration C and (Y/X) = 100% exclusively                    Figure 22 summarises the proportion of time in productive
+favouring Conﬁguration D.                                            conﬁguration versus recuperative conﬁguration, A versus B,
+Órdenes et al.                                                                                                             17
+
+
+Table 4. Stockpile blending strategy Stage 1.
+                                  Conﬁguration A                                   Conﬁguration B
+
+                                  Regular        Contingency     Mine surging      Regular      Contingency       Mine surging
+Mill throughput (t /day)          2000           1300            2000              1700         850               1700
+(%) Sulphide ore                  20             100             20                45           0                 45
+(%) Oxide ore                     80             0               80                55           100               55
+Average consumption (kg/t)        1.9            3.2             1.9               2.3          1.6               2.3
+
+
+
+Table 5. Stockpile blending strategy Stage 2.
+                                  Conﬁguration C                                   Conﬁguration D
+
+                                  Regular        Contingency     Mine surging      Regular      Contingency       Mine surging
+Mill throughput (t /day)          2750           1790            2750              2340         1170              2340
+(%) Sulphide ore                  40             100             40                55           0                 55
+(%) Oxide ore                     60             0               60                45           100               45
+Average consumption (kg/t)        2.3            3.2             2.3               2.5          1.6               2.5
+
+
+
+Table 6. Summary of discrete rate simulation results, Stage 1.
+Target stockpile level   Critical Ore 2 stockpile level           0%        10%     25%      50%       75%     90%       100%
+4000 t                   Mean average throughput (t)              1786      1754    1718     1716      1679    1660      1371
+                         Max average NaCN consumption (kg/t)      2.34      2.31    2.30     2.30      2.33    2.33      2.35
+                         Mean average NaCN consumption (kg/t)     2.23      2.22    2.19     2.19      2.22    2.22      2.24
+                         Min average NaCN consumption (kg/t)      2.09      2.09    2.03     2.03      2.07    2.08      2.10
+5000 t                   Mean average throughput (t/day)          1770      1806    1760     1749      1753    1711      1398
+                         Max average NaCN consumption (kg/t)      2.35      2.35    2.36     2.31      2.31    2.31      2.35
+                         Mean average NaCN consumption (kg/t)     2.23      2.22    2.24     2.20      2.20    2.22      2.24
+                         Min average NaCN consumption (kg/t)      2.09      2.08    2.09     2.04      2.05    2.08      2.10
+6000 t                   Mean average throughput (t/day)          1807      1776    1797     1764      1752    1749      1398
+                         Max average NaCN consumption (kg/t)      2.35      2.34    2.35     2.31      2.31    2.30      2.35
+                         Mean average NaCN consumption (kg/t)     2.23      2.22    2.23     2.21      2.21    2.20      2.24
+                         Min average NaCN consumption (kg/t)      2.09      2.09    2.09     2.04      2.05    2.05      2.10
+
+
+
+in Stage 1. Figure 22a has a lower critical level Ore 2 level    can imply signiﬁcant net savings, considering the saddle-
+(oxides) below which the recuperative conﬁguration, such         point region of Figure 24, setting (Y/X) to between 50%
+that A is applied in the intended high-productivity mode         and 90%. This ﬁgure is produced essentially by multiply-
+57% of the time, and an additional 3% under conditions of        ing the data of Figure 21a with 21b, and assuming a cost
+increased mine production. When the recuperative mode is         of $2500/t of NaCN in USD. Without the recuperative
+less easily triggered (Figure 22b), there is a considerable      Conﬁguration D, the cyanide costs are determined by a
+time in which the mining equipment is under strain in order      mass balance of the regular and contingency modes of
+to assure sufﬁcient sulphides, i.e. 10% of the time, which       Conﬁguration C (See Table 5) giving annual cyanide
+may not be sustainable. Thus, for Stage 1, given that not so     costs of roughly $5.5 M observed in the left-hand side
+much overall variation is observed in regard to throughput       of Figure 24. But at a (Y/X) value of roughly 75%, there
+and cyanide consumption (Figure 20), avoiding overworking        is a balance between the two Conﬁgurations, which is a
+the mine equipment may be a deciding factor that favours the     better utilisation of the oxide ores, resulting in costs of
+lower value Y = 1500 t (Figure 22a). However, Stage 2 exhi-      approximately $4.7 M per year meaning savings in the
+bits considerable periods of mine surging for both the high      range of $800k per year, or roughly 14%. The rightmost
+and the low threshold values, 16% at Y = 2500 t                  point of Figure 24 could suggest further saving by setting
+(Figure 23a) and 24% at Y = 7500 t (Figure 23b). The             (Y/X) = 100%, but this would be to fully rely on the recu-
+decrease in cyanide consumption described by Figure 21b          perative Conﬁguration D, causing a signiﬁcant decrease in
+may then be at the expense of periods of high-intensity usage    throughput as observed by Figure 21a; this extreme
+of mine equipment.                                               should therefore not be applied.
+   Proper deﬁnition of operating modes and triggering               Some caution is necessary when considering the potential
+conditions assures a stable operation, which in turn has         cyanide cost savings that are roughly 14%. Table 8 gives the
+economic implications that affect the competitivity of           ranges considering the target stockpile levels that were con-
+the mine. For example, the potential to enhance cyanide          sidered, which suggests some conﬁdence in the savings, but
+efﬁcacity in Stage 2, while maintaining the throughput,          these are predicated on assumptions that there are overriding
+18                                                                                                           Applied Earth Science 0(0)
+
+
+
+
+Figure 20. Operational performance of Stage 1 as a function of critical ore 2 level below which recuperative conﬁguration is triggered (a)
+average daily throughput and (b) average daily cyanide consumption.
+
+
+
+
+Figure 21. Operational performance of Stage 2 as a function of critical ore 2 level below which recuperative conﬁguration is triggered (a)
+average daily throughput and (b) average daily cyanide consumption.
+
+
+
+factors, e.g. the reliance on mine surging (Figure 23b), and          offer different trade-offs between productivity and risk of
+whether or not the modes described by Tables 5 and 6 can              stockout, which in practice should undergo periodic revision.
+translate from the laboratory or pilot setting into daily opera-      Depending on the implications of a stockout, e.g. irregular-
+tions. This type of result is helpful in a scoping study, how-        ities in cyanide consumption or loss in gold recovery, some
+ever, and would help support a budget for a following effort          stockout risk should be tolerated, and may be inevitable
+within a next phase of engineering, since the potential mag-          depending on the extent of the geological variation.
+nitude of the savings is considerable. Another part of the                Ultimately, the new contribution for this work is to gener-
+argument could be the strategic importance of better man-             ate stochastic operational proﬁles, merging the results from
+aging the incoming ores that may be increasingly complex              variography (Figure 16) and geostatistical simulations
+as new zones are accessed, for which simulation-based con-            (Figure 17) with an excavation sequence, to obtain oper-
+trol may have an important role.                                      ational proﬁles of key process variables, in this case cyanide
+                                                                      consumption and throughput (assuming that recoveries have
+                                                                      been maintained high). The context of narrow vein gold min-
+Discussion                                                            ing is particular because a respectable excavation sequence
+Monte Carlo frameworks can be used to test operational pol-           can be ﬁxed due to the restricted geometry (Figure 18), while
+icies governing how a system should confront speciﬁc                  a less restricted geometry would require an explicit represen-
+sources of uncertainty. The simulations in this particular            tation of short-interval control, and possibly a strategic mine
+study consider a predetermined mining sequence which con-             planning algorithm. Thus, the narrow vein context is both
+fronts an uncertain balance of two incoming ore types that are        industrially relevant and academically relevant due to its sim-
+separated into two piles. A potential risk of a stockout is sig-      pliﬁed geometry. Previous work had not explicitly repre-
+nalled when the corresponding level falls below a critical            sented the geospatial aspects at all7–10; this earlier approach
+threshold, which triggers that there should be a change in            is what can now call the Simpliﬁed Monte Carlo approach
+the conﬁguration of the process, to temporarily draw less             (Figure 11).
+from the vulnerable stockpile, thereby allowing this stockpile            There are several directions for future work. Underground
+to be replenished prior to reverting to the preceding mode.           mining contexts described by thin tabular deposits may
+Different conﬁgurations of the critical stockpile levels will         demand only slightly more sophisticated approaches to block
+Órdenes et al.                                                                                                                                 19
+
+
+Table 7. Summary of discrete rate simulation results, Stage 2.
+Target stockpile level     Critical Ore 2 stockpile level                   0%        10%        25%        50%       75%        90%        100%
+6000 t                     Mean average throughput (t/day)                  2578      2546       2508       2496      2496       2483       2031
+                           Max average NaCN consumption (kg/t)              2.45      2.37       2.21       2.16      2.16       2.16       2.51
+                           Mean average NaCN consumption (kg/t)             2.32      2.26       2.13       2.07      2.07       2.07       2.37
+                           Min average NaCN consumption (kg/t)              2.16      2.17       1.93       1.94      1.94       1.94       2.25
+8000 t                     Mean average throughput (t/day)                  2590      2551       2531       2491      2488       2446       2014
+                           Max average NaCN consumption (kg/t)              2.45      2.34       2.33       2.17      2.17       2.17       2.51
+                           Mean average NaCN consumption (kg/t)             2.35      2.25       2.21       2.09      2.09       2.10       2.40
+                           Min average NaCN consumption (kg/t)              2.21      2.19       2.11       1.97      1.96       1.97       2.26
+10,000 t                   Mean average throughput (t/day)                  2591      2553       2549       2531      2510       2451       2031
+                           Max average NaCN consumption (kg/t)              2.50      2.39       2.37       2.23      2.22       2.23       2.51
+                           Mean average NaCN consumption (kg/t)             2.36      2.28       2.26       2.12      2.13       2.14       2.40
+                           Min average NaCN consumption (kg/t)              2.25      2.15       2.13       1.97      1.96       2.04       2.27
+
+
+
+
+Figure 22. Time distribution of operational modes in response to mineralogical changes during Stage 1 considering a total stockpile
+target capacity of 6000 t with (a) critical ore 2 stockpile level threshold of 1500 t (25%), and (b) critical ore 2 stockpile level threshold of
+4500 t (75%).
+
+
+
+
+Figure 23. Time distribution of operational modes in response to mineralogical changes during Stage 2 considering a total stockpile
+target capacity of 10,000 t with (a) critical ore 2 stockpile level threshold of 2500 t (25%), and (b) critical ore 2 stockpile level threshold of
+7500 t (75%).
+20                                                                                                     Applied Earth Science 0(0)
+
+
+                                                                   they may have in regard to the basic two-point techniques
+                                                                   SIS and SGS. Establishing a wider range of examples linking
+                                                                   drill core samples with laboratory, pilot-scale and in-plant
+                                                                   experiments to establish new operating modes, under geo-
+                                                                   logical uncertainty, can lead to advances in mining engineer-
+                                                                   ing methodology. This can include parametric studies on the
+                                                                   number of geological scenarios and operational scenarios
+                                                                   (the tendency would be to have several DRS replicas per
+                                                                   simulated orebody, since the latter is more computationally
+                                                                   demanding). For an extension into a full 3D representation
+                                                                   orebody representation, the open-pit context may be more
+                                                                   tractable than underground massive deposits, due to the
+                                                                   advances in open-pit strategic mine planning. Existing sto-
+Figure 24. Cyanide costs during Stage 2, revealing potential       chastic open-pit mine planning techniques represent operat-
+beneﬁts setting Ore 2 critical level at 50% and beyond.            ing modes through static time-averaged mass balances.
+                                                                   These approaches could be complemented by dynamic simu-
+                                                                   lations that support increasing levels of details, whereby the
+sequencing than what is applied for the narrow vein context,       strategic mine plans become better parameterised through the
+including planning algorithms. Such a case may be an aca-          multiphase engineering processes.6,34 Addressing the
+demically relevant advance that is tractable within a next         life-of-mine economic aspects early within a multiphase
+paper, showing the confrontation of geological features            engineering effort, in relation to equipment conﬁgurations
+through alternations in plant conﬁguration (as in the current      and operating modes, provides the justiﬁcation for which
+paper) in combination with mine sequence alterations. In this      studies will be sought in the following phases.
+case, the geospatial simulation should not be decoupled from           An important contrast can be made between (1) the short-
+the mine system dynamics, as in Figure 12, since the incom-        comings of a particular DRS model, and (2) the inherent
+ing geological information affects the short-term operational      strengths of the underlying conceptual framework. Within
+decision-making, rather than being predetermined. However,         an industrial context, the decision whether or not to further
+it can still be a modest advancement from the current work if      develop a model depends on whether or not the current
+the orebody can be reasonably represented through 2D geos-         model is sufﬁcient to support the potential operational adjust-
+tatistical simulation. SGS seems to be an attractive starting      ments, and what the priorities would be in a hypothetical next
+point to represent the (dynamically evolving) supply uncer-        phase. In certain contexts, the desired enhancements would
+tainty, if there can be a computationally efﬁcient approach        be in tandem with substantial engineering efforts. Within
+to expand the Cholesky factors with new incoming samples.          the geological context of El Peñón, the oxides are diminish-
+Conversely, there can be cases in which the mineralogical          ing, precisely as deeper zones are brought into production
+content of the vein is relatively certain in comparison to         that increasingly are hosting primary copper sulphides; the
+the geometrical variation in direction of the vein; in such a      most problematic feeds would likely remain from the copper
+case SGS may not be as relevant as a Monte Carlo approach          supergene zones surrounding the paleo water table, and
+to represent the detection and adherence to the layout of vein.    increasingly it may be certain deeper zones (with the non-
+    Efforts that have been simultaneous to the current work        cyanicidal chalcopyrite as the dominant copper species)
+have included, on one hand, application of SIS within the          that moderate the cyanide consumption. Indeed, the under-
+context of narrow vein mining with an orientation to bridge        lying conceptual framework (i.e. stochastically sourced
+2D conditional simulations to economic evaluation,11 and on        dynamic mass balance) would support such new operating
+the other hand the linking of stochastic open-pit strategic        modes, utilising the increased experience with these deeper
+planning to the dynamic short-term variations that can be          ores. The framework itself would be part of the justiﬁcation
+supported through DRS.6 There is indeed an interest in             to attain the budget and human resources to study new sub-
+experimenting with a range of conditional simulation techni-       categories of the ore. Sample computations could demon-
+ques, reporting on the respective practical advantages that        strate to project leaders that the simulation developers
+
+
+
+Table 8. Ranges of potential cost savings assuming a cyanide cost of 2500 $/t of NaCN.
+Target stockpile level      Critical Ore 2 stockpile level                                0%         75%
+6000 t                      Cost from max average NaCN consumption (M$/year)              5.77       4.92        (14.7% decrease)
+                            Cost from mean average NaCN consumption (M$/year)             5.46       4.72        (13.6% decrease)
+                            Cost from min average NaCN consumption (M$/year)              5.08       4.42        (13.0% decrease)
+8000 t                      Cost from max average NaCN consumption (M$/year)              5.79       4.93        (14.9% decrease)
+                            Cost from mean average NaCN consumption (M$/year)             5.56       4.75        (14.6% decrease)
+                            Cost from min average NaCN consumption (M$/year)              5.23       4.45        (14.9% decrease)
+10,000 t                    Cost from max average NaCN consumption (M$/year)              5.91       5.09        (13.9% decrease)
+                            Cost from mean average NaCN consumption (M$/year)             5.58       4.88        (12.5% decrease)
+                            Cost from min average NaCN consumption (M$/year)              5.38       4.49        (15.6% decrease)
+Órdenes et al.                                                                                                                        21
+
+
+would know what to do with new laboratory or pilot plant          Acknowledgements
+data if they had it, and therefore should be granted the sup-     This research was partially funded by a scholarship granted by the
+port to extend the geometallurgical models.                       Chilean National Agency for Research and Development—ANID,
+    There can be additional ‘ground-ﬂoor’ aspects to con-         grant number 219972210087. Further funding was provided by
+sider, such as whether the incoming feed is properly homo-        the Natural Science and Engineering Research Council (NSERC)
+genised, and if the operator responses are sufﬁciently well       of Canada, the Discovery Grant program, grant number 253075.
+represented. While the accounting of cyanide consumption
+may be managed on a weekly or monthly basis, the actual
+operational responses occur within an hourly timeframe.           Funding
+This hourly variation is not represented within the computa-      The authors disclosed receipt of the following ﬁnancial support for
+tions shown in the current work, which instead only consid-       the research, authorship, and/or publication of this article: This work
+ers the time-averaged rates that are characteristics of           was supported by the Agencia Nacional de Investigación y
+Conﬁgurations A through D. Neglecting hourly-scale feed           Desarrollo, Natural Sciences and Engineering Research Council
+variability likely leads to an underestimation of predicted       of Canada, (grant number 219972210087, 253075).
+cyanide consumption by 5%–10%, as plant operators in prac-
+tice compensate for short-term concentration spikes through       Declaration of conﬂicting interests
+conservative (excess) cyanide dosing that is not captured in      The authors declared no potential conﬂicts of interest with respect to
+the monthly averaged model dynamics. These short-term             the research, authorship, and/or publication of this article.
+operational phenomena could be represented within the
+framework, in conjunction the geometallurgical challenges.
+                                                                  References
+                                                                   1. Dominy SC and Annels AE. Evaluation of gold deposits —
+                                                                      part 1: review of mineral resource estimation methodology
+Conclusions and future work                                           applied to fault- and fracture-related systems. Applied Earth
+The simulation of realistic operational scenarios requires col-       Sci 2022; 110: 145–166. doi:10.1179/aes.2001.110.3.145
+laboration between simulation developers and experienced           2. Ortiz JM. Introduction to sequential Gaussian simulation.
+professionals to properly describe critical issues.                   Predictive Geometallurgy and Geostatistics Lab, Queen’s
+Reengineering efforts such as at the El Peñón Mine in the             University, Annual Report 2020; 7–19.
+mid-2010 provide invaluable guidance for academic devel-           3. Goovaerts P. Assessment of spatial uncertainty. In:
+opments, which in turn provide further insights hopefully             Geostatistics for Natural Resources Evaluation (Chapter 8).
+for future projects. Nonetheless, the conclusions for the cur-        Oxford University Press, 1997, pp. 369–436.
+rent paper are summarised as follows:                              4. Navarra A, Alvarez M, Rojas K, et al. Concentrator operational
+                                                                      modes in response to geological variation. Miner Eng 2019;
+                                                                      134: 356–364. doi:10.1016/j.mineng.2019.01.028
+   • The predetermined mining sequence typical of narrow           5. Winstin W and Goldberg J. The EOQ with uncertain demand:
+     vein gold and silver mining allows the simulation of             the (r, q) and (s, S) models. Operations Research: Applications
+     operating policies similar to that of inventory systems,         and Algorithms (Section 16.6) 2004: 895–902.
+     given a precomputed set of equiprobable geological            6. Quelopana A, Órdenes J, Wilson R, et al. Technology upgrade
+     scenarios. Although the limitation imposed by narrow             assessment for open-pit mines through mine plan optimization
+     vein geometry does not immediately carry into general            and discrete event simulation. Minerals 2023; 13: 642. doi:10.
+     treatments, it motivates treatments for other simplify-          3390/min13050642
+     ing geometries as topics for future papers.                   7. Peña-Graf F, Órdenes J, Wilson R, et al. Discrete event simu-
+   • Alternating conﬁgurations of the cyanidation process,            lation for machine-learning enabled mine production control
+     assuming enforceable operating modes, is an effective            with application to gold processing. Metals (Basel) 2022; 12:
+     means of confronting variation in the orebody min-               225. doi:10.3390/met12020225
+     eralisation that would otherwise lead to diminished           8. Órdenes J, Wilson R, Peña-Graf F, et al. Incorporation of geo-
+     metallurgical performance, including unfavourable                metallurgical input into gold mining system simulation to con-
+     compromises between throughput and cyanide con-                  trol cyanide consumption. Minerals 2021; 11: 1023. doi:10.
+     sumption. Challenging the assumption of enforceable              3390/min11091023
+     modes, i.e. case-speciﬁc situations in which operating        9. Órdenes J, Toro N, Quelopana A, et al. Data-driven dynamic
+     modes may be difﬁcult or impossible to enforce, is a             simulations of gold extraction which incorporate head grade
+     likely direction for future simulations.                         distribution statistics. Metals (Basel) 2022; 12: 1372. doi:10.
+   • Simulation-based control provides a means of system-             3390/met12081372
+     atizing early experiences with incoming complex ores         10. Wilson R, Mercier PHJ and Navarra A. Integrated artiﬁcial
+     (e.g. cyanide consuming ores) within multiphase                  neural network and discrete event simulation framework for
+     engineering projects that result in adjustment of oper-          regional development of refractory gold systems. Mining
+     ating policies. The current work did not implement               2022; 2: 123–154. doi:10.3390/mining2010008
+     simulation-based optimisation, which is a logical            11. Órdenes J, Retamal R, Mroz M, et al. Discrete rate simulation
+     next step to progressively reﬁne the mode-changing               for geostatistically informed economical evaluation of narrow
+     conditions, and is the topic of current work that further        vein au-ag ore processing. CIM J 2025; 16: 179–196. doi:10.
+     develops the narrow vein gold cyanidation context.               1080/19236026.2025.2514996
+22                                                                                                             Applied Earth Science 0(0)
+
+
+12. Dilles J and John DA. Porphyry and epithermal mineral depos-        23. Abzalov M and Renard D. Plurigaussian conditional simula-
+    its. Encyclopedia Geol Elsevier 2021: 847–865.                          tion (PGS) of the budenovskoe uranium roll-front deposit, cen-
+13. Arfè G, Boni M, Mondillo N, et al. Mineralogy of the super-             tral Kazakhstan: 3D model of the host sedimentary sequence.
+    gene alteration in the capricornio Au-Ag epithermal vein sys-           Applied Earth Sci 2023; 132: 227–235. doi:10.1080/
+    tem, Antofagasta region, Chile. Applied Earth Sci 2016; 125:            25726838.2023.2253399
+    74. doi:10.1080/03717453.2016.1166605                               24. Driss G, Addaim A and Abdessalam AM. Enhanced
+14. John DA, Vikre PG, du Bray EA, et al. Descriptive models for            Box-Muller method for high quality Gaussian random number
+    epithermal gold-silver deposits. In: Mineral Deposit Models for         generation. Int J Comp Sci Math 2018; 9: 287–297. doi:10.
+    Resource Assessment (Chapter Q). US Geological Survey,                  1504/IJCSM.2018.093153
+    2018, pp.247.                                                       25. Marsaglia G and Tsang WW. The Ziggurat method for gener-
+15. Sillitoe RH. Metallic mineralization afﬁliated to subaerial vol-        ating random variables. J Stat Softw 2000; 5: 1–7. doi:10.
+    canism: a review. In: Geological Society. 7. Special                    18637/jss.v005.i08
+    Publications, 1977, pp. 99–116.                                     26. O’Connor D. A historical note on shufﬂe algorithms. ACM
+16. Shantz R and Reich J. A review of copper-cyanide metallurgy.            Trans Math Softw 2011; 1: 1–4.
+    Hydrometallurgy 1978; 3: 99–109. doi:10.1016/0304-386X(78)          27. Trefethen LN and Bau D. Cholesky factorization. In:
+    90014-2                                                                 Numerical Linear Algebra (Lecture 23). SIAM, 1997,
+17. Órdenes J. Inﬂuencia de la mineralogía de la veta Bonanza en el         pp. 172–178.
+    proceso hidrometalúrgico de extracción de Au y Ag, Yacimiento       28. Dimitrakopoulos R and Luo X. Generalized sequential Gaussian
+    El Peñón (Inﬂuence of Bonanca vein mineralogy on the hydro-             simulation on group size v and screen-effect approximations for
+    metallurgical extraction of Au and Ag, the El Penon deposit).           large ﬁeld simulations. Math Geosci 2004; 36: 567–591.
+    Master’s Thesis, Universidad Catolica del Norte (Chile), 2017:.     29. Dowd P and Pardo-Iguzquiza X. The many forms of co-kriging:
+18. Medina D and Anderson CG. A review of the cyanidation                   a diversity of multivariate spatial estimators. Math Geosci 2024;
+    treatment of copper-gold ores and concentrates. Metals                  56: 387–413. doi:10.1007/s11004-023-10104-7
+    (Basel) 2020; 10: 897. doi:10.3390/met10070897                      30. Tahmasebi P. Multiple point statistics: a review. In: Handbook
+19. Kuyucak N and Akcil A. Cyanide and removal options from                 of Mathematical Geosciences. Springer, 2018, pp. 613–643.
+    efﬂuents in gold mining and metallurgical processes. Miner          31. Minniakhmetov I and Dimitrakopoulos R. Joint high-order
+    Eng 2013; 50–51: 13–29.                                                 simulation of spatially correlated variables using high-order
+20. Illiyas N and Madani N. An enhanced co-simulation technique             spatial statistics. Math Geosci 2017; 49: 39–66. doi:10.1007/
+    for resource modelling using grade domaining: a case study              s11004-016-9662-x
+    from an iron ore deposit. Applied Earth Sci 2021; 130: 81–          32. Carter PG. Selection process for hard-rock mining. SME min-
+    106. doi:10.1080/25726838.2021.1882644                                  ing engineering handbook (chapter 6.3) the society for mining.
+21. De-Vitry C, Vann J and Arvidson H. Multivariate iron ore                Metal Exploration 2011: 357–376.
+    deposit resource estimation – a practitioner’s guide to selecting   33. Stephan G. Cut-and-ﬁll mining. SME mining engineering
+    methods. Applied Earth Sci 2010; 119: 154–165. doi:10.1179/             handbook (chapter 13.5) the society for mining. Metal
+    1743275811Y.0000000002                                                  Exploration 2011: 357–376.
+22. Gómez-Hernández JJ and Srivastava RM. One step at a time:           34. Navarra A, Alvarez M, Rojas K, et al. Incorporation of geome-
+    the origins of sequential simulation and beyond. Math                   tallurgical modelling into long-term production planning. Miner
+    Geosci 2021; 53: 193–209. doi:10.1007/s11004-021-09926-0                Eng 2018; 120: 118–126. doi:10.1016/j.mineng.2018.02.010
+

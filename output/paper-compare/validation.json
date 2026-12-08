@@ -1,0 +1,140 @@
+{
+  "previous": {
+    "n_realizations": 3,
+    "hard_data_max_abs_error_kgpt": 2.3625901768298263e-07,
+    "ks_mean": 0.045737054836999,
+    "ks_max": 0.05882362404341032,
+    "chi2_median": 2.7397176657910425,
+    "chi2_dof": 9,
+    "chi2_p_median": 0.973727090523834,
+    "chi2_share_p_above_0_05": 1.0,
+    "declustered_data_mean": 2.0045228297360644,
+    "naive_data_mean": 2.9181047761521537,
+    "realization_mean_avg": 2.0423176288604736,
+    "truth_mean": 2.140280769409416,
+    "normal_score_mean_avg": 0.04534892883275676,
+    "normal_score_var_avg": 0.9639745590141162,
+    "share_at_or_above_threshold_avg": 0.32224374886480595,
+    "sulphide_fraction_truth": 0.33438275715929044,
+    "variogram_lags_m": [
+      11.2,
+      23.6,
+      37.5,
+      52.5,
+      67.7,
+      82.7,
+      97.7,
+      112.3,
+      127.2,
+      142.2
+    ],
+    "variogram_model": [
+      0.405,
+      0.585,
+      0.658,
+      0.732,
+      0.801,
+      0.861,
+      0.913,
+      0.953,
+      0.982,
+      0.998
+    ],
+    "variogram_realizations_mean": [
+      0.379,
+      0.567,
+      0.647,
+      0.724,
+      0.801,
+      0.871,
+      0.912,
+      0.948,
+      0.979,
+      0.965
+    ],
+    "declustering_cell_m": 110.0,
+    "domains": {
+      "oxide": {
+        "vein_share": 0.6656172428407096,
+        "realization_mean": 1.452146053314209,
+        "truth_mean": 1.616067457775619,
+        "declustered_data_mean": 1.411088859490574
+      },
+      "sulphide": {
+        "vein_share": 0.33438275715929044,
+        "realization_mean": 3.217104434967041,
+        "truth_mean": 3.18377183370454,
+        "declustered_data_mean": 3.185803486784574
+      }
+    }
+  },
+  "table2": {
+    "n_realizations": 3,
+    "hard_data_max_abs_error_kgpt": 2.2375128327922766e-07,
+    "ks_mean": 0.022471505560461975,
+    "ks_max": 0.028240385822468683,
+    "chi2_median": 0.949487452054149,
+    "chi2_dof": 9,
+    "chi2_p_median": 0.9995453587613279,
+    "chi2_share_p_above_0_05": 1.0,
+    "declustered_data_mean": 2.0423246403365742,
+    "naive_data_mean": 2.503480460101709,
+    "realization_mean_avg": 2.065537691116333,
+    "truth_mean": 2.140280769409416,
+    "normal_score_mean_avg": 0.024322936014940403,
+    "normal_score_var_avg": 0.9815243241076719,
+    "share_at_or_above_threshold_avg": 0.39459344917357875,
+    "sulphide_fraction_truth": 0.33438275715929044,
+    "variogram_lags_m": [
+      11.2,
+      23.6,
+      37.5,
+      52.5,
+      67.7,
+      82.7,
+      97.7,
+      112.3,
+      127.2,
+      142.2
+    ],
+    "variogram_model": [
+      0.405,
+      0.585,
+      0.658,
+      0.732,
+      0.801,
+      0.861,
+      0.913,
+      0.953,
+      0.982,
+      0.998
+    ],
+    "variogram_realizations_mean": [
+      0.413,
+      0.592,
+      0.68,
+      0.76,
+      0.841,
+      0.886,
+      0.945,
+      0.991,
+      1.024,
+      1.009
+    ],
+    "declustering_cell_m": 100.0,
+    "domains": {
+      "oxide": {
+        "vein_share": 0.6656172428407096,
+        "realization_mean": 1.4676427841186523,
+        "truth_mean": 1.616067457775619,
+        "declustered_data_mean": 1.4473769293472318
+      },
+      "sulphide": {
+        "vein_share": 0.33438275715929044,
+        "realization_mean": 3.2556982040405273,
+        "truth_mean": 3.18377183370454,
+        "declustered_data_mean": 3.2266185267419396
+      }
+    }
+  }
+}

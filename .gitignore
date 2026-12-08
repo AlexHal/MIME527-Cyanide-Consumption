@@ -1,7 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-output/
 *.npz
 output_test/
 output_sgs_log.txt

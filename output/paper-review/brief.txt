@@ -1,0 +1,107 @@
+MIME 527                                                                 Selected Topics in Mineral Resource Engineering
+                                                                                                               Fall 2026
+
+
+
+      Sequential Gaussian Simulation within Discrete Rate Simulation
+Mark breakdown:
+       Programming Effort                                         (50%):      December 4th
+       Presentation and Final Report                              (50%):      mid-December (tentatively)
+*Note that this project is worth 35% of the final grade for the class
+Project description
+Groups and project contexts have been assigned and have been communicated through email. Each
+context is supported by documentation such as a journal article, and/or interactions with a domain expert.
+The total amount of time that a student is expected to devote to the project is roughly 25 hours.
+    • The presentation length is to be between 30 and 40 minutes, plus questions, in which all group
+        members are expected to speak, and there should be a brief demonstration of executable code
+    • The written report should be between 5 and 10 pages, single-spaced, not including the references
+
+The programming effort must include the following aspects:
+   • Integration of two-dimensional Sequential Gaussian Simulation (SGS) into a Discrete Rate
+       Simulation (DRS), with Fischer-Yates Shuffling, Simple Kriging based on a spherical variogram
+       model with nugget effect, and sequentially expanding Cholesky factors.
+   • A collection orebody sample points serving as hard data for the SGS-DRS integration, that in
+       reality is fictious (generated through an appropriate random number generation scheme, or
+       otherwise at the discretion of the group members), considering cell-weighted declustering, and a
+       spherical variogram model with nugget.
+   • Dynamic variables describing two ore stockpile levels that buffer the downstream process from
+       upstream geological uncertainty and which are used to control the feed blend, as the more critical
+       ore passing below a policy-defined threshold triggers a recuperative operating mode.
+
+The project context must be founded on the documentation provided to the group, and additional
+resources at the discretion of group members, and moreover must be directed toward an operational or
+design challenge, within a fictitious macroproject characterized by the following dimensions:
+    • State of development of the industrial site(s) that are within the scope of the macroproject. For
+        example, the context may be the initial development of a greenfield site, or the reengineering of a
+        brownfield site that has existing facilities and infrastructure; otherwise, the context may span
+        several sites that are in different stages of development.
+    • Phase of the macroproject. The nature of the particular project can be different depending on
+        whether the macroproject is in an initial conception phase (scoping study), a prefeasibility phase,
+        feasibility phase, or within implementation/ramp-up. Note that an advanced phase must benefit
+        from previous (fictitious) results, as well as ongoing design efforts and investigations. However,
+        there must be a context-specific justification for the adequacy of a 2D orebody representation and
+        predetermined excavation sequencing, given the project phase and mining technique.
+    • Technical focus defining the motivations for developing the simulation in question, as well as
+        sufficient scientific/engineering background. The focus should hinge on a context-specific
+        negative outcome that results from stockout of the critical ore, and the quantification of the trade-
+        off between throughput and stockout-related risks. The mitigation of these risks must be directly
+        related to large-scale design decisions that define the successful execution of the macroproject.
+MIME 527                                                                   Selected Topics in Mineral Resource Engineering
+                                                                                                                 Fall 2026
+
+
+Rubrics
+The programming effort and reporting are each evaluated according to five dimensions that are given
+equal weight and are listed below. Each of these dimensions is associated with an affirmation in italic,
+which will be given a score from 0 to 4:
+       0: completely disagree
+       1: disagree
+       2: neutral
+       3: agree
+       4: strongly agree
+The result of each dimension is taken as the total score over the five categories.
+
+Programming Effort:
+    •      Quality and Structure of Coding Effort
+              The coding effort has been prepared according to a professional standard, with appropriate
+              use modularity and commenting.
+    •      Simple Kriging
+              A Simple Kriging procedure has been incorporated into the SGS-DRS integration, using
+              context-supported mean(s), neighbourhood parameters and a spherical-based variogram
+              model with nugget effect.
+    •  Expanding Cholesky Factorization
+         The Cholesky factorization of the covariance matrix has been implemented to support the
+         efficient sequential incorporation of conditionally generated values.
+   • Monte Carlo
+         Random number generation is applied in the sequencing and determination of unsampled
+         points (and operational dynamics as appropriate) leading to equiprobable replicas that are a
+         basis for construction of risk profiles.
+   • Key Performance Indicators
+         The programming effort calculates key metrics related to tonnage excavated, tonnage
+         processed, and other context-specific values including metrics relating to different operating
+         modes and stockout-related risks.
+Reporting:
+    •      Quality of Oral Presentation
+             The presentation has been delivered according to a professional standard, with appropriate
+             use of visual aids.
+    •      Quality and Format of Writing
+              The report has been written in an appropriate tone, with a suitable format consisting of
+              sections and subsections, making citations to in-document figures, tables and bibliographic
+              references.
+    •      Project description
+                The project has been described in detail, in consideration of the required project dimensions,
+                including adequate descriptions of the context-specific risks and opportunities, and
+                necessary assumptions and simplifications underlying the SGS-DRS framework.
+    •      Technical content
+MIME 527                                                                  Selected Topics in Mineral Resource Engineering
+                                                                                                                Fall 2026
+
+
+               The report has provided a treatment of the context-specific technical features that are
+               critical to the project, including a presentation of data that is relevant and would
+               realistically be available or sought after, in conjunction with results generated from the
+               SGS-DRS simulation effort.
+    •      Relevance of outcomes
+               The report supports decisions that are critical within the context of the project, and rely on
+               quantitative results generated from the SGS-DRS framework.
+
