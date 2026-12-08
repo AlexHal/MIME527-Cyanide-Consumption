@@ -1,16 +1,25 @@
 # Why our results differ from Ref04
 
-This note explains why the model does not reproduce the main result of Órdenes et al. (2026) (Ref04), which parts of the gap come from our modelling choices, and which come from details that a journal paper cannot fully report.
+This note explains why our model does not reproduce the main result of Órdenes et al. (2026) (Ref04). In Ref04 Stage 2, going from Y/X = 0% to 75% keeps the throughput within 4% (2,590 → 2,488 t/d) and lowers the NaCN from 2.35 to 2.09 kg/t (−11%). Our model loses 10–14% of the throughput and lowers the NaCN by only 1–4%.
 
-The main result of Ref04 is the Stage 2 saving. Going from Y/X = 0% to 75% (Table 7, X = 8 kt):
-- throughput falls only 3.9% (2,590 → 2,488 t/d)
-- NaCN per tonne falls 11% (2.35 → 2.09 kg/t)
-- the yearly NaCN cost falls 12.5–15.6% (Table 8)
+The differences come from our reconstruction. We rebuilt the orebody, the mine plan and the plant logic from what the paper reports, and several of our choices are probably not the ones Ref04 made.
 
-In short:
-1. **Our orebody is not the El Peñón orebody.** Ref04 worked with the real mine data and geology. We rebuilt a vein from the paper's figures and tables, so every geological feature that is not given in numbers is our assumption.
-2. **The full mine plan is not part of the paper.** It shows one panel (Fig. 18b, from P19) and the monthly ore-type profile (Fig. 19a).
-3. **How the Table 7 NaCN values were computed is not described in enough detail to rebuild.** Section 3 shows that the two dose methods we can build from the published tables cannot reach 2.09 kg/t at Ref04's throughputs, on any orebody. Ref04's Arena model very likely contains details that a paper of this length cannot report, and our reconstruction is missing them.
+**What we rebuilt, and where we may have modelled it wrong**
+
+1. **The orebody.** Ref04 worked with the real El Peñón data. Ours is a synthetic vein built from the paper's figures and tables, so every feature not given in numbers is our assumption: the vein outline, the faults, the gold grades and the vein width.
+2. **The ore type of a simulated block.** We tried two rules: Ore 1 when the simulated NaCN is at least 2.4 kg/t, and Ore 1 when the block is below the oxide/sulphide contact. Ref04 states that "the result from each SGS replica is individually converted into a sequence of parcels" (p. 12), which suggests that its Ore 1 / Ore 2 split changes from one replica to the next. Under our location rule it does not: every realization gives the same throughput and stockouts. Our rule is therefore probably not the one Ref04 used.
+3. **The contact.** Ours is one sharp line: the Fig. 15 line, moved up 28 m so that the vein holds enough of each ore type for Fig. 19a. Ref04 describes ore that changes from oxide to sulphide and back "within one single drift" near the contact (p. 6). A sharp contact sends the plant long runs of one ore type, which a 5–10 kt stockpile cannot buffer. The 28 m shift is a calibration and may put the contact at the wrong depth.
+4. **NaCN within each ore type.** We give the supergene band and the primary zone the same sulphide distribution (Ref04 Table 2). Ref04 describes the supergene copper sulphides as the most cyanicidal and the deeper chalcopyrite zones as moderating the consumption (Fig. 3, p. 20), so our sulphide is probably too uniform.
+5. **Sampling.** Our preferential sampling leaves 52 oxide samples, against 143 in Ref04. Our simulated oxide is therefore 0.21 kg/t below the true value of our vein, and our NaCN profile sits 0.1–0.2 kg/t below Ref04 Fig. 19b.
+6. **The mine plan.** Our two-front plan is our guess at how the mine reaches both ore types. It follows the Fig. 19a sulphide share of each month at the nameplate tonnage. This gives no sulphide in the first two months, and in Stage 2 a share that swings between 16% and 58% around a 39% average, below what C (40%) and D (55%) need. Our plant therefore runs out of sulphide 16–40% of the time, which Ref04 does not report. Ref04's actual feed was probably richer in sulphide, and steadier, than our reading of Fig. 19a.
+7. **The plant and stockpile rules.** Our DRS is our reading of the rules on pp. 13–15. Several details are our own choices: the opening stockpiles, a daily check to leave contingency, the mine slowing down during contingency, a surge cap of 2× the mill rate and a pad of 2X. Ref04's Arena model may handle these differently, in particular the opening stockpile, which decides how Stage 1 starts.
+8. **The NaCN dose.** We charge either the Table 5 dose of each operating mode or the simulated NaCN of the ore milled. Neither reaches 2.09 kg/t at 2,488 t/d with our model:
+   - the cheapest mix of the Table 5 modes gives 2.26 kg/t;
+   - with one fixed plan the ore milled is the ore mined, so even if the 73 kt not milled were all at the highest NaCN sample, the dose would fall by at most 5.7%.
+
+   Ref04's dose calculation therefore includes something we have not modelled, and we have not identified it.
+
+The throughput gap comes mainly from points 3 and 6 (the plant running out of sulphide). The NaCN per tonne gap comes mainly from point 8.
 
 ---
 
